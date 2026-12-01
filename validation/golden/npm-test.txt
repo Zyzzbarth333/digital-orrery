@@ -3215,7 +3215,7 @@ SGP4/SDP4 against Vallado et al. 2006 (AIAA 2006-6753), 33 cases, opsmode a, WGS
   PASS  every listed time propagates
   PASS  666 states compared (of 667, less 33334's)
   PASS  near-Earth, 158 states: within 1 mm and 1 µm/s (worst 0.1432 mm, 0.8057 µm/s)
-  PASS  deep-space, 508 states: within 10 cm and 0.1 mm/s (worst 35.0 mm, 23333 at 0 min; 15.5 µm/s)
+  PASS  deep-space, 508 states: within 10 cm and 0.1 mm/s (worst 0.0 mm, 33335 at 820 min; 0.9 µm/s)
 TEME -> J2000, "of date", against Vallado et al. 2006 eq. C-3 (satellite 00005, 2000 day 182.78495062 UTC)
   PASS  SGP4 gives their TEME state at 3 days: 0.01 mm off
   PASS  r within 2 m: 0.82 m (the frame turns it by 1154 m)
