@@ -365,6 +365,7 @@ once it has releases. Until then, everything sits under Unreleased.
 - The console's HDR sky and camera flights (#28).
 
 ### Fixes
+- `python/requirements.txt` lists Pillow, which six of the texture and chart scripts import: an environment set up from it could not run `npm run build:textures` (this pull request).
 - `tools/rocketpy/fly.py`, `pipelines/satellites.horizons.mjs` and `pipelines/spacecraft.fetch.mjs` read and write their fixtures in `packages/physics/src/fixtures/` again. They still named `src/physics/fixtures/`, gone since the physics became a package, so none of them could refresh its fixture (this pull request).
 - `c/de_cheb.c` refuses an `N_<id>` coefficient count outside 2 to 32. A larger one wrote past its 32-slot derivative buffers: `N_301=40` stopped it with "stack smashing detected" (this pull request).
 - The landing tag's equation reads Δv_descent = √(μ/rₚ) again, and the staging tag's has its thin space back: their TeX was written with single backslashes, which JavaScript drops or turns into a tab. `tex.test.mjs` now fails on a backslash lost that way (this pull request).

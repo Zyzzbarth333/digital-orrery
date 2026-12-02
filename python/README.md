@@ -11,7 +11,7 @@ It is a reference, not a runtime dependency of the web app. The two entry points
 - `parameters.py` - a small simulation-configuration module (start/end epochs, timestep, constants) used as shared setup.
 - `data/metakernel.tm` - the SPICE meta-kernel listing the NAIF kernels to load. It uses relative paths (`./data/kernels`, `./data`), resolved from the working directory.
 - `data/gm_de442.tpc` - DE442's GM values as a text kernel (see below).
-- `requirements.txt` - Python dependencies (spiceypy, numpy, matplotlib).
+- `requirements.txt` - Python dependencies (spiceypy, numpy, matplotlib, and Pillow, which the texture and chart builds in `textures/` and `charts/` read and write images with).
 
 ## NAIF kernels are not included
 
