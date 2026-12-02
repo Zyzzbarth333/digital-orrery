@@ -15,7 +15,7 @@ import '@digital-orrery/physics/deNode.js';
 import fs from 'node:fs';
 import { createState, advance } from '@digital-orrery/physics/nbody.js';
 import { solarSystemBodies } from '@digital-orrery/physics/bodies.js';
-import { KERNEL_EPOCH_MS, kernelSeconds, kernelMs } from '@digital-orrery/physics/kernelHost.js';
+import { KERNEL_EPOCH_MS, kernelSeconds } from '@digital-orrery/physics/kernelHost.js';
 import { helioStateEqj } from '@digital-orrery/physics/ephemeris.js';
 import { cross, norm, unit } from '@digital-orrery/physics/vec.js';
 const bet = JSON.parse(fs.readFileSync(new URL('../packages/physics/src/fixtures/artemis2_bet.json', import.meta.url)));

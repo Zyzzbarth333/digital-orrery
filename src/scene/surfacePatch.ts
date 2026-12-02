@@ -28,7 +28,7 @@ const REACH = 1.3;
 // The polar grid for a cap of angular radius `cap` (rad) whose first ring
 // is `first` (rad) from its pole (+Z), on the unit sphere. Normals are the
 // positions: the body material maps them through the ellipsoid's scale.
-export function capGeometry(cap: number, first: number): THREE.BufferGeometry {
+function capGeometry(cap: number, first: number): THREE.BufferGeometry {
   const n = 1 + RINGS * SECTORS;
   const pos = new Float32Array(n * 3);
   pos[2] = 1;
@@ -57,19 +57,8 @@ export function capGeometry(cap: number, first: number): THREE.BufferGeometry {
   return g;
 }
 
-// The largest sag below the true surface, in units of the sphere's radius,
-// of a cap built as capGeometry builds it: the worse of a sector's chord
-// and a ring's step, at the edge, where both are widest.
-export function capSag(cap: number, first: number): number {
-  const k = Math.pow(cap / first, 1 / (RINGS - 1));
-  const around = Math.sin(cap) * (2 * Math.PI / SECTORS);
-  const across = cap * (1 - 1 / k);
-  const chord = Math.max(around, across);
-  return chord * chord / 8;
-}
-
 // The cap's size for a camera at `r` sphere radii from the centre (> 1).
-export function capFor(r: number): { cap: number; first: number } {
+function capFor(r: number): { cap: number; first: number } {
   const h = r - 1;
   const horizon = Math.acos(1 / r);
   return { cap: Math.min(Math.PI / 2, REACH * horizon), first: Math.max(1e-7, 0.05 * h) };

@@ -806,7 +806,7 @@ function period(days: number): { value: string; unit: string } {
   return days < 2 ? { value: (days * 24).toFixed(3), unit: 'h' } : { value: fmtGroup(days, 2), unit: 'd' };
 }
 
-export function DataPlate({ clock, focus, frame = 'sun' }: { clock: SimClock; focus: BodyKey; frame?: Frame }) {
+function DataPlate({ clock, focus, frame = 'sun' }: { clock: SimClock; focus: BodyKey; frame?: Frame }) {
   const s = useClock(clock);
   const b = BODY_BY_KEY[focus];
   const date = new Date(s.timeMs);
@@ -999,7 +999,7 @@ export function DataPlate({ clock, focus, frame = 'sun' }: { clock: SimClock; fo
 
 // The plate for a barycentre: where it is, what it is the centre of, and
 // how far its body's centre sits from it.
-export function BaryPlate({ clock, bary, frame = 'sun' }: { clock: SimClock; bary: BaryKey; frame?: Frame }) {
+function BaryPlate({ clock, bary, frame = 'sun' }: { clock: SimClock; bary: BaryKey; frame?: Frame }) {
   const s = useClock(clock);
   const b = BARY_BY_KEY[bary];
   const date = new Date(s.timeMs);

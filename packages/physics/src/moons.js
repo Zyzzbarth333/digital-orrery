@@ -56,7 +56,7 @@ const AU_KM = 149597870.7;
 const J2000_DAYS_TO_ASTRO = 0;          // AstroTime counts days from J2000 too
 
 // System GMs (DE442; bodies.js has the same), for the barycentre offset.
-export const SYSTEM_GM = { mars: 4.28283758157561024e4, jupiter: 1.26712764099999979e8, saturn: 3.79405848417999968e7,
+const SYSTEM_GM = { mars: 4.28283758157561024e4, jupiter: 1.26712764099999979e8, saturn: 3.79405848417999968e7,
   uranus: 5.79455639999999851e6, neptune: 6.83652710058039892e6, pluto: 975.5 };
 
 const AE_PLANET = { uranus: Astronomy.Body.Uranus, neptune: Astronomy.Body.Neptune, pluto: Astronomy.Body.Pluto };
@@ -137,9 +137,6 @@ export function elementState(m, t, axes = planeAxes(m), fit = true) {
   const a = elementPosition(m, t - dt, axes, fit).r, b = elementPosition(m, t + dt, axes, fit).r;
   return { r, h, v: [(b[0] - a[0]) / 20, (b[1] - a[1]) / 20, (b[2] - a[2]) / 20] };
 }
-
-// Days TDB from J2000 at a UTC instant (TT; TDB differs by under 2 ms).
-const tdbDays = (date) => ttSeconds(date.getTime()) / 86400;
 
 // A moon about its planet's centre from the tables at tt, or null where
 // its system's year is not installed (TDB taken as TT: they differ by

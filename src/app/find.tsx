@@ -17,18 +17,9 @@
 // says so, and the line under the field repeats it), then flies there.
 
 import { useEffect, useId, useLayoutEffect, useRef, useState } from 'react';
-import type { SearchHit } from '../scene/smallBodies';
 
-// The asteroids' and comets' search (smallBodies.ts), as App wires it.
-export interface SmallSearch {
-  search: (query: string, limit?: number) => Promise<SearchHit[]>;
-  load: () => Promise<unknown>;
-  pick: (j: number) => void;
-  count: number;
-}
-
-export type FindGroup = 'bodies' | 'irregular' | 'small' | 'satellites' | 'spacecraft' | 'sites' | 'stars' | 'constellations';
-export const FIND_GROUPS: { key: FindGroup; label: string }[] = [
+type FindGroup = 'bodies' | 'irregular' | 'small' | 'satellites' | 'spacecraft' | 'sites' | 'stars' | 'constellations';
+const FIND_GROUPS: { key: FindGroup; label: string }[] = [
   { key: 'bodies', label: 'Planets and moons' },
   { key: 'irregular', label: 'Irregular moons' },
   { key: 'small', label: 'Asteroids and comets' },

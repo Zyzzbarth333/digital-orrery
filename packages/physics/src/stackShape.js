@@ -144,4 +144,4 @@ export function partsFrom(shape, from) {
   return shape.parts.filter((p) => p.stage === undefined || p.stage >= from);
 }
 
-export const _test = { FT, IN, splitByVolume };
+const _test = { FT, IN, splitByVolume };

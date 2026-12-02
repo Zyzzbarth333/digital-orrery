@@ -32,7 +32,7 @@
 //                                where its aims can't converge
 
 import { stepCraft, aimTo, kernelSeconds, kernelMs } from './kernelHost.js';
-import { eclToEqj, eqjToEcl, helioStateEqj } from './ephemeris.js';
+import { eclToEqj, helioStateEqj } from './ephemeris.js';
 import { departureHyperbola } from './launch.js';
 import { bodyInfo, sphereOfInfluence, stateOf } from './journey.js';
 import { turnAngle, rotate, moonExcess, asymptoteVelocities, hohmannCircular } from './transfers.js';
@@ -48,7 +48,7 @@ import { deorbitDv, designBraking, designTerminal, designAscent, planCapture, DE
 import { dot, cross, norm, unit } from './vec.js';
 
 /** @import { V3, Vec } from './vec.js' */
-/** @import { Burn, CraftEnv, BodySet } from './kernelHost.js' */
+/** @import { Burn, BodySet } from './kernelHost.js' */
 /** @typedef {ReturnType<typeof import('./journey.js').solveJourney>} Solution */
 /** @typedef {{ r: number[], v: number[], t: number }} FlightState  the craft's state at kernel time t (s) */
 /** @typedef {{ mass: number, area: number, cr: number, cd: number, earth?: { degree?: number }, moon?: { degree?: number } }} Env */
@@ -110,7 +110,7 @@ const KERNEL = new Set(['mercury', 'venus', 'earth', 'moon', 'mars', 'jupiter', 
 const MOON_IN_KERNEL = new Set(PLANET_MOONS);
 // The thrust of a planned burn (m/s^2): short enough to be near impulsive
 // (3 km/s in 2.5 minutes), long enough for the kernel to step through.
-export const PLAN_ACCEL = 20;
+const PLAN_ACCEL = 20;
 // The craft a journey is flown as, in the full model: the app's Craft
 // defaults (craft.js), which mission.ts gives a journey's craft, so the
 // environment sees the same craft headless and live. Its scripted burns
@@ -598,9 +598,9 @@ export function flyJourney(sys, plan, { samples = 400, model = 'full', env: envI
   const env = model === 'bare' ? null : (envIn ?? JOURNEY_ENV);
   // The same craft with the fields to degree 10, for looking ahead (a
   // departure's wait for its plane, a stay's turn of the plane).
-  const searchEnv = env && { ...env, earth: { ...(env.earth ?? {}), degree: Math.min(env.earth?.degree ?? 20, 10) }, moon: { ...(env.moon ?? {}), degree: Math.min(env.moon?.degree ?? 50, TRIAL_MOON_DEGREE) } };
+  const searchEnv = env && { ...env, earth: { ...env.earth, degree: Math.min(env.earth?.degree ?? 20, 10) }, moon: { ...env.moon, degree: Math.min(env.moon?.degree ?? 50, TRIAL_MOON_DEGREE) } };
   // The same craft with the fields to degree 4, for an aim's sensitivities.
-  const cheapEnv = env && { ...env, earth: { ...(env.earth ?? {}), degree: Math.min(env.earth?.degree ?? 20, 4) }, moon: { ...(env.moon ?? {}), degree: Math.min(env.moon?.degree ?? 50, 4) } };
+  const cheapEnv = env && { ...env, earth: { ...env.earth, degree: Math.min(env.earth?.degree ?? 20, 4) }, moon: { ...env.moon, degree: Math.min(env.moon?.degree ?? 50, 4) } };
   /** @type {Flight} */
   const out = { burns: [], path: [], arrivals: [], log: [], impact: null, correctionsDv: 0, landings: [], captures: [], model: env ? 'full' : 'bare', trouble: [] };
   if (!plan.start) return out;

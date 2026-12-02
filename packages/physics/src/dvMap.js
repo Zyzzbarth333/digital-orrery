@@ -32,8 +32,8 @@ import { bodyInfo } from './journey.js';
 export const MAP_ROUTES = ['moon', 'mercury', 'venus', 'mars', 'jupiter', 'saturn', 'uranus', 'neptune'];
 // The bodies with a surface to land on (the giants have none).
 const SURFACE = new Set(['earth', 'moon', 'mercury', 'venus', 'mars']);
-export const LEO_ALT_KM = 300;
-export const LOW_ORBIT_FRAC = 0.1;
+const LEO_ALT_KM = 300;
+const LOW_ORBIT_FRAC = 0.1;
 
 const station = (id, body, kind, name, extra = {}) => ({ id, body, kind, name, ...extra });
 const line = (from, to, body, kind, dv, extra = {}) => ({ id: `${from}>${to}`, from, to, body, kind, dv, aerobraking: false, ...extra });

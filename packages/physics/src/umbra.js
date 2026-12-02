@@ -25,7 +25,7 @@
 // volcanic aerosols, which darken some eclipses by magnitudes (the Danjon
 // scale), are left out: this is a clear sky. Pure ES module.
 
-export const REFRACTION_HORIZON_RAD = (34.5 / 60) * (Math.PI / 180);   // Bennett 1982 at 0 deg altitude
+const REFRACTION_HORIZON_RAD = (34.5 / 60) * (Math.PI / 180);   // Bennett 1982 at 0 deg altitude
 export const DEFLECTION_GROUND_RAD = 2 * REFRACTION_HORIZON_RAD;       // in and out: about 1.15 deg
 export const REFRACTIVITY_SCALE_KM = 8;                                 // the density's scale height
 

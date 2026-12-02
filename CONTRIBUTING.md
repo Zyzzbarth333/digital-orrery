@@ -6,16 +6,18 @@ references. These notes keep it that way.
 
 ## Setup
 
-Follow the [quick start](README.md#quick-start): Node.js 20.19+ or 22.12+,
-then `npm install` and `npm run dev`. The checks:
+Follow the [quick start](README.md#quick-start): Node.js 22.12 or later
+(`.nvmrc` pins it), then `npm install` and `npm run dev`. The checks:
 
 ```bash
 npm test            # every physics and app check, four files at a time (about two minutes)
-npm run typecheck   # the TypeScript
+npm run typecheck   # the TypeScript, with unused names and implicit returns as errors
+npm run lint        # oxlint's correctness rules and React's rules of hooks (.oxlintrc.json)
+npm run knip        # unused files, dependencies and exports (knip.json)
 npm run build       # the production build
 ```
 
-CI runs all three on every pull request.
+CI runs all five on every pull request, and `npm run golden -- --api`.
 
 ## Ground rules
 

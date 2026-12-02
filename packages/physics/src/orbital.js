@@ -31,25 +31,6 @@ function scale(a, s) { return [a[0] * s, a[1] * s, a[2] * s]; }
 function norm(a) { return Math.sqrt(a[0] * a[0] + a[1] * a[1] + a[2] * a[2]); }
 function clamp(x, lo, hi) { return x < lo ? lo : (x > hi ? hi : x); }
 
-// ---------- Kepler's equation via Newton-Raphson (Curtis Algorithm 3.1) ----------
-// Solve M = E - e*sin(E) for the eccentric anomaly E. Wraps M to [-pi, pi]
-// for a good initial guess; stable for e up to ~0.99.
-export function solveKepler(M, e) {
-  M = M % TWO_PI;
-  if (M > Math.PI) M -= TWO_PI;
-  else if (M < -Math.PI) M += TWO_PI;
-  // Curtis initial guess (M is now in [-pi, pi], so E0 = M + e/2)
-  let E = M < Math.PI ? M + e / 2.0 : M - e / 2.0;
-  for (let iter = 0; iter < 100; iter++) {
-    const f = E - e * Math.sin(E) - M;
-    const fp = 1.0 - e * Math.cos(E);
-    const dE = f / fp;
-    E -= dE;
-    if (Math.abs(dE) < 1e-13) break;
-  }
-  return E;
-}
-
 // -------- state vectors -> classical orbital elements (Curtis Algorithm 4.1) --------
 // Returns { a, e, i, raan, argp, nu, M, h, period }. Angles in radians.
 // Robust to equatorial (node undefined) and circular (perigee undefined) orbits

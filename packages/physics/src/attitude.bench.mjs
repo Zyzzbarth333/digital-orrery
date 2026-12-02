@@ -40,7 +40,7 @@ console.log('MAIN THREAD (the attitude\'s share of a frame, median of the frames
 const median = (xs) => [...xs].sort((a, b) => a - b)[Math.floor(xs.length / 2)];
 {
   const c = mk({ attitude: { mode: 'prograde' } }), tw = mk();
-  for (let k = 1; k <= 30; k++) frame(c, T0 + k / 60), frame(tw, T0 + k / 60);
+  for (let k = 1; k <= 30; k++) { frame(c, T0 + k / 60); frame(tw, T0 + k / 60); }
   const xs = []; for (let k = 31; k <= 330; k++) xs.push(attitudeMs(c, tw, T0 + k / 60));
   row('held prograde, 1x (60 fps)', median(xs));
 }
@@ -51,7 +51,7 @@ const median = (xs) => [...xs].sort((a, b) => a - b)[Math.floor(xs.length / 2)];
 }
 {
   const c = mk({ attitude: { mode: 'radial' } }), tw = mk();
-  for (let k = 1; k <= 30; k++) frame(c, T0 + k / 60), frame(tw, T0 + k / 60);
+  for (let k = 1; k <= 30; k++) { frame(c, T0 + k / 60); frame(tw, T0 + k / 60); }
   c.att.setMode('prograde');
   const xs = []; let k = 31;
   while (!c.att.locked && k < 6000) xs.push(attitudeMs(c, tw, T0 + k++ / 60));

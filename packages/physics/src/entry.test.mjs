@@ -86,7 +86,7 @@ header('THE PREDICTION against the kernel, at a held bank');
     // landing is Earth-fixed: turn the prediction's by the Earth's rotation.
     const Mp = fixed(t0 + p.t), pe = unit([dot(Mp[0], p.r), dot(Mp[1], p.r), dot(Mp[2], p.r)]);
     const d = angle(pe, k.ef) * 6371;
-    console.log(`  bank ${String(bankDeg).padStart(3)} deg: kernel lands after ${k.t.toFixed(0)} s, prediction after ${p.t.toFixed(0)} s, ${d.toFixed(1)} km apart; downrange ${(angle(unit(start.r.map((x, i) => x)), toInertial(k.ef)) * 6371).toFixed(0)} km`);
+    console.log(`  bank ${String(bankDeg).padStart(3)} deg: kernel lands after ${k.t.toFixed(0)} s, prediction after ${p.t.toFixed(0)} s, ${d.toFixed(1)} km apart; downrange ${(angle(unit(start.r.map((x) => x)), toInertial(k.ef)) * 6371).toFixed(0)} km`);
     check(`bank ${bankDeg} deg: the guidance's prediction lands within 1 % of the range of the kernel's flight`, d < 0.01 * angle(unit(toInertial(earthFixedUnit(10, -170))), toInertial(k.ef)) * 6371 + 5);
   }
 }

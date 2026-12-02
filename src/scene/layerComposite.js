@@ -13,12 +13,12 @@
 // globe's area (pixels weighted by the cosine of their latitude). Also which geostationary frame to ask for, and where the Sun is
 // overhead then. Pure ES module.
 
-export const NO_DATA = 10;
+const NO_DATA = 10;
 
 const DAY_MS = 86400e3;
-export const GEO_STEP_MS = 600e3;         // a geostationary frame every 10 minutes
+const GEO_STEP_MS = 600e3;         // a geostationary frame every 10 minutes
 export const GEO_LAG_MS = 3600e3;         // GIBS's newest frame is 40-60 minutes old
-export const GEO_MAX_RATE = 600;          // sim seconds a second, beyond which the frame is not followed
+const GEO_MAX_RATE = 600;          // sim seconds a second, beyond which the frame is not followed
 
 // The geostationary frame to ask for (ms, on the 10-minute grid), or null:
 // the sim time, but never within GEO_LAG_MS of now, where GIBS has no
@@ -68,8 +68,8 @@ function maskTables(mask, W, H) {
 // over the last FEATHER_DEG of its reach and as the Sun sinks from
 // SUN_FULL to sunCos, so a frame of one minute blends into a pass of
 // another hour instead of meeting it at a seam.
-export const FEATHER_DEG = 10;
-export const SUN_FULL = 0.35;             // the Sun 20 deg up
+const FEATHER_DEG = 10;
+const SUN_FULL = 0.35;             // the Sun 20 deg up
 const ramp = (x, a, b) => Math.max(0, Math.min(1, (x - a) / (b - a)));
 
 export function maskWeight(mask, latDeg, lonDeg) {

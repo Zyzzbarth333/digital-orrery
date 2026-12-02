@@ -60,13 +60,6 @@ export function parseEop(buffer) {
 export function installEop(parsed) { segments = parsed; }
 export function eopInstalled() { return segments !== null; }
 
-// The span covered, as UTC ms.
-export function eopSpan() {
-  if (!segments) return null;
-  const last = segments[segments.length - 1];
-  return [(segments[0].mjd0 - MJD_UNIX) * 86400e3, (last.mjd0 + last.n - 1 - MJD_UNIX) * 86400e3];
-}
-
 export function eopAt(ms) {
   if (!segments) return null;
   const mjd = ms / 86400e3 + MJD_UNIX;

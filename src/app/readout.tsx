@@ -21,7 +21,7 @@ export const fmtGroup = (n: number, digits = 0) => {
 export interface Row { label: string; value: string; unit?: string; alt?: string; src: string; derived?: boolean; info: TagInfoKey; detail?: string; hint?: string }
 
 // Plain-language meanings of the readout labels, shown on hover.
-export const HINTS: Record<string, string> = {
+const HINTS: Record<string, string> = {
   'Motion': 'How this body moves in the app: planets follow NASA ephemerides exactly ("on rails"); spacecraft are integrated under gravity step by step',
   'From the Sun': 'Distance from the centre of the Sun',
   'From the SSB': 'Distance from the solar system barycentre, the centre of mass of everything in the solar system',

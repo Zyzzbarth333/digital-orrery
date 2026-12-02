@@ -106,7 +106,7 @@ export const ADAMS_WIGGLE = { m: 42, amplitudeKm: 29.6 };
 // Galatea's longitude in the ring plane: 259.58 +/- 0.30 deg on 2016 Aug 23
 // at 04:25:22.52 UT as seen from 28.959 au, and its mean motion,
 // 839.66134 deg/day (Souami et al. 2022, Sect. 3.2).
-export const GALATEA_N = 839.66134;
+const GALATEA_N = 839.66134;
 export function galateaLongitude(jd) {
   const lon = 259.58 + GALATEA_N * (jd - GALATEA_EPOCH_JD);
   return ((lon % 360) + 360) % 360;
@@ -161,7 +161,7 @@ const lerp = (pts, jd) => {
 };
 const FRAT = [[VOYAGER, 1], [KECK03, 0.75]];
 const frat = (jd) => lerp(FRAT, jd);
-export const ARC_HISTORY = {
+const ARC_HISTORY = {
   Fraternite: { depth: FRAT, shift: [[VOYAGER, 0]] },
   Egalite: {
     depth: [[VOYAGER, 1], [KECK02, 1.17 * frat(KECK02)], [KECK03, 0.93 * frat(KECK03)], [VLT07, 0.8 * frat(VLT07)],
@@ -195,7 +195,7 @@ export function arcsAt(jd) {
 // drift), so the longitude is interpolated between measurements and carried
 // on at the nearest pair's rate outside them.
 const LIGHT_DAY_PER_AU = 499.004784 / 86400;
-export function earthEpochToNeptune(mjdUtc, distanceAu, ttMinusUtcS) {
+function earthEpochToNeptune(mjdUtc, distanceAu, ttMinusUtcS) {
   return mjdUtc + 2400000.5 + ttMinusUtcS / 86400 - distanceAu * LIGHT_DAY_PER_AU;
 }
 export const FRATERNITE_FIXES = [

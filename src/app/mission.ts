@@ -58,7 +58,7 @@ const MU_EARTH = 398600.4355;
 // Heights about the Earth are measured from its equatorial radius (WGS-84),
 // the sphere the ROCKET tab flies its ascent over (rocket.js's EARTH.R) and
 // the usual reference for orbit altitudes; elsewhere from the mean radius.
-export const R_EARTH_EQ = 6378.137;
+const R_EARTH_EQ = 6378.137;
 export function altitudeRadius(key: string, meanRadiusKm: number): number { return key === 'earth' ? R_EARTH_EQ : meanRadiusKm; }
 type V3 = [number, number, number];
 

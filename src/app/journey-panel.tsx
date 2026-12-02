@@ -10,7 +10,7 @@
 // one can be chosen. Then the totals, the kernel's check, "Fly this
 // journey", and the stack of stages it needs (docs/physics/journey.md).
 
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import type { SimClock } from './clock';
 import type { Mission } from './mission';
 import { useJourney, ledgerLines, type JourneyStore, type Waypoint, type Leg, type Flyby } from './journey';
@@ -27,7 +27,7 @@ const KINDS: [Waypoint['kind'], string][] = [['flyby', 'Flyby'], ['orbit', 'Orbi
 
 interface Option { type: string; name: string; dv: number; tofDays?: number; depMs?: number; arrMs?: number; selectable?: boolean; unreachable?: boolean; beatsHohmann?: boolean; note?: string; windowNote?: string | null; ideal?: boolean; ok?: boolean; flyable?: boolean; gain?: number; delta?: number; rp?: number; bT?: number; bR?: number; tooTight?: boolean; vinf?: number; about?: string }
 
-export function JourneyPanel({ store, clock, mission, onFlown, inTable = false }: { store: JourneyStore; clock: SimClock; mission: Mission; onFlown: (id: number) => void; inTable?: boolean }) {
+export function JourneyPanel({ store, clock, mission, onFlown }: { store: JourneyStore; clock: SimClock; mission: Mission; onFlown: (id: number) => void }) {
   useJourney(store);
   const j = store.journey, sol = store.solution;
   useEffect(() => { void store.loadSmallBodies(import.meta.env.BASE_URL); }, [store]);
@@ -57,7 +57,7 @@ export function JourneyPanel({ store, clock, mission, onFlown, inTable = false }
 
   const startKind = j.start.kind;
   const selected = mission.selected;
-  const useCraft = () => {
+  const startFromCraft = () => {
     if (!selected) return;
     const s = selected.displayState(), P = selected.kState.primary;
     const date = Math.round(clock.snapshot.timeMs);
@@ -83,7 +83,7 @@ export function JourneyPanel({ store, clock, mission, onFlown, inTable = false }
         <label className="num"><span className="engraved">Start</span>
           <select className="input select" value={startKind === 'craft' || j.start.craftId ? 'craft' : startKind} onChange={(e) => {
             const v = e.target.value;
-            if (v === 'craft') useCraft();
+            if (v === 'craft') startFromCraft();
             else store.editStart({ kind: v as 'pad' | 'orbit', body: 'earth', state: undefined, craftId: undefined, altKm: j.start.altKm || 200 });
           }}>
             <option value="pad">Pad, Earth</option>

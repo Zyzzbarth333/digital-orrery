@@ -163,7 +163,7 @@ function addEcl(base: BodyState, rel: { r: number[]; v: number[] }): BodyState {
 
 // A planet (at its centre), its moons and its system's barycentre,
 // heliocentric ecliptic J2000.
-export function systemStates(planet: BodyKey, date: Date): Partial<Record<FocusKey, BodyState>> {
+function systemStates(planet: BodyKey, date: Date): Partial<Record<FocusKey, BodyState>> {
   const bary = helioStateEcl(planet, date) as BodyState;
   const { moons, offset } = systemEqj(planet, date);
   const centre = addEcl(bary, offset);

@@ -9,7 +9,7 @@
 import { useEffect, useRef, useSyncExternalStore } from 'react';
 import { shortcuts } from './shortcuts';
 
-export const SHORTCUTS: [string[], string][] = [
+const SHORTCUTS: [string[], string][] = [
   [['Space'], 'Run or hold time'],
   [['←', '→'], 'Slower or faster rate'],
   [['↑', '↓'], 'The body before or after in the rail'],

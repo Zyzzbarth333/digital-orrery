@@ -21,7 +21,7 @@
 // byte for byte at the same alignment.
 
 /** The width a preview is cut at: 2048 x 1024, 1/16 of an 8k map's texels. */
-export const PREVIEW_WIDTH = 2048;
+const PREVIEW_WIDTH = 2048;
 
 /** Bytes that always hold the header and level index (80 + 24 a level). */
 export const HEAD_BYTES = 4096;

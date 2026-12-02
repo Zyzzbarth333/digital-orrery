@@ -68,7 +68,7 @@ process.once('exit', () => { for (const e of open) e.kill(); });
 
 // ---- Browser --------------------------------------------------------------
 
-export function findChrome() {
+function findChrome() {
   if (process.env.CHROME) return process.env.CHROME;
   const root = join(homedir(), '.cache/ms-playwright');
   const dirs = existsSync(root) ? readdirSync(root).filter((d) => /^chromium-\d+$/.test(d)).sort().reverse() : [];
@@ -83,7 +83,7 @@ export const GPUS = ['intel', 'nvidia'];
 
 // The environment that puts the browser on a GPU. 'intel' (or anything
 // else) is the default EGL device, the integrated GPU on a hybrid laptop.
-export function gpuEnv(gpu) {
+function gpuEnv(gpu) {
   const env = { ...process.env };
   if (gpu === 'nvidia') {
     env.__NV_PRIME_RENDER_OFFLOAD = '1';
@@ -122,21 +122,21 @@ const tilde = (p) => p.replace(homedir(), '~');
 const readText = (f) => { try { return readFileSync(f, 'utf8'); } catch { return null; } };
 
 // A size as systemd takes it (512M, 10G, or bytes), in bytes; 0 for none.
-export function parseSize(s) {
+function parseSize(s) {
   const m = /^(\d+(?:\.\d+)?)([KMGT]?)$/i.exec(String(s).trim());
   if (!m) throw new Error(`ORRERY_BROWSER_MEMORY=${s}: a size such as 10G or 512M, or 0`);
   return Math.round(Number(m[1]) * 1024 ** ' KMGT'.indexOf(m[2].toUpperCase() || ' '));
 }
 
 // The memory the kernel says can be had without swapping, in bytes.
-export function memAvailable(meminfo) {
+function memAvailable(meminfo) {
   const m = /^MemAvailable:\s+(\d+) kB/m.exec(meminfo ?? '');
   return m ? Number(m[1]) * 1024 : null;
 }
 
 // The pids holding a flock on the file with inode ino, from /proc/locks
 // (waiters, marked "->", are not holders).
-export function lockHolders(locks, ino) {
+function lockHolders(locks, ino) {
   const out = [];
   for (const m of (locks ?? '').matchAll(/^\d+:\s+FLOCK\s+\S+\s+\S+\s+(\d+)\s+[0-9a-f]+:[0-9a-f]+:(\d+)\s/gm)) {
     if (Number(m[2]) === ino) out.push(Number(m[1]));
@@ -147,7 +147,7 @@ export function lockHolders(locks, ino) {
 // The pids from pid up to init, from each /proc/<pid>/stat's parent field.
 // The command name in field 2 may hold spaces or brackets, so the fields
 // are read after its last ")".
-export function ancestry(pid, readStat = (p) => readText(`/proc/${p}/stat`)) {
+function ancestry(pid, readStat = (p) => readText(`/proc/${p}/stat`)) {
   const out = [];
   for (let p = pid; p > 1 && out.length < 4096; ) {
     out.push(p);
@@ -318,7 +318,7 @@ export async function launch({ gpu = 'intel', width = 1200, height = 750, args =
 }
 
 // A DevTools session: send(method, params), on(event, f), off(event).
-export async function connect(url) {
+async function connect(url) {
   const ws = new WebSocket(url);
   await new Promise((ok, fail) => { ws.onopen = ok; ws.onerror = () => fail(new Error(`No DevTools socket at ${url}`)); });
   let id = 0;
@@ -482,7 +482,7 @@ export function pageApi(cdp) {
 // ---- Serving a build ------------------------------------------------------
 
 // A free TCP port on the loopback interface.
-export function freePort() {
+function freePort() {
   return new Promise((ok, fail) => {
     const s = createServer();
     s.once('error', fail);

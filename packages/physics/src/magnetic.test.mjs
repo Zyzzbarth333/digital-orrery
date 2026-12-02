@@ -16,7 +16,7 @@
 import fs from 'node:fs';
 import {
   harmonicField, northEastDown, igrfCoeffs, igrfGeodetic, magneticModel, footprint, traceLine, seedPoints, offsetDipole,
-  eccentricDipole, dipoleAngles, coeffIndex, OTD, GANYMEDE, GANYMEDE_KIVELSON2002, withAmbient, vacuumOcbColatitude, withField,
+  eccentricDipole, dipoleAngles, coeffIndex, OTD, GANYMEDE_KIVELSON2002, withAmbient, vacuumOcbColatitude, withField,
   bounceTrack,
 } from './magnetic.js';
 import { IGRF, CASSINI11 } from './magnetic.data.js';

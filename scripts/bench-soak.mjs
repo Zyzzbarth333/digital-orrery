@@ -36,7 +36,6 @@
 // tasks, and the GPU and page processes' resident memory.
 
 import { readFileSync, readdirSync, writeFileSync } from 'node:fs';
-import { pathToFileURL } from 'node:url';
 import { loadavg } from 'node:os';
 import { GPUS, gpuLock, launch, pageApi, serve } from './lib/chromium.mjs';
 
@@ -442,5 +441,4 @@ async function main() {
   if (!v.ok) { console.error(`Climbs over the run: ${v.fails.join(', ')}`); process.exitCode = 1; }
 }
 
-export { verdict, PRELUDE };
-if (import.meta.url === pathToFileURL(process.argv[1] ?? '').href) main().catch((e) => { console.error(e.stack ?? e.message); process.exit(1); });
+main().catch((e) => { console.error(e.stack ?? e.message); process.exit(1); });

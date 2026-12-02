@@ -37,5 +37,3 @@ export const LAUNCH_SITES: readonly LaunchSite[] = [
   { key: 'sohae', name: 'Sohae', pad: 'LC-1', country: 'North Korea', lat: 39.6601, lon: 124.7053, errDeg: 0.0001, code: 'SOHAE LC1' },
   { key: 'palmachim', name: 'Palmachim', pad: 'Shavit pad', country: 'Israel', lat: 31.8847, lon: 34.6801, errDeg: 0.0001, code: 'PALB SH' },
 ];
-
-export const LAUNCH_SITES_CREDIT = 'J. McDowell, General Catalog of Artificial Space Objects (GCAT), launch points, planet4589.org, CC BY 4.0';

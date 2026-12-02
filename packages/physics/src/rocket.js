@@ -83,7 +83,7 @@ export function launchAzimuth(incDeg, latDeg) {
 // height 7.5 km) is the default; realAtmosphere is the app's (the 1976
 // standard to 86 km, NASA's MET above 90 km for the date and the pad's
 // place, atmosphere.js), with the 1976 standard's pressure.
-export const exponentialAtmosphere = (rho0 = 1.225, H = 7500) => (h) => {
+const exponentialAtmosphere = (rho0 = 1.225, H = 7500) => (h) => {
   const e = Math.exp(-Math.max(0, h) / H);
   return { rho: rho0 * e, p: e };
 };

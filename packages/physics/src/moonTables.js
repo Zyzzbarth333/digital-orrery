@@ -40,11 +40,11 @@
 export const MOON_TABLE_YEARS = [2000, 2049];
 export const INNER_CORE_YEARS = [2020, 2035];
 const INNER_SYSTEMS = new Set(['saturn', 'uranus', 'neptune']);
-export const IRREGULAR_SYSTEMS = new Set(['jupiter', 'saturn', 'neptune']);
+const IRREGULAR_SYSTEMS = new Set(['jupiter', 'saturn', 'neptune']);
 
 // Where a year's file is, under public/: part '' (every moon but the inner
 // and irregular ones, and the planet), 'inner' or 'irregular'.
-export function moonChunkPath(system, year, part) {
+function moonChunkPath(system, year, part) {
   if (!part) return `ephemeris/moons/${system}-${year}.bin`;
   if (part === 'irregular') return `ephemeris/moons/${system}-irregular-${year}.bin`;
   const core = year >= INNER_CORE_YEARS[0] && year <= INNER_CORE_YEARS[1];

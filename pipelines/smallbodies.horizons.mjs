@@ -18,11 +18,11 @@ import { NOTABLE, SB_EPOCH_JD } from '@digital-orrery/physics/smallBodies.js';
 
 dns.setDefaultResultOrder('ipv4first');
 const API = 'https://ssd.jpl.nasa.gov/api/horizons.api';
-export const CHECK_BODIES = [
+const CHECK_BODIES = [
   { pdes: '1', command: "'1;'" }, { pdes: '4', command: "'4;'" }, { pdes: '101955', command: "'101955;'" },
   { pdes: '136199', command: "'136199;'" }, { pdes: '1P', command: "'DES=1P;CAP;'" },
 ];
-export const CHECK_DATES = ['2026-01-01 00:00', '2026-07-01 00:00', '2027-01-01 00:00'];
+const CHECK_DATES = ['2026-01-01 00:00', '2026-07-01 00:00', '2027-01-01 00:00'];
 
 const D2R = Math.PI / 180;
 const ask = async (q) => {

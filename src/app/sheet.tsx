@@ -189,7 +189,7 @@ export function Sheet({ stop, onStop, side, label, peek, children, onRest, above
   const skipPop = useRef(false);
   useEffect(() => {
     if (stop !== 'peek' && !pushed.current) {
-      history.pushState({ ...(history.state ?? {}), orrerySheet: true }, '');
+      history.pushState({ ...history.state, orrerySheet: true }, '');
       pushed.current = true;
     } else if (stop === 'peek' && pushed.current) {
       pushed.current = false;

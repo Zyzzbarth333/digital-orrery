@@ -16,9 +16,9 @@ export const EPOCH_MS = Date.UTC(2007, 10, 20);       // 2007/324 00:00:00 UTC
 export const MU = 3.98600436e14;
 export const RE = 6378137.0;
 export const FLATTENING = 1 / 298.3;
-export const OMEGA_E = 7.29211514670638e-5;
-export const MU_SUN = 1.3271244e20, MU_MOON = 4.90266e12;
-export const TIME = { leapSeconds: 32, dut1: -0.469 };   // as the report gives them
+const OMEGA_E = 7.29211514670638e-5;
+const MU_SUN = 1.3271244e20, MU_MOON = 4.90266e12;
+const TIME = { leapSeconds: 32, dut1: -0.469 };   // as the report gives them
 const D2R = Math.PI / 180;
 
 // GEM-T1, fully normalised, degree and order 2 to 8 (the report's Table 74).
@@ -40,7 +40,7 @@ export function gemT1Coefficients(n) {
   for (const [i, j, c, s] of GEMT1) if (i <= n) { C[i][j] = c; S[i][j] = s; }
   return { gm: MU / 1e9, radius: RE / 1000, C, S };
 }
-export function gemT1(n) {
+function gemT1(n) {
   const { C, S } = gemT1Coefficients(n);
   return geopotential({ mu: MU, radius: RE, n, C, S, normalized: true });
 }
@@ -101,7 +101,7 @@ export const CASES = {
   '11': { ...ISS_E, harmonics: 8, sunMoon: true, drag: 'met', gravityGradient: true, title: 'ISS, everything (8x8, Sun, Moon, drag, gravity gradient)' },
 };
 
-export const earthFixedAt = (t) => earthFixedMatrix(EPOCH_MS + t * 1000, TIME).M;
+const earthFixedAt = (t) => earthFixedMatrix(EPOCH_MS + t * 1000, TIME).M;
 
 // Geocentric J2000 position (m) of the Sun or the Moon, from the app's
 // ephemeris (DE442; NASA's tools used DE405).

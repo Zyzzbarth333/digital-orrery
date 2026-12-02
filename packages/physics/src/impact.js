@@ -23,7 +23,7 @@
 
 // The surface's level L (above) at heliocentric r for body b; for the Sun,
 // b = { radius } with its centre at the origin.
-export function surfaceLevel(r, b) {
+function surfaceLevel(r, b) {
   const c = b.r ?? ORIGIN;
   const dx = r[0] - c[0], dy = r[1] - c[1], dz = r[2] - c[2];
   const d2 = dx * dx + dy * dy + dz * dz, S = b.surface;
@@ -38,7 +38,7 @@ const ORIGIN = [0, 0, 0];
 // null when level(0) is not above the surface (the step began below it).
 const SAMPLES = 8;
 const T_TOL = 1e-6;   // s
-export function firstCrossing(level, H) {
+function firstCrossing(level, H) {
   let s0 = 0, f0 = level(0);
   if (!(f0 > 0)) return null;
   let s1 = 1, f1 = NaN;

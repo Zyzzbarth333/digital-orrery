@@ -96,7 +96,7 @@ function check(webp, k, { mips, normal }) {
 ok(`every map listed has a KTX2 that matches its WebP (${maps.length} maps)`, () => {
   assert.ok(maps.length > 0, 'manifest.ktx2 is empty: run npm run build:textures');
   const count = { etc1s: 0, uastc: 0 };
-  for (const [webp, k] of maps) count[check(webp, k, { mips: true, normal: /normal\.webp$/.test(webp) })]++;
+  for (const [webp, k] of maps) count[check(webp, k, { mips: true, normal: webp.endsWith('normal.webp') })]++;
   console.log(`   ${count.etc1s} ETC1S, ${count.uastc} UASTC`);
 });
 

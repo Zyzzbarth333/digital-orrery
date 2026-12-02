@@ -111,7 +111,7 @@ export function lookAngles(site, rItrf) {
 // The Sun's direction from the Earth's centre, J2000 (DE442 once its table
 // is in, astronomy-engine before). Its 8.8" of parallax and 20" of
 // aberration are left out: under 0.01 deg of the Sun's altitude.
-export function sunDirEqj(utcMs) {
+function sunDirEqj(utcMs) {
   const r = helioStateEqj('earth', new Date(utcMs)).r;
   const n = Math.hypot(r[0], r[1], r[2]);
   return [-r[0] / n, -r[1] / n, -r[2] / n];

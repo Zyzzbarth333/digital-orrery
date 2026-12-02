@@ -87,10 +87,10 @@ function normalise(text) {
   for (let line of text.replace(/\r/g, '').split('\n')) {
     if (/^> (digital-orrery@|node scripts\/test\.mjs)/.test(line)) continue;
     if (/^npm test: \d+ parts, /.test(line)) { inSummary = true; continue; }
-    if (inSummary) { if (/^RESULT: /.test(line)) inSummary = false; else continue; }
+    if (inSummary) { if (line.startsWith('RESULT: ')) inSummary = false; else continue; }
     // The client's warnings come on stderr, so where they fall among a
     // part's lines depends on timing: they go, sorted, to its end.
-    if (/^KernelClient: /.test(line)) { floating.push(line); continue; }
+    if (line.startsWith('KernelClient: ')) { floating.push(line); continue; }
     if (line.startsWith('>>> ')) flush();
     for (const [re, to] of [...MOVED, ...MASKS]) line = line.replace(re, to);
     out.push(line);

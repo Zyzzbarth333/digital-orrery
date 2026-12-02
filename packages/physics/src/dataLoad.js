@@ -32,9 +32,9 @@ import { parseMoonChunk, setMoonChunkLoader } from './moonTables.js';
 
 // Under the data root.
 export const DE_TABLE_PATH = 'ephemeris/de442-2000-2050.bin';
-export const SB_TABLE_PATH = 'ephemeris/sb441-asteroids-2000-2050.bin';
-export const SPACE_WEATHER_PATH = 'data/spaceweather.json';
-export const EOP_PATH = 'ephemeris/earth-orientation-2000-2126.bin';
+const SB_TABLE_PATH = 'ephemeris/sb441-asteroids-2000-2050.bin';
+const SPACE_WEATHER_PATH = 'data/spaceweather.json';
+const EOP_PATH = 'ephemeris/earth-orientation-2000-2126.bin';
 
 /** @param {ArrayBuffer} b */ const installDe = (b) => installDeTable(parseDeTable(b));
 /** @param {ArrayBuffer} b */ const installSb = (b) => installSbTable(parseSbTable(b));

@@ -130,7 +130,7 @@ vec3 atmoSunTransmittance(vec3 p, vec3 s) {
 const lutCache = new Map<string, THREE.DataTexture>();
 let blankLut: THREE.DataTexture | null = null;
 
-export function transmittanceLut(a: AtmosphereParams, groundKm: number): THREE.DataTexture {
+function transmittanceLut(a: AtmosphereParams, groundKm: number): THREE.DataTexture {
   if (a.rayleigh.every((v) => v === 0) && a.mieExtinct.every((v) => v === 0)) {
     if (!blankLut) {
       blankLut = new THREE.DataTexture(new Uint16Array([0x3c00, 0x3c00, 0x3c00, 0x3c00]), 1, 1, THREE.RGBAFormat, THREE.HalfFloatType);

@@ -37,11 +37,11 @@ import type { GeoMask } from './decode.worker';
 import { geoFrame, subsolar } from './layerComposite.js';
 import { brightLuminance } from './imageStats';
 
-export interface GibsLayer { id: string; firstDay: string }    // firstDay: YYYY-MM-DD
+interface GibsLayer { id: string; firstDay: string }    // firstDay: YYYY-MM-DD
 
 // Newest first: the first layer whose record covers the day is used.
 // (Suomi NPP's VIIRS runs about ten days behind, so the NOAA satellites lead.)
-export const GIBS_LAYERS: GibsLayer[] = [
+const GIBS_LAYERS: GibsLayer[] = [
   { id: 'VIIRS_NOAA21_CorrectedReflectance_TrueColor', firstDay: '2023-02-10' },
   { id: 'VIIRS_NOAA20_CorrectedReflectance_TrueColor', firstDay: '2018-01-05' },
   { id: 'VIIRS_SNPP_CorrectedReflectance_TrueColor', firstDay: '2015-11-24' },
@@ -60,7 +60,7 @@ const REFRESH_MS = 3600e3;
 
 // The geostationary layers: GIBS's id, the satellite's longitude (deg
 // east; GOES-16 then GOES-19 at 75.2 W, GOES-17 then GOES-18 at 137.2 W).
-export interface GeoLayer { id: string; name: string; lon: number }
+interface GeoLayer { id: string; name: string; lon: number }
 export const GEO_LAYERS: GeoLayer[] = [
   { id: 'GOES-East_ABI_GeoColor', name: 'GOES-East', lon: -75.2 },
   { id: 'GOES-West_ABI_GeoColor', name: 'GOES-West', lon: -137.2 },
@@ -86,11 +86,11 @@ export const dailyEarthInfo = {
 function publish(next: DailyEarthInfo | null): void { info = next; listeners.forEach((f) => f()); }
 
 // The GIBS layer for a day: the newest satellite whose record covers it.
-export const gibsLayer = (day: string): GibsLayer | undefined => GIBS_LAYERS.find((l) => day >= l.firstDay);
+const gibsLayer = (day: string): GibsLayer | undefined => GIBS_LAYERS.find((l) => day >= l.firstDay);
 
 // The days to draw for a sim time (ms), newest first, or none for a day
 // after today's.
-export function daysFor(simMs: number, nowMs: number): string[] {
+function daysFor(simMs: number, nowMs: number): string[] {
   const today = Math.floor(nowMs / DAY_MS) * DAY_MS;
   const dayMs = Math.floor(simMs / DAY_MS) * DAY_MS;
   if (dayMs > today) return [];
@@ -121,7 +121,7 @@ export function gibsCredit(info: DailyEarthInfo): string {
   return `${parts.join(' over ')}: NASA GIBS / EOSDIS`;
 }
 
-export function gibsUrl(layer: string, time: string, width = 4096, format: 'png' | 'jpeg' = 'png'): string {
+function gibsUrl(layer: string, time: string, width = 4096, format: 'png' | 'jpeg' = 'png'): string {
   const q = new URLSearchParams({
     SERVICE: 'WMS', REQUEST: 'GetMap', VERSION: '1.3.0', LAYERS: layer, STYLES: '',
     CRS: 'EPSG:4326', BBOX: '-90,-180,90,180', WIDTH: String(width), HEIGHT: String(width / 2),

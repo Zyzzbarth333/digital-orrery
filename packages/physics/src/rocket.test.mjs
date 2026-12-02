@@ -36,7 +36,7 @@ header("CASE 2: optimal staging, Curtis Example 13.7");
   check('stage masses and total within 0.1 % of the book (which rounds to four figures)', [165700, 18070, 2477].every((x, i) => rel(o.step[i], x) < 1e-3) && rel(o.m0, 191200) < 1e-3);
   check('a minimum, not a maximum (the book\'s second-order test)', o.minimum);
   // The optimum is lighter than any nearby split of the same delta-v.
-  const total = (n) => { let above = 5000; const c = [400, 350, 300].map((x) => x * 9.81), e = [0.1, 0.15, 0.2]; for (let i = 2; i >= 0; i--) above += (n[i] - 1) / (1 - n[i] * e[i]) * above; return above; };
+  const total = (n) => { let above = 5000; const e = [0.1, 0.15, 0.2]; for (let i = 2; i >= 0; i--) above += (n[i] - 1) / (1 - n[i] * e[i]) * above; return above; };
   let lighter = 0;
   for (const d of [-0.05, 0.05]) {
     // Move delta-v from stage 1 to stage 2, keeping the total 10 km/s.

@@ -1,0 +1,58 @@
+{
+  "$schema": "./node_modules/oxlint/configuration_schema.json",
+  "plugins": [
+    "typescript",
+    "react",
+    "unicorn",
+    "oxc",
+    "import"
+  ],
+  "categories": {
+    "correctness": "error"
+  },
+  "rules": {
+    "react/rules-of-hooks": "error",
+    "react/exhaustive-deps": "warn",
+    "react/refs": "off",
+    "react/set-state-in-effect": "off",
+    "react/immutability": "off",
+    "react/use-memo": "off",
+    "react/purity": "off",
+    "unicorn/no-new-array": "off",
+    "eslint/no-loss-of-precision": "off",
+    "eslint/no-unused-expressions": [
+      "error",
+      {
+        "allowShortCircuit": true,
+        "allowTernary": true
+      }
+    ],
+    "eslint/no-unused-vars": [
+      "error",
+      {
+        "ignoreRestSiblings": true,
+        "argsIgnorePattern": "^_",
+        "varsIgnorePattern": "^_",
+        "destructuredArrayIgnorePattern": "^_",
+        "caughtErrors": "none"
+      }
+    ],
+    "unicorn/no-useless-spread": "off",
+    "unicorn/no-unnecessary-await": "off"
+  },
+  "env": {
+    "browser": true,
+    "node": true,
+    "es2024": true,
+    "worker": true
+  },
+  "ignorePatterns": [
+    "dist/**",
+    "public/**",
+    "graphify-out/**",
+    "**/*.data.js",
+    "python/**",
+    "c/**",
+    "node_modules/**"
+  ]
+}

@@ -486,7 +486,7 @@ header("CASE 3g: Voyager 2 at Neptune and Triton, 25 August 1989, against NAIF's
       "the same, J2 two sigma larger, the IAU pole": { tweak: both(iauPole('neptune'), J2UP) },
       "the same, with the reconstruction's steps": { extraOf: withSteps(I.steps) } },
   });
-  const [none, ours, jpl, track, j2, pm, iau, before, dj2, stepped] = R.runs, iN = atJd(R, 2447763.663194444), iE = R.jd.length - 1;
+  const [none, _ours, _jpl, track, j2, pm, iau, before, dj2, stepped] = R.runs, iN = atJd(R, 2447763.663194444), iE = R.jd.length - 1;
   R.craftName = 'Voyager 2';
   row(R, [['at Neptune', iN], ['6 h after Triton', iE]]);
   // Through closest approach: 02:20 to 05:50 TDB, Neptune within 120,000 km.
@@ -534,7 +534,7 @@ header("CASE 3h: Voyager 2 at Miranda and Uranus, 24 January 1986, against NAIF'
       "the same, with the reconstruction's steps": S,
       ...Object.fromEntries(moons.map((k) => [`the same, with the steps, without ${MOON_DATA[k].name}`, { ...S, tweak: off(k) }])) },
   });
-  const [none, ours, jpl, track, pm, j2, before, stepped, ...without] = R.runs, iU = atJd(R, 2446455.25), iE = R.jd.length - 1;
+  const [none, _ours, _jpl, track, pm, j2, before, stepped, ...without] = R.runs, iU = atJd(R, 2446455.25), iE = R.jd.length - 1;
   R.craftName = 'Voyager 2';
   row(R, [['at Uranus', iU], ['12 h after it', iE]]);
   // Through closest approach: 15:10 to 21:00 TDB, Uranus within 210,000 km.

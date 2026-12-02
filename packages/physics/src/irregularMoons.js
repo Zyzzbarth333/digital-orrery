@@ -23,7 +23,6 @@
 // a precessing ellipse allows, so the elements are a rough guide only:
 // irregularMoons.data.js has each one's residual (fit.maxKm).
 
-import { ttSeconds } from './ephemeris.js';
 import { elementState, elementPosition } from './moons.js';
 import { IRREGULAR_DATA } from './irregularMoons.data.js';
 import { moonChunkAt, irregularChunkAt, chunkState } from './moonTables.js';
@@ -34,7 +33,6 @@ export const IRREGULAR_KEYS = Object.keys(IRREGULAR_DATA);
 export const IRREGULARS_OF = {};
 for (const k of IRREGULAR_KEYS) (IRREGULARS_OF[IRREGULAR_DATA[k].planet] ??= []).push(k);
 for (const list of Object.values(IRREGULARS_OF)) list.sort((a, b) => IRREGULAR_DATA[a].a - IRREGULAR_DATA[b].a);
-export const isIrregularKey = (key) => key in IRREGULAR_DATA;
 
 // The kernels whose moons have tables here (c/moon_cheb.c).
 export const TABLE_KERNELS = new Set(['jup347', 'jup348', 'jup349', 'sat455', 'sat456', 'sat457', 'sat459', 'nep104']);
@@ -71,12 +69,7 @@ export function irregularPositionEqjAtTt(key, tt) {
   return s ? s.r : elementPosition(m, tt / 86400, ECLIPTIC_AXES, true).r;
 }
 
-export const irregularStateEqj = (key, date) => irregularStateEqjAtTt(key, ttSeconds(date.getTime()));
-export const irregularPositionEqj = (key, date) => irregularStateEqj(key, date).r;
-
 export function irregularSource(key, tt) {
   return tableState(IRREGULAR_DATA[key], tt) ? 'table' : 'elements';
 }
 
-// Orbital period (days) for the plate and the orbit lines: the elements'.
-export const irregularPeriodDays = (key) => IRREGULAR_DATA[key].P;

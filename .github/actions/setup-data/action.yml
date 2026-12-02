@@ -1,0 +1,33 @@
+name: Node, packages and pinned data
+description: >-
+  Node from .nvmrc, npm ci, and the data sets public/manifest.json pins:
+  restored from the cache, fetched from their releases if missing, and
+  verified against the manifest's SHA-256s. CI and Pages share it, so a new
+  data set is added to the cache in one place.
+runs:
+  using: composite
+  steps:
+    - uses: actions/setup-node@v7
+      with:
+        node-version-file: .nvmrc
+        cache: npm
+    - name: Install
+      shell: bash
+      run: npm ci
+    - name: Data cache (keyed on the manifest)
+      uses: actions/cache@v6
+      with:
+        path: |
+          public/charts
+          public/data
+          public/ephemeris
+          public/marsdust
+          public/missions
+          public/models
+          public/sky
+          public/textures
+          public/trajbrowser
+        key: data-${{ hashFiles('public/manifest.json') }}
+    - name: Data (fetched from its releases, verified against the manifest)
+      shell: bash
+      run: npm run data -- --verify

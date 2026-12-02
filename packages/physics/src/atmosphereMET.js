@@ -53,7 +53,7 @@ const T0 = 183;
 const MOLWT = [28.15204, -0.085586, 1.284e-4, -1.0056e-5, -1.021e-5, 1.5044e-6, 9.9826e-8];
 
 // ---- exospheric temperature (TINF) ---------------------------------------
-export function exosphericTemperature({ f107, f107bar, ap, kp = false, latRad, decl, hourAngle, dy }) {
+function exosphericTemperature({ f107, f107bar, ap, kp = false, latRad, decl, hourAngle, dy }) {
   const Tc = 383 + 3.32 * f107bar + 1.8 * (f107 - f107bar);
   // Diurnal: maximum at the subsolar latitude, minimum at the opposite.
   const eta = 0.5 * Math.abs(latRad - decl), theta = 0.5 * Math.abs(latRad + decl);
@@ -152,7 +152,7 @@ function gauss(z1, z2, kmin, T, share = null) {         // integral of M g / T d
 
 // ---- density and composition at height z (JAC) ---------------------------
 // Number densities in cm^-3 (log10), density g/cm^3 (log10), as MET has them.
-export function jacchia(z, Texo) {
+function jacchia(z, Texo) {
   const T = profile(Texo), Tz = T(z);
   const D = Math.min(z, 105);
   let R = gauss(90, D, 0, T);
@@ -197,7 +197,7 @@ const CZ = [1.0, 0.9045085, 0.6545085, 0.3454915, 0.0954915, 0.0];
 // ---- the Sun (MET-1999: Astronomical Almanac low-precision formulae) -----
 // Declination and hour angle at the place (rad), from the Julian day
 // number of the date plus the time of day.
-export function metSun(ms, lonDeg) {
+function metSun(ms, lonDeg) {
   const n = ms / 86400000 + 2440587.5 - 2451545.0;
   const L = 280.460 + 0.9856474 * n, g = (357.528 + 0.9856003 * n) * D2R;
   const lam = (L + 1.915 * Math.sin(g) + 0.020 * Math.sin(2 * g)) * D2R;

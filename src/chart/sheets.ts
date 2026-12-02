@@ -10,7 +10,7 @@
 import SHEETS from './sheets.json';
 
 // [south edge, north edge, sheets, edge (deg E), first number, direction]
-export type Band = [number, number, number, number, number, 1 | -1];
+type Band = [number, number, number, number, number, 1 | -1];
 export interface SheetSet { prefix: string; series: string; projections: string; bands: Band[] }
 export interface Sheet { n: number; code: string; south: number; north: number; west: number; east: number; polar: boolean }
 
@@ -18,7 +18,7 @@ export const SHEET_SETS = SHEETS.sets as unknown as Record<string, SheetSet>;
 
 const wrap360 = (x: number) => ((x % 360) + 360) % 360;
 
-export const codeOf = (set: SheetSet, n: number): string => `${set.prefix}-${n}`;
+const codeOf = (set: SheetSet, n: number): string => `${set.prefix}-${n}`;
 
 // The sheet a point (latitude, longitude east, degrees) is on.
 export function sheetAt(set: SheetSet, lat: number, lonE: number): Sheet | null {

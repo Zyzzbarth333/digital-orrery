@@ -34,7 +34,7 @@ const J2000_MS = Date.UTC(2000, 0, 1, 12);
 const DAY_MS = 86400000;
 
 // G, CODATA 2018, in km^3 kg^-1 s^-2 (GM in km^3/s^2 over G is the mass).
-export const G_KM = 6.67430e-20;
+const G_KM = 6.67430e-20;
 
 const rates = new Map();
 /** Mean rate of the prime meridian, deg/day (IAU WGCCRE 2015). */
@@ -54,7 +54,7 @@ export function spinRate(key) {
 export const siderealDays = (key) => 360 / Math.abs(spinRate(key));
 
 /** The spin axis (unit, ecliptic J2000): the pole, flipped when Ẇ < 0. */
-export function spinAxisEcl(key, date) {
+function spinAxisEcl(key, date) {
   const ax = Astronomy.RotationAxis(BODY[key], date);
   const s = Math.sign(spinRate(key));
   return eqjToEcl([ax.north.x * s, ax.north.y * s, ax.north.z * s]);
@@ -88,7 +88,7 @@ export const escapeSpeed = (gm, radiusKm) => Math.sqrt(2 * gm / radiusKm);
 // The Sun turns faster at its equator than near its poles. Howard, Harvey
 // & Forgach (1990, Solar Physics 130, 295), from small magnetic features,
 // sidereal: ω(φ) = A + B sin²φ + C sin⁴φ, in µrad/s (SunPy's default model).
-export const SUN_ROTATION = { A: 2.894, B: -0.428, C: -0.370 };
+const SUN_ROTATION = { A: 2.894, B: -0.428, C: -0.370 };
 /** The Sun's sidereal rotation period at latitude φ (deg), days. */
 export function sunRotationDays(latDeg) {
   const s2 = Math.sin(latDeg * DEG) ** 2;
@@ -102,7 +102,7 @@ export function sunRotationDays(latDeg) {
 // 2004, ApJ 616, 872): the Sun's own motion round it. As an angular rate,
 // Ω = 4.74047 µ km/s/kpc (4.74047 km/s is 1 AU/yr), and the period is 2π/Ω,
 // whatever the distance to the centre.
-export const SGR_A_PROPER_MOTION = 6.379;                     // mas/yr
+const SGR_A_PROPER_MOTION = 6.379;                     // mas/yr
 const KPC_KM = 3.0856775814913673e16;
 const YEAR_S = 365.25 * 86400;
 /** The Sun's Galactic orbital period, years. */

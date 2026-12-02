@@ -24,7 +24,7 @@ interface Grid {
   minC3: { iDep: number; iTof: number } | null; ms: number; req: GridRequest;
 }
 
-export const DESTS: { key: string; name: string; tof: [number, number] }[] = [
+const DESTS: { key: string; name: string; tof: [number, number] }[] = [
   { key: 'mercury', name: 'Mercury', tof: [60, 250] },
   { key: 'venus', name: 'Venus', tof: [80, 260] },
   { key: 'mars', name: 'Mars', tof: [120, 450] },
@@ -212,7 +212,7 @@ export function PorkchopPanel({ clock, mission, onFlown, autoPlan = null }: { cl
           </div>
         </>
       )}
-      <TrajBrowserPanel dest={dest} destName={d.name} tof={d.tof} onWindow={showWindow} onFly={flyDates} />
+      <TrajBrowserPanel dest={dest} destName={d.name} onWindow={showWindow} onFly={flyDates} />
     </div>
   );
 }

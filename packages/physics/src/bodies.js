@@ -87,7 +87,7 @@ export const PLANET_GM = {
 // five, from ura184 (URA182, Jacobson and Park 2025), the solution
 // Voyager 2's reconstructed encounter was fitted with. Horizons' pages give
 // Miranda 4.3 and Oberon 205.34 (flyby.test.mjs case 3h).
-export const MOON_GM = {
+const MOON_GM = {
   miranda: 4.105527241181560,       // NAIF 705, ura184
   ariel: 83.43074677282458,         // 701
   umbriel: 85.40300422326412,       // 702
@@ -182,7 +182,7 @@ for (const k of GALILEAN) MOON_SPACING[k] = Math.min(...GALILEAN.map((g) => moon
 // up again outside COLLAPSE times it. Inside the sphere a craft may be in
 // Encke's method about the planet, whose reference conic needs the planet
 // to stay one point, so the split always holds there.
-export const EXPAND = 1.25, COLLAPSE = 1.5;
+const EXPAND = 1.25, COLLAPSE = 1.5;
 
 // Pluto is in the list only within REACH of it (and leaves it beyond 1.2
 // times that): from 5 AU its pull is 2e-15 km/s^2, a kilometre in a year,
@@ -269,7 +269,7 @@ const NEPTUNE_POLE = {
     [0.000346585177, 354.8854352364, 119.2685055586], [-0.000021984686, 351.9315830088, 168.6559329027]],
 };
 const RAD = Math.PI / 180;
-export function neptunePole(tt) {
+function neptunePole(tt) {
   const T = tt / (86400 * 36525), P = NEPTUNE_POLE;
   let a = P.a0, d = P.d0;
   for (const [A, F, f] of P.ra) a += A * Math.sin((F + f * T) * RAD);

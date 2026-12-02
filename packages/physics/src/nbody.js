@@ -86,12 +86,6 @@ export function accelHeliocentric(r, bodies, muSun, out = [0, 0, 0], indirect = 
   return out;
 }
 
-// Laplace sphere-of-influence radius of a body of parameter mu at distance
-// `dist` from a primary of parameter muPrimary.
-export function soiRadius(dist, mu, muPrimary) {
-  return dist * Math.pow(mu / muPrimary, 0.4);
-}
-
 // ---------------- integrators ----------------
 
 // One kick-drift-kick leapfrog step of length h from (t, r, v) with the
@@ -154,7 +148,7 @@ function sameBodies(a, b) {
 }
 // The body with this key in a list, or null (a loop: find() with a closure
 // allocated at every step showed up in the garbage collector's time).
-export function bodyByKey(list, key) {
+function bodyByKey(list, key) {
   for (let j = 0; j < list.length; j++) if (list[j].key === key) return list[j];
   return null;
 }

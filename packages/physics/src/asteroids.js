@@ -39,5 +39,4 @@ export const PERTURBERS = [
   { key: 'interamnia', number: 704, name: 'Interamnia', gm: 2.8304096393299849, diameter: 306.313 },
 ].map((a) => ({ ...a, id: 2000000 + a.number, radius: a.diameter / 2 }));
 
-export const PERTURBER_KEYS = PERTURBERS.map((a) => a.key);
 export const perturber = (key) => PERTURBERS.find((a) => a.key === key) ?? null;

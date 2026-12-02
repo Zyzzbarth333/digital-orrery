@@ -11,10 +11,10 @@
 //   10:06 or 10:06:30     that time on the clock's own day
 
 // The parts of formatUtc's text, by character: [start, end, unit].
-export const FIELDS = [
+const FIELDS = [
   [0, 4, 'year'], [5, 7, 'month'], [8, 10, 'day'], [11, 13, 'hour'], [14, 16, 'minute'], [17, 19, 'second'],
 ] as const;
-export type Unit = (typeof FIELDS)[number][2];
+type Unit = (typeof FIELDS)[number][2];
 
 const UNIT_MS: Record<Exclude<Unit, 'year' | 'month'>, number> = { day: 86400e3, hour: 3600e3, minute: 60e3, second: 1e3 };
 

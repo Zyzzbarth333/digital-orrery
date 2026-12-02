@@ -192,7 +192,7 @@ export class CraftAttitude {
 
   // at(t) (m, m/s about the primary), the air, the node target.
   env() {
-    const a = this.anchor, c = this.craft, cache = this.cache;
+    const a = this.anchor, cache = this.cache;
     const at = (t) => {
       let s = cache.get(t);
       if (!s) {

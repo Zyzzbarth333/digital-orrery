@@ -177,7 +177,7 @@ export function matchNasa(burns) {
 //              scaled to give exactly the measured delta-v.
 //   replayed   the burn as flown: each 5 s interval's measured direction
 //              and acceleration in turn.
-export function finiteBurns(burns, { replay = false } = {}) {
+function finiteBurns(burns, { replay = false } = {}) {
   if (replay) return burns.flatMap((b) => b.profile.map((x) => ({ key: b.key, t0: x.t0, t1: x.t1, dir: x.dir, accel: () => x.a })));
   return burns.map((b) => {
     const seconds = b.rocket ? b.seconds : (b.nasa?.seconds ?? b.seconds);

@@ -39,7 +39,7 @@ import { ommFromTle, satrecOf, stateTeme, stateEqj } from '@digital-orrery/physi
 // Every number kept exactly: JSON's shortest form reads back to the same
 // double, and -0, NaN and the infinities, which JSON has not, become
 // strings. Typed arrays and Maps become arrays and objects; functions go.
-export function canon(x) {
+function canon(x) {
   if (typeof x === 'number') {
     if (Object.is(x, -0)) return '-0';
     return Number.isFinite(x) ? x : String(x);
@@ -165,7 +165,7 @@ function satellites() {
   return out;
 }
 
-export const SECTIONS = { ephemeris, moons, asteroids, kernel, journey, satellites };
+const SECTIONS = { ephemeris, moons, asteroids, kernel, journey, satellites };
 
 /** Every section, canonical. @param {string[]} [only] */
 export function apiSnapshot(only = Object.keys(SECTIONS)) {

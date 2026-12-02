@@ -74,7 +74,7 @@ const FADE_NEAR_KM = 1e6, FADE_FAR_KM = 3e6;
 const PICK_GAIN = 2.2, PICK_DIM = 0.35;
 // The live refresh: CelesTrak's GP data changes once every 2 hours
 // (https://celestrak.org/usage-policy.php), so a browser asks no more often.
-export const LIVE_URL = 'https://celestrak.org/NORAD/elements/gp.php?GROUP=active&FORMAT=csv';
+const LIVE_URL = 'https://celestrak.org/NORAD/elements/gp.php?GROUP=active&FORMAT=csv';
 const LIVE_MIN_MS = 2 * 3600e3;
 const LIVE_KEY = 'orrery.satellites.liveAt';
 
@@ -106,7 +106,7 @@ export const SAT_LAYERS: { key: SatLayerKey; label: string; file: string; lit: R
   { key: 'analyst', label: 'Analyst objects', file: 'satellites-analyst.csv', lit: [0.70, 0.64, 0.88], dark: [0.46, 0.46, 0.66], gain: 0.5,
     hint: 'Objects the US Space Force tracks but has not identified, with element sets in its analyst range' },
 ];
-export const SAT_LAYER_KEYS = SAT_LAYERS.map((l) => l.key);
+const SAT_LAYER_KEYS = SAT_LAYERS.map((l) => l.key);
 const LAYER_OF = Object.fromEntries(SAT_LAYERS.map((l) => [l.key, l])) as Record<SatLayerKey, (typeof SAT_LAYERS)[number]>;
 const css = (c: Rgb) => `rgb(${c.map((x) => Math.round(x * 255)).join(' ')})`;
 const LAYER_NOUN: Record<SatLayerKey, string> = { active: 'satellite', debris: 'debris', 'rocket-bodies': 'rocket body', analyst: 'analyst object' };
@@ -452,7 +452,6 @@ export class SatelliteLayer {
   // moved: for the time now plus the time it took last (at the clock's
   // rate), so they arrive centred on the clock.
   private lastAsk = 0;
-  private lastAskT = 0;
   private lag = 30;
   private rate = 0;
   // Only the sets whose switches are on are stepped (and sent to the GPU).
@@ -465,7 +464,6 @@ export class SatelliteLayer {
     this.pending++;
     this.stale = false;
     this.lastAsk = performance.now();
-    this.lastAskT = this.timeMs;
     this.worker.postMessage({ type: 'step', t: this.timeMs + this.rate * this.lag, sets });
   }
 

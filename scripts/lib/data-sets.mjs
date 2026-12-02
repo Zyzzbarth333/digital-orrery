@@ -49,7 +49,7 @@ export const tagOf = (set, version) => `data-${set}-${version}`;
 export const assetOf = (set, version) => `${set}-${version}.tar.gz`;
 // Where the sets are fetched from: GitHub Releases, or another host with the
 // same <tag>/<asset> layout (ORRERY_DATA_URL; the ADR's long-term R2 bucket).
-export const DATA_BASE = process.env.ORRERY_DATA_URL ?? `https://github.com/${REPO}/releases/download`;
+const DATA_BASE = process.env.ORRERY_DATA_URL ?? `https://github.com/${REPO}/releases/download`;
 export const urlOf = (set, version) => `${DATA_BASE.replace(/\/$/, '')}/${tagOf(set, version)}/${assetOf(set, version)}`;
 
 export function sha256File(path) {

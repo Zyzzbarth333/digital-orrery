@@ -126,7 +126,7 @@ export type Distance =
   | { kind: 'range'; minPc: number; maxPc: number }
   | { kind: 'beyond'; minPc: number };
 export const PC_LY = 3.26156;
-export const PLX_SNR_MIN = 5;
+const PLX_SNR_MIN = 5;
 export function distanceOf(plxMas: number, errMas: number): Distance {
   if (!Number.isFinite(plxMas) || !Number.isFinite(errMas) || errMas <= 0) return { kind: 'none' };
   if (plxMas - errMas <= 0) return { kind: 'beyond', minPc: 1000 / (plxMas + errMas) };

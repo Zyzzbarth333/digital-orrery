@@ -1130,7 +1130,7 @@ phase C) can be shown to alter nothing. It has two fixtures:
 
 `npm run golden` compares both parts bit for bit (the text line by line,
 the numbers with `Object.is`), and takes about two minutes, because it runs
-`npm test`. `node validation/golden.mjs --api` compares the API part alone
+`npm test`. `npm run golden -- --api` compares the API part alone
 in about five seconds; CI runs that on every pull request. Bit for bit
 holds only on the pinned Node version (`.nvmrc`). Other Node versions and
 browser engines may round `Math.sin`, `pow` and `exp` differently, so there
@@ -1142,7 +1142,7 @@ The test files' paths are compared as they were recorded: the move put
 them under `packages/physics/src/` and `src/browser/`, and `MOVED` in
 `golden.mjs` maps both back to `src/physics/`.
 
-**In browser engines** (`validation/browser/gate.mjs`), the flown-mission
+**In browser engines** (`npm run golden:browser`, `validation/browser/gate.mjs`), the flown-mission
 validations and the NESC check run in Chromium, Firefox and WebKit through
 Playwright. Each must pass as many checks as it does under Node, with none
 failing. Every run is a module worker on a Vite server, with `node:fs`

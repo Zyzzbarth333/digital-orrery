@@ -33,9 +33,9 @@ const UA = { 'User-Agent': 'digital-orrery data fetch' };
 // key, NAIF id, planet (key and NAIF centre id), in order out from each
 // planet. The twenty major moons pull on spacecraft in the kernel
 // (bodies.js); the others are drawn only.
-export const MAJOR_MOONS = new Set(['phobos', 'deimos', 'io', 'europa', 'ganymede', 'callisto', 'mimas', 'enceladus', 'tethys',
+const MAJOR_MOONS = new Set(['phobos', 'deimos', 'io', 'europa', 'ganymede', 'callisto', 'mimas', 'enceladus', 'tethys',
   'dione', 'rhea', 'titan', 'iapetus', 'miranda', 'ariel', 'umbriel', 'titania', 'oberon', 'triton', 'charon']);
-export const MOON_IDS = [
+const MOON_IDS = [
   ['phobos', 401, 'mars', 499], ['deimos', 402, 'mars', 499],
   ['metis', 516, 'jupiter', 599], ['adrastea', 515, 'jupiter', 599], ['amalthea', 505, 'jupiter', 599], ['thebe', 514, 'jupiter', 599],
   ['io', 501, 'jupiter', 599], ['europa', 502, 'jupiter', 599], ['ganymede', 503, 'jupiter', 599], ['callisto', 504, 'jupiter', 599],

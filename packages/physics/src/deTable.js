@@ -69,13 +69,6 @@ export function deKeySpan(key) {
   return table.series.get(id).centre === SSB ? span(id, SUN) : span(id);
 }
 
-// The span covered, in TDB seconds past J2000 (the narrowest of the series).
-export function deSpan() {
-  if (!table) return null;
-  const s = [...table.series.values()];
-  return [Math.max(...s.map((x) => x.t0)), Math.min(...s.map((x) => x.t0 + x.n * x.len))];
-}
-
 const T = new Float64Array(32), U = new Float64Array(32);
 
 // Position (km) and velocity (km/s) of a series at TDB et, or false when et

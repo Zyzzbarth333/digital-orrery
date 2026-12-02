@@ -254,7 +254,7 @@ function decodeNow(url: string, opts: DecodeOpts, fetched?: () => void): Promise
 // unless the lane says otherwise). onPreview: for a KTX2 map wider than
 // 2048 px, a texture of its 2048-wide levels first (userData.preview).
 export type MapQueue = MapLoad & { lane?: Lane };
-export async function loadTexture(url: string, colour: boolean, uploader: TextureUploader, ktx2?: string, load?: MapQueue, onPreview?: (t: THREE.Texture) => void): Promise<THREE.Texture> {
+async function loadTexture(url: string, colour: boolean, uploader: TextureUploader, ktx2?: string, load?: MapQueue, onPreview?: (t: THREE.Texture) => void): Promise<THREE.Texture> {
   if (ktx2 && ktx2Ready()) {
     try {
       const preview = onPreview && ((levels: CompressedLevels) => void uploader.uploadCompressed(levels, colour)

@@ -30,8 +30,8 @@ const LETTER: Record<string, string> = { mercury: 'Me', venus: 'V', mars: 'M', j
 // NASA's Earth (from its own pages): GM, and the 200 km parking orbit.
 const TB_EARTH = { mu: 398600.4418, rPark: 6371 + 200 };
 
-export function TrajBrowserPanel({ dest, destName, tof, onWindow, onFly }: {
-  dest: string; destName: string; tof: [number, number];
+export function TrajBrowserPanel({ dest, destName, onWindow, onFly }: {
+  dest: string; destName: string;
   onWindow: (startMs: number, spanDays: number) => void;
   onFly: (depMs: number, arrMs: number) => void;
 }) {

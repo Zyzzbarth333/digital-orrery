@@ -29,13 +29,13 @@ export interface RemedyOption { label: string; total: number; delta?: number; jo
 export interface Remedy { why: string | null; options: RemedyOption[] }
 export type Remedies = Record<'trajectory' | 'windows' | 'dv' | 'shaping' | 'orbits' | 'flybys' | 'launch', Remedy | null>;
 export interface RemediesReply { type: 'remedies'; key: string; remedies: Remedies | null }
-export interface ProfilePoint { ms: number; dv: number; tofDays: number }
+interface ProfilePoint { ms: number; dv: number; tofDays: number }
 export interface LegProfile { k: number; fromMs: number; points: ProfilePoint[]; best: ProfilePoint | null; stepDays: number; phase: { ms: number; dv: number; tofDays: number; arrMs: number; angleDeg: number | null } | null;
   plane?: { ms: number; dv: number; tofDays: number; arrMs: number; angleDeg: number; aimed: boolean; waitDays: number; flight: { ms: number; waitDays: number; dv: number; angleDeg: number } } | null }
 export interface ProfilesReply { type: 'profiles'; forVersion: number; profiles: (LegProfile | null)[] }
 export interface Arrival { waypoint: number; body: string; closest: number; plannedRp: number; missKm: number; at: number; central: boolean }
 export interface Landing { body: string; waypoint: number; t: number; local: number[]; how: 'descent' | 'entry' | 'setdown'; speed: number; lat: number; lon: number; until: number | null; dv?: number; ascentDv?: number; entryKm?: number }
-export interface PlannedBurn { t0: number; t1: number; dir: number[]; F: number; m0: number; mdot: number; scripted: boolean; frame?: string; about?: string }
+interface PlannedBurn { t0: number; t1: number; dir: number[]; F: number; m0: number; mdot: number; scripted: boolean; frame?: string; about?: string }
 export interface FlightReply {
   forVersion: number; error?: string; frame: string; pathEcl: number[][]; arrivals: Arrival[]; burns: PlannedBurn[];
   start: { r: number[]; v: number[]; ms: number } | null; unsupported: string[]; log: string[]; impact: { body: string; t: number } | null; ms: number; correctionsDv: number;

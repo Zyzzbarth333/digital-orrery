@@ -35,7 +35,7 @@ function hash(a, b, c) {
 const uniform = (a, b, c) => (hash(a, b, c) + 0.5) / 4294967296;
 const normal = (a, b, c) => Math.sqrt(-2 * Math.log(uniform(a, b, c * 2))) * Math.cos(2 * Math.PI * uniform(a, b, c * 2 + 1));
 
-export const VENT_DEFAULTS = { sigma: 1.3e-6, tau: 1.5 * 86400, sunward: 1.4e-6, seed: 1 };
+const VENT_DEFAULTS = { sigma: 1.3e-6, tau: 1.5 * 86400, sunward: 1.4e-6, seed: 1 };
 
 export function makeVent(opts = {}) {
   const { sigma, tau, sunward, seed } = { ...VENT_DEFAULTS, ...opts };
