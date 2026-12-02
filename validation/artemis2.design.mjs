@@ -62,13 +62,13 @@ const VE = ENGINE.isp * G0 / 1000, MDOT = ENGINE.thrustN / (ENGINE.isp * G0);
 export const MASS0 = MDOT * TARGETS.planSeconds / (1 - Math.exp(-TARGETS.planDvKms / VE));
 const R_MOON = 1737.4, MU_M = 4902.80, MU_E = 398600.4355, END = Date.parse('2026-04-11T03:00:00Z');
 const T_B = TARGETS.flybyMs - 18 * 3600e3;
-export const START = rows.find((p) => p.ms >= Date.parse('2026-04-02T23:39:00Z'));
+const START = rows.find((p) => p.ms >= Date.parse('2026-04-02T23:39:00Z'));
 
 // Altitude above the WGS84 ellipsoid (radius at the geocentric latitude,
 // about Earth's pole of date).
 const WGS_A = 6378.137, WGS_F = 1 / 298.257223563, WGS_E2 = 2 * WGS_F - WGS_F * WGS_F;
 const POLE = sys.bodiesAt(kt(TARGETS.eiMs)).find((b) => b.key === 'earth').pole;
-export const altitude = (r) => { const s = dot(r, POLE) / norm(r); return norm(r) - WGS_A * Math.sqrt((1 - WGS_E2) / (1 - WGS_E2 * (1 - s * s))); };
+const altitude = (r) => { const s = dot(r, POLE) / norm(r); return norm(r) - WGS_A * Math.sqrt((1 - WGS_E2) / (1 - WGS_E2 * (1 - s * s))); };
 const moonGeo = (ms) => { const m = helioStateEqj('moon', new Date(ms)), e = helioStateEqj('earth', new Date(ms)); return { r: sub(m.r, e.r), v: sub(m.v, e.v) }; };
 
 // The injection burn as the kernel flies it: dv [prograde, in-plane,
@@ -208,7 +208,7 @@ function designFor(ignitionMs, seed = null, entry = { by: 'time' }) {
 
 // The ignition time that needs the least delta-v: a parabola through three
 // designs, then once more about its vertex.
-export function design(entry = { by: 'time' }) {
+function design(entry = { by: 'time' }) {
   let pts = [Date.parse('2026-04-02T23:49:30Z'), Date.parse('2026-04-02T23:50:10Z'), Date.parse('2026-04-02T23:50:50Z')];
   let seed = null;
   const tried = [];
@@ -231,7 +231,7 @@ export function design(entry = { by: 'time' }) {
 // Where a geocentric state is over the Earth (geocentric latitude, east
 // longitude, from Earth's axes of date) and its speed relative to the
 // rotating Earth.
-export function surface(ms, r, v) {
+function surface(ms, r, v) {
   const [X, Y, Z] = bodyAxesEqj('earth', new Date(ms)), w = 7.2921159e-5;
   const vrel = sub(v, cross(Z.map((c) => c * w), r));
   return { lat: Math.asin(dot(unit(r), Z)) * 180 / Math.PI, lon: Math.atan2(dot(r, Y), dot(r, X)) * 180 / Math.PI, speedEarth: norm(vrel) };

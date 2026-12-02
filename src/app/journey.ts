@@ -15,7 +15,7 @@ import type { V3 } from '@digital-orrery/physics/vec.js';
 const DAY_MS = 86400e3;
 
 // The parts of journey.js's solution the app reads.
-export interface Stop { body: string; kind: string; altKm: number; arrMs: number; depMs: number; stayDays?: number }
+interface Stop { body: string; kind: string; altKm: number; arrMs: number; depMs: number; stayDays?: number }
 export interface Leg {
   index: number; geometry: string; central: string; from: string; to: string; depMs: number; arrMs: number; tofDays: number;
   depDv: number; arrDv: number; midDv: number; ok: boolean; error?: string; revs?: number; vinfDep: number[] | null; vinfArr: number[] | null;
@@ -32,7 +32,7 @@ interface StayOrbit { altKm: number; stayDays: number; toDays: number; iDeg: num
 export interface Flyby { byHand?: boolean; body: string; dv: number; delta: number; rp: number; gain: number; bT: number; bR: number; aim: number; vinf: number; vinfOut?: number; about: string; tooTight?: boolean; unpoweredOnly?: boolean; periapsisDv: number; steerDv: number }
 // A burn, and what it pays for (note: a landing's capture and descent, a
 // powered flyby's reason).
-export interface Burn { ms: number; body: string; dv: number; kind: string; label: string; leg: number; note?: string }
+interface Burn { ms: number; body: string; dv: number; kind: string; label: string; leg: number; note?: string }
 // What costs nothing: a flyby's gravity assist (its change of velocity,
 // gainDv, about the Sun or for a moon about its planet, about; and the
 // credit against buying it with the engine) or a landing through the air
@@ -49,7 +49,7 @@ export interface Vehicle { payload: number; booster: 'solid' | 'storable' | 'hyd
 
 // The scene's views of a journey and its handles' actions (src/types/journey.ts).
 import type { JourneyArcView, JourneyMarkView, JourneyView, JourneyHandlers } from '../types/journey';
-export type { JourneyArcView, JourneyMarkView, JourneyView, JourneyHandlers };
+export type { JourneyMarkView, JourneyView, JourneyHandlers };
 
 export interface KernelCheck { state: 'idle' | 'flying' | 'done' | 'failed'; reply?: FlightReply; forVersion?: number; error?: string }
 

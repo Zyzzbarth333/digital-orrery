@@ -56,11 +56,13 @@ const SOL_MS = 88775.244147e3;
 const KEEP = 32;
 
 // Decoded optical depth of a byte.
+/** @public: dust-row.test.mjs loads it through Vite's module runner. */
 export const cdodOf = (byte: number, maxCdod: number): number => maxCdod * (byte / 255) ** 2;
 
 // The map for a sim time: its year's entry, the map's index in its file,
 // and its Mars year and sol as the files count them; or, outside the maps,
 // null with the date's own Mars year. Ls is the series' at that time.
+/** @public: dust-row.test.mjs loads it through Vite's module runner. */
 export function mapFor(index: MarsDustIndex, simMs: number): { year: MarsDustYear; k: number; my: number; sol: number; ls: number } | { year: null; my: number; ls: number } {
   const { my, ls } = marsSeason(simMs);
   for (const year of index.years) {
@@ -71,6 +73,7 @@ export function mapFor(index: MarsDustIndex, simMs: number): { year: MarsDustYea
 }
 
 // The mean over the globe (cells weighted by area) and the largest cell.
+/** @public: dust-row.test.mjs loads it through Vite's module runner. */
 export function mapStats(bytes: Uint8Array, index: MarsDustIndex): { mean: number; max: number } {
   const { nLon, nLat, lat0, step } = index.grid;
   let sum = 0, w = 0, max = 0;

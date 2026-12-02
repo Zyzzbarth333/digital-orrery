@@ -54,7 +54,7 @@ const CENTRE_KEYS = Object.keys(CENTRES);
 
 // The craft: Horizons ID, the centre their path is held about, the
 // sampling to check against (minutes), and the rail's group.
-export const CRAFT = [
+const CRAFT = [
   { key: 'bepicolombo', name: 'BepiColombo (MPO)', short: 'BepiColombo', id: -121, centre: 'mercury', fine: 4, group: 'mercury' },
   { key: 'lro', name: 'Lunar Reconnaissance Orbiter', short: 'LRO', id: -85, centre: 'moon', fine: 10, group: 'moon' },
   { key: 'chandrayaan2', name: 'Chandrayaan-2 orbiter', short: 'Chandrayaan-2', id: -152, centre: 'moon', fine: 10, group: 'moon' },

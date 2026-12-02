@@ -45,6 +45,7 @@ export function parseUtc(text: string, baseMs: number): number | null {
 }
 
 // The part of formatUtc's text the caret is in (or touches).
+/** @public: clock-entry.test.mjs loads it through Vite's module runner. */
 export function unitAt(caret: number): number {
   const i = FIELDS.findIndex(([a, b]) => caret >= a && caret <= b);
   return i < 0 ? FIELDS.length - 1 : i;

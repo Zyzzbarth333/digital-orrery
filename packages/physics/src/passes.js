@@ -45,7 +45,7 @@ import { dot, clampUnit, matMul, matVec, transpose } from './vec.js';
 
 const DEG = Math.PI / 180;
 const AS2R = DEG / 3600;
-export const WGS84_A = 6378.137, WGS84_F = 1 / 298.257223563;
+const WGS84_A = 6378.137, WGS84_F = 1 / 298.257223563;
 const E2 = WGS84_F * (2 - WGS84_F);
 
 /**
@@ -96,7 +96,7 @@ export function temeToItrf(utcMs) {
 }
 
 /** Azimuth (clockwise from north) and elevation, degrees, and range (km) of an ITRF point from a site. */
-export function lookAngles(site, rItrf) {
+function lookAngles(site, rItrf) {
   const d = [rItrf[0] - site.r[0], rItrf[1] - site.r[1], rItrf[2] - site.r[2]];
   const rangeKm = Math.hypot(d[0], d[1], d[2]);
   const e = dot(d, site.E), n = dot(d, site.N), u = dot(d, site.U);

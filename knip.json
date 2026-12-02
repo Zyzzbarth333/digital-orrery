@@ -44,9 +44,5 @@
     "flock",
     "openssl"
   ],
-  "includeEntryExports": true,
-  "rules": {
-    "exports": "warn",
-    "types": "warn"
-  }
+  "includeEntryExports": true
 }
