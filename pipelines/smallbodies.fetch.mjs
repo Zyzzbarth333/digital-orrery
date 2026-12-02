@@ -16,14 +16,12 @@
 // reduced file the app loads is written by smallbodies.build.mjs.
 
 import fs from 'node:fs';
-import dns from 'node:dns';
+import { cacheDir, fetchText, sleep } from './lib/net.mjs';
 
-dns.setDefaultResultOrder('ipv4first');
 const API = 'https://ssd-api.jpl.nasa.gov/sbdb_query.api';
 // Full precision: the API's default output is rounded for display (Ceres's
 // a to 2.766 au, angles to 0.01 deg), tens of thousands of km off.
-export const CACHE = `${process.env.HOME}/.cache/digital-orrery/sbdb-full`;
-fs.mkdirSync(CACHE, { recursive: true });
+export const CACHE = cacheDir('sbdb-full');
 const PAGE = 20000;
 
 const AST = 'spkid,pdes,name,class,epoch,e,a,i,om,w,ma,H,diameter,albedo';
@@ -37,20 +35,8 @@ export const GROUPS = [
   { key: 'comets', params: { 'sb-kind': 'c', fields: COM } },
 ];
 
-async function get(params) {
-  const url = `${API}?${Object.entries(params).map(([k, v]) => `${k}=${encodeURIComponent(v)}`).join('&')}`;
-  for (let attempt = 1; ; attempt++) {
-    try {
-      const res = await fetch(url, { headers: { 'User-Agent': 'digital-orrery data fetch' } });
-      if (!res.ok) throw new Error(`HTTP ${res.status}: ${(await res.text()).slice(0, 200)}`);
-      return await res.json();
-    } catch (err) {
-      if (attempt >= 4) throw err;
-      console.warn(`  retry ${attempt}: ${err.message}`);
-      await new Promise((r) => setTimeout(r, 5000 * attempt));
-    }
-  }
-}
+// Up to four tries, 5 s more apart each time.
+const get = async (params) => JSON.parse(await fetchText(`${API}?${Object.entries(params).map(([k, v]) => `${k}=${encodeURIComponent(v)}`).join('&')}`, { retries: 3, retryMs: 5000 }));
 
 if (import.meta.url === `file://${process.argv[1]}`) {
   for (const g of GROUPS) {
@@ -64,7 +50,7 @@ if (import.meta.url === `file://${process.argv[1]}`) {
       const d = await get({ ...g.params, sort: 'spkid', limit: PAGE, 'limit-from': p * PAGE, 'full-prec': 'true' });
       fs.writeFileSync(file, JSON.stringify({ fields: d.fields, data: d.data }));
       console.log(`  page ${p + 1}/${pages}: ${d.data.length} rows`);
-      await new Promise((r) => setTimeout(r, 2000));
+      await sleep(2000);
     }
   }
   const bytes = fs.readdirSync(CACHE).reduce((n, f) => n + fs.statSync(`${CACHE}/${f}`).size, 0);

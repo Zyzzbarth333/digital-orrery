@@ -22,16 +22,16 @@
 // { label, total, budget } (the budget to set). total: the journey's
 // delta-v with it (km/s); delta: the change from now.
 
-import { solveJourney, legOptions, applyOption, defaultArrival, bodyInfo, relState, aimNode, sphereOfInfluence } from './journey.js';
+import { solveJourney, legOptions, applyOption, defaultArrival, bodyInfo, relState, aimNode, sphereOfInfluence, km } from './journey.js';
 import { propagate } from './orbital.js';
 import { KERNEL_EPOCH_MS } from './kernelHost.js';
+import { arrivalMissed } from './journeyFlight.js';
 import { norm } from './vec.js';
 
 const DAY_MS = 86400e3;
 const GIANTS = new Set(['jupiter', 'saturn', 'uranus', 'neptune']);
 const name = (k) => bodyInfo(k).name;
 const iso = (ms) => new Date(ms).toISOString().slice(0, 10);
-const km = (x) => Math.round(x).toLocaleString('en-AU');
 // Where the craft meets a body: a giant's cloud tops, anything else's ground.
 const top = (k) => (GIANTS.has(k) ? 'cloud tops' : 'surface');
 const copy = (j) => ({ ...j, start: { ...j.start }, waypoints: j.waypoints.map((w) => ({ ...w })) });
@@ -145,17 +145,19 @@ export function impactWhy(sol, flight) {
 }
 
 // The Trajectory row's verdict on the kernel's flight (flight: its reply):
-// 'hit', it hits a body that is not a landing's; 'miss', a waypoint more
-// than 50 km off the plan; 'corrections', past 250 m/s or a tenth of the
-// plan's delta-v, where the plan and the n-body flight disagree too much
-// to trust the plan's delta-v; else 'go'. { state, body, worst, corr }.
-const MISS_KM = 50;
+// 'hit', it hits a body that is not a landing's; 'miss', a waypoint missed
+// as the craft's Model row has it (journeyFlight.js arrivalMissed: more than
+// 50 km or 2 % of the planned periapsis off, a landing aside);
+// 'corrections', past 250 m/s or a tenth of the plan's delta-v, where the
+// plan and the n-body flight disagree too much to trust the plan's delta-v;
+// else 'go'. { state, body, worst, corr }: worst, the largest miss of the
+// waypoints missed, or with none missed, of every waypoint.
 export function flightVerdict(sol, flight) {
-  const arrivals = flight?.arrivals ?? [];
-  const worst = Math.max(0, ...arrivals.map((a) => a.missKm));
+  const arrivals = flight?.arrivals ?? [], missed = arrivals.filter(arrivalMissed);
+  const worst = Math.max(0, ...(missed.length ? missed : arrivals).map((a) => a.missKm));
   const corr = flight?.correctionsDv ?? 0;
   const hit = flight?.impact && !arrivals.some((a) => a.central && a.body === flight.impact.body);
-  const state = hit ? 'hit' : worst > MISS_KM ? 'miss' : corr > Math.max(0.25, 0.1 * (sol?.totalDv ?? 0)) ? 'corrections' : 'go';
+  const state = hit ? 'hit' : missed.length ? 'miss' : corr > Math.max(0.25, 0.1 * (sol?.totalDv ?? 0)) ? 'corrections' : 'go';
   return { state, body: hit ? flight.impact.body : null, worst, corr };
 }
 
@@ -242,7 +244,7 @@ export function remedies(journey, sol, { budget = Infinity, profiles = [], lamps
     if (why) out.trajectory = { why: why.text, options: trajectoryHit(journey, sol, why, profiles, flight) };
     else if (v.state !== 'go') {
       const options = [];
-      const worst = (flight.arrivals ?? []).reduce((m, a) => (a.missKm > (m?.missKm ?? -1) ? a : m), null);
+      const worst = (flight.arrivals ?? []).filter(arrivalMissed).reduce((m, a) => (a.missKm > (m?.missKm ?? -1) ? a : m), null);
       const L = worst && sol.legs[worst.waypoint], last = L?.nodes?.at(-1);
       if (v.state === 'miss' && last) {
         const o = option(`Aim the last burn node on the leg to ${name(L.to)}`, aimNode(journey, worst.waypoint, last.id), sol);

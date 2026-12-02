@@ -16,10 +16,10 @@ from __future__ import annotations
 
 import argparse
 import sys
-import urllib.request
 from pathlib import Path
 
-DEFAULT_SRC = Path.home() / ".cache" / "digital-orrery" / "textures-src"
+from net import DEFAULT_SRC, fetch
+
 BASE = "https://pds-rings.seti.org/holdings/volumes/NHxxLO_xxxx/NHJULO_2001/"
 FILES = [
     "data/20070225_003467/lor_0034676524_0x630_sci.fit",
@@ -53,15 +53,10 @@ def main() -> int:
         out = folder / Path(rel).name
         if out.exists() and out.stat().st_size > 0:
             continue
-        req = urllib.request.Request(BASE + rel, headers={"User-Agent": "digital-orrery texture build"})
-        with urllib.request.urlopen(req, timeout=300) as r:
-            data = r.read()
-        if not data.startswith(b"SIMPLE"):
-            print(f"{rel}: not a FITS file: {data[:80]!r}", file=sys.stderr)
+        data = fetch(BASE + rel, out, lambda d, _: None if d.startswith(b"SIMPLE") else f"not a FITS file: {d[:80]!r}",
+                     timeout=300)
+        if data is None:
             return 1
-        tmp = out.with_suffix(".part")
-        tmp.write_bytes(data)
-        tmp.rename(out)
         print(f"{out.name}: {len(data) / 1e6:.1f} MB")
     print(f"jupiter_rings: {len(FILES)} images in {folder}")
     return 0

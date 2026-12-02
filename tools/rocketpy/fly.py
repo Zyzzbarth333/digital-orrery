@@ -24,7 +24,7 @@ from pathlib import Path
 import numpy as np
 from rocketpy import Environment, Flight, Function, PointMassMotor, PointMassRocket
 
-HERE = Path(__file__).resolve().parents[2] / "src" / "physics" / "fixtures"
+HERE = Path(__file__).resolve().parents[2] / "packages" / "physics" / "src" / "fixtures"
 data = json.loads((HERE / "rocket_xcheck.json").read_text())
 
 env = Environment(latitude=0, longitude=0, elevation=0)

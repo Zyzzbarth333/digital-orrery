@@ -26,10 +26,36 @@
 
 import { asymptoteVelocities, rotate } from './transfers.js';
 import { addJ2, zonalTerms } from './zonal.js';
-import { dot, cross, norm, unit } from './vec.js';
+import { dot, cross, norm, unit, sub, scale, clampUnit, wrapPi } from './vec.js';
 
-const scale = (a, k) => [a[0] * k, a[1] * k, a[2] * k];
-const sub = (a, b) => [a[0] - b[0], a[1] - b[1], a[2] - b[2]];
+// Point mass plus the body's zonal terms, as the kernel adds them
+// (zonal.js addJ2: J2 about the pole p, Curtis eq. (10.30), and jn the
+// terms beyond it, at radius R): the acceleration at x, a new array.
+function zonalAcc(mu, j2, jn, R, p) {
+  const body = { mu, j2, rJ2: R, pole: p, ...(jn ? { zn: zonalTerms(jn, R) } : {}) };
+  return (x) => {
+    const d2 = dot(x, x), f = -mu / (d2 * Math.sqrt(d2)), out = [f * x[0], f * x[1], f * x[2]];
+    addJ2(x[0], x[1], x[2], d2, body, out);
+    return out;
+  };
+}
+
+// One classical RK4 step of dt for the position x and velocity u under
+// acc(x): [x, u] at its end, new arrays.
+function rk4Step(x, u, dt, acc) {
+  const k1v = acc(x), k1x = u;
+  const k2v = acc(x.map((q, m) => q + 0.5 * dt * k1x[m])), k2x = u.map((q, m) => q + 0.5 * dt * k1v[m]);
+  const k3v = acc(x.map((q, m) => q + 0.5 * dt * k2x[m])), k3x = u.map((q, m) => q + 0.5 * dt * k2v[m]);
+  const k4v = acc(x.map((q, m) => q + dt * k3x[m])), k4x = u.map((q, m) => q + dt * k3v[m]);
+  return [x.map((q, m) => q + (dt / 6) * (k1x[m] + 2 * k2x[m] + 2 * k3x[m] + k4x[m])), u.map((q, m) => q + (dt / 6) * (k1v[m] + 2 * k2v[m] + 2 * k3v[m] + k4v[m]))];
+}
+
+// Two unit vectors across the unit vector p, e1 along p x z (or, with p
+// near z, p x x) and e2 = p x e1: the axes a node is measured from.
+export function perpBasis(p) {
+  const e1 = unit(Math.abs(p[2]) < 0.9 ? cross(p, [0, 0, 1]) : cross(p, [1, 0, 0]));
+  return [e1, cross(p, e1)];
+}
 
 // The node's mean rate from the body's oblateness, for an orbit of
 // semi-major axis a, eccentricity e and inclination i to the body's equator
@@ -57,50 +83,34 @@ export function nodeRate(mu, j2, R, a, e, i) {
 // have a node.
 export function flownNodeRate({ mu, j2, jn = null, R, pole, r, v, turns = 10, steps = 240 }) {
   const p = unit(pole);
-  const h0 = cross(r, v), i0 = Math.acos(Math.max(-1, Math.min(1, dot(unit(h0), p))));
+  const h0 = cross(r, v), i0 = Math.acos(clampUnit(dot(unit(h0), p)));
   const a0 = 1 / (2 / norm(r) - dot(v, v) / mu), e0 = norm(sub(scale(r, dot(v, v) / mu - 1 / norm(r)), scale(v, dot(r, v) / mu)));
   const first = nodeRate(mu, j2, R, a0, e0, i0);
   if (Math.sin(i0) < 1e-3 || !(a0 > 0)) return null;
-  const body = { mu, j2, rJ2: R, pole: p, ...(jn ? { zn: zonalTerms(jn, R) } : {}) };
-  const acc = (x) => {
-    // Point mass plus the zonal terms (J2: Curtis eq. (10.30), about the
-    // pole p), as the kernel adds them.
-    const d2 = dot(x, x), f = -mu / (d2 * Math.sqrt(d2)), out = [f * x[0], f * x[1], f * x[2]];
-    addJ2(x[0], x[1], x[2], d2, body, out);
-    return out;
-  };
+  const acc = zonalAcc(mu, j2, jn, R, p);
   const T = 2 * Math.PI * Math.sqrt(a0 ** 3 / mu), dt = T / steps;
-  const e1 = unit(Math.abs(p[2]) < 0.9 ? cross(p, [0, 0, 1]) : cross(p, [1, 0, 0])), e2 = cross(p, e1);
+  const [e1, e2] = perpBasis(p);
   const nodeOf = (x, u) => { const n = cross(p, cross(x, u)); return Math.atan2(dot(n, e2), dot(n, e1)); };
   let x = r.slice(), u = v.slice(), t = 0, aSum = 0, aN = 0;
   const crossings = [];
   for (let s = 0; s < (turns + 1) * steps; s++) {
-    const k1v = acc(x), k1x = u;
-    const k2v = acc(x.map((q, m) => q + 0.5 * dt * k1x[m])), k2x = u.map((q, m) => q + 0.5 * dt * k1v[m]);
-    const k3v = acc(x.map((q, m) => q + 0.5 * dt * k2x[m])), k3x = u.map((q, m) => q + 0.5 * dt * k2v[m]);
-    const k4v = acc(x.map((q, m) => q + dt * k3x[m])), k4x = u.map((q, m) => q + dt * k3v[m]);
-    const xn = x.map((q, m) => q + (dt / 6) * (k1x[m] + 2 * k2x[m] + 2 * k3x[m] + k4x[m]));
-    const un = u.map((q, m) => q + (dt / 6) * (k1v[m] + 2 * k2v[m] + 2 * k3v[m] + k4v[m]));
+    const [xn, un] = rk4Step(x, u, dt, acc);
     const z0 = dot(x, p), z1 = dot(xn, p);
     // Northward through the equator: the node there, between the steps.
     if (z0 < 0 && z1 >= 0) {
       const f = z0 / (z0 - z1), N0 = nodeOf(x, u), N1 = nodeOf(xn, un);
-      let d = N1 - N0;
-      d -= 2 * Math.PI * Math.round(d / (2 * Math.PI));
-      crossings.push({ t: t + f * dt, node: N0 + f * d });
+      crossings.push({ t: t + f * dt, node: N0 + f * wrapPi(N1 - N0) });
     }
     x = xn; u = un; t += dt;
     // The osculating semi-major axis, averaged over the turns flown from
-    // the first crossing (the mean orbit's, as journeyFlight.js meanOrbit).
+    // the first crossing (the mean orbit's, as journeyCraft.js orbitShape).
     if (crossings.length) { aSum += 1 / (2 / norm(x) - dot(u, u) / mu); aN++; }
     if (crossings.length > turns) break;
   }
   if (crossings.length < 2) return null;
   let total = 0;
   for (let c = 1; c < crossings.length; c++) {
-    let d = crossings[c].node - crossings[c - 1].node;
-    d -= 2 * Math.PI * Math.round(d / (2 * Math.PI));
-    total += d;
+    total += wrapPi(crossings[c].node - crossings[c - 1].node);
   }
   const rate = total / (crossings.at(-1).t - crossings[0].t);
   return { rate, first, ratio: rate / first, aMean: aN ? aSum / aN : a0 };
@@ -123,14 +133,9 @@ export const turnPlane = (n, pole, angle) => rotate(n, unit(pole), angle);
 // about the pole from a fixed direction. Returns { nodeRate, uRate (rad/s),
 // aMean, i, node0, u0, pole, e1, e2, equatorial, retro }.
 export function flownParking({ mu, j2, jn = null, R, pole, r, v, turns = 10, steps = 240 }) {
-  const p = unit(pole), e1 = unit(Math.abs(p[2]) < 0.9 ? cross(p, [0, 0, 1]) : cross(p, [1, 0, 0])), e2 = cross(p, e1);
-  const h0 = unit(cross(r, v)), cosI = Math.max(-1, Math.min(1, dot(h0, p))), equatorial = Math.sqrt(1 - cosI * cosI) < 1e-3;
-  const body = { mu, j2, rJ2: R, pole: p, ...(jn ? { zn: zonalTerms(jn, R) } : {}) };
-  const acc = (x) => {
-    const d2 = dot(x, x), f = -mu / (d2 * Math.sqrt(d2)), out = [f * x[0], f * x[1], f * x[2]];
-    addJ2(x[0], x[1], x[2], d2, body, out);
-    return out;
-  };
+  const p = unit(pole), [e1, e2] = perpBasis(p);
+  const h0 = unit(cross(r, v)), cosI = clampUnit(dot(h0, p)), equatorial = Math.sqrt(1 - cosI * cosI) < 1e-3;
+  const acc = zonalAcc(mu, j2, jn, R, p);
   // The node and the argument of latitude of the state (x, u).
   const angles = (x, u) => {
     const h = unit(cross(x, u));
@@ -143,14 +148,9 @@ export function flownParking({ mu, j2, jn = null, R, pole, r, v, turns = 10, ste
   const start = angles(x, u);
   let prev = start, node = 0, lat = 0;
   for (let s = 0; s < turns * steps; s++) {
-    const k1v = acc(x), k1x = u;
-    const k2v = acc(x.map((q, m) => q + 0.5 * dt * k1x[m])), k2x = u.map((q, m) => q + 0.5 * dt * k1v[m]);
-    const k3v = acc(x.map((q, m) => q + 0.5 * dt * k2x[m])), k3x = u.map((q, m) => q + 0.5 * dt * k2v[m]);
-    const k4v = acc(x.map((q, m) => q + dt * k3x[m])), k4x = u.map((q, m) => q + dt * k3v[m]);
-    x = x.map((q, m) => q + (dt / 6) * (k1x[m] + 2 * k2x[m] + 2 * k3x[m] + k4x[m]));
-    u = u.map((q, m) => q + (dt / 6) * (k1v[m] + 2 * k2v[m] + 2 * k3v[m] + k4v[m]));
-    const now = angles(x, u), wrap = (d) => d - 2 * Math.PI * Math.round(d / (2 * Math.PI));
-    node += wrap(now.node - prev.node); lat += wrap(now.lat - prev.lat);
+    [x, u] = rk4Step(x, u, dt, acc);
+    const now = angles(x, u);
+    node += wrapPi(now.node - prev.node); lat += wrapPi(now.lat - prev.lat);
     prev = now;
     aSum += 1 / (2 / norm(x) - dot(u, u) / mu);
   }
@@ -184,7 +184,7 @@ export function parkedAt(o, dt, rc, mu) {
 // periapsis, departureDv (Curtis eq. (8.42)); out of the plane it costs
 // more. Returns { dv, phi }.
 export function leaveCircularDv(n, r, mu, vinf) {
-  const nn = unit(n), u1 = unit(Math.abs(nn[2]) < 0.9 ? cross(nn, [0, 0, 1]) : cross(nn, [1, 0, 0])), u2 = cross(nn, u1), vc = Math.sqrt(mu / r);
+  const nn = unit(n), [u1, u2] = perpBasis(nn), vc = Math.sqrt(mu / r);
   const at = (phi) => {
     const c = Math.cos(phi), s = Math.sin(phi);
     const x = [0, 1, 2].map((m) => r * (c * u1[m] + s * u2[m])), v = [0, 1, 2].map((m) => vc * (-s * u1[m] + c * u2[m]));

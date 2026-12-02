@@ -27,17 +27,11 @@
 
 import '@digital-orrery/physics/deNode.js';
 import fs from 'node:fs';
-import dns from 'node:dns';
-import { createState, advance } from '@digital-orrery/physics/nbody.js';
-import { solarSystemBodies } from '@digital-orrery/physics/bodies.js';
-import { KERNEL_EPOCH_MS, kernelSeconds } from '@digital-orrery/physics/kernelHost.js';
-import { helioStateEqj } from '@digital-orrery/physics/ephemeris.js';
-import { norm } from '@digital-orrery/physics/vec.js';
+import { norm, sub } from '@digital-orrery/physics/vec.js';
+import { coast, parseHorizons } from '../validation/flown.lib.mjs';
+import { cacheDir, cachedHorizons } from './lib/net.mjs';
 
-dns.setDefaultResultOrder('ipv4first');
-const API = 'https://ssd.jpl.nasa.gov/api/horizons.api';
-const CACHE = `${process.env.HOME}/.cache/digital-orrery/artemis1`;
-fs.mkdirSync(CACHE, { recursive: true });
+const CACHE = cacheDir('artemis1');
 
 // Windows (UTC) around the six large burns found in the minute data,
 // sampled every 5 s: the outbound correction (16 Nov), the outbound powered
@@ -61,25 +55,7 @@ async function vectors(start, stop, step) {
     START_TIME: `'${start}'`, STOP_TIME: `'${stop}'`, STEP_SIZE: `'${stepSize}'`,
   };
   const name = `${CACHE}/${start}_${stop}_${step}.txt`.replace(/[ :]/g, '-');
-  let text;
-  if (fs.existsSync(name)) text = fs.readFileSync(name, 'utf8');
-  else {
-    const url = `${API}?${Object.entries(q).map(([k, v]) => `${k}=${encodeURIComponent(v)}`).join('&')}`;
-    const res = await fetch(url, { headers: { 'User-Agent': 'digital-orrery trajectory validation' } });
-    if (!res.ok) throw new Error(`HTTP ${res.status}`);
-    text = await res.text();
-    fs.writeFileSync(name, text);
-    await new Promise((r) => setTimeout(r, 2000));
-  }
-  const i0 = text.indexOf('$$SOE'), i1 = text.indexOf('$$EOE');
-  if (i0 < 0 || i1 < 0) { fs.unlinkSync(name); throw new Error(`no data from Horizons for ${start} to ${stop}:\n${text.slice(-500)}`); }
-  const body = text.slice(i0 + 5, i1).trim();
-  // JDUT, calendar, X, Y, Z, VX, VY, VZ
-  return body.split('\n').map((line) => {
-    const f = line.split(',').map((s) => s.trim());
-    const ms = (Number(f[0]) - 2440587.5) * 86400e3;
-    return [new Date(Math.round(ms)).toISOString(), ...f.slice(2, 8).map(Number)];
-  });
+  return parseHorizons(await cachedHorizons(name, q, { headers: { 'User-Agent': 'digital-orrery trajectory validation' }, delayMs: 2000 }));
 }
 
 const SOURCE = 'JPL Horizons, Artemis I (-1023): NASA/JSC navigation as-flown ephemeris Post_TLI_Orion_AsFlown_20221213_EPH_OEM';
@@ -89,17 +65,8 @@ for (const [a, b] of BURN_WINDOWS) burns.push(...await vectors(a, b, 's5'));
 const rows = flown.map((s) => ({ ms: Date.parse(s[0]), r: s.slice(1, 4), v: s.slice(4, 7) }));
 
 // Fly every minute with the kernel.
-const sys = solarSystemBodies({ epochMs: KERNEL_EPOCH_MS });
-const kt = (ms) => kernelSeconds(new Date(ms));
-const opts = { bodiesAt: sys.bodiesAt, muSun: sys.muSun, maxSteps: 1e7 };
 const minute = [];
-for (let i = 0; i + 1 < rows.length; i++) {
-  const e0 = helioStateEqj('earth', new Date(rows[i].ms));
-  const s = createState(rows[i].r.map((x, k) => x + e0.r[k]), rows[i].v.map((x, k) => x + e0.v[k]), kt(rows[i].ms));
-  advance(s, kt(rows[i + 1].ms), opts);
-  const e1 = helioStateEqj('earth', new Date(rows[i + 1].ms));
-  minute.push([0, 1, 2].map((k) => rows[i + 1].v[k] - (s.v[k] - e1.v[k])));
-}
+for (let i = 0; i + 1 < rows.length; i++) minute.push(sub(rows[i + 1].v, coast(rows[i], rows[i + 1].ms, 'earth').v));
 const events = [];
 minute.forEach((dv, i) => {
   if (norm(dv) <= 5e-6) return;

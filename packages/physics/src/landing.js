@@ -37,11 +37,7 @@
 // pays for slowing in a gravity field.
 
 import { hohmannCircular } from './transfers.js';
-import { dot, cross, norm, unit } from './vec.js';
-
-const sub = (a, b) => [a[0] - b[0], a[1] - b[1], a[2] - b[2]];
-const add = (a, b) => [a[0] + b[0], a[1] + b[1], a[2] + b[2]];
-const scale = (a, k) => [a[0] * k, a[1] * k, a[2] * k];
+import { dot, cross, norm, unit, add, sub, scale } from './vec.js';
 
 // The fastest a landing may meet the ground (km/s), over the turning
 // surface: 10 m/s. Faster is a crash, in the kernel's flight and in the
@@ -224,9 +220,8 @@ export function designCapture({ r, v, mu, R, rc, accel, dt = 0.5, guess = null }
     const el = elements(b.r, b.v, mu);
     return { f: [(el.a - rc) / rc, dot(el.ev, P), dot(el.ev, Q)], end: { r: b.r, v: b.v }, ok: b.ok, rMin, a: el.a, e: norm(el.ev) };
   };
-  const size = (f) => Math.hypot(f[0], f[1], f[2]);
   let x = guess ? [...guess] : [0, 0, (norm(v) - Math.sqrt(mu / rc)) / accel], cur = flown(x);
-  for (let it = 0; it < 30 && cur.ok && size(cur.f) > 1e-10; it++) {
+  for (let it = 0; it < 30 && cur.ok && norm(cur.f) > 1e-10; it++) {
     const hs = [1e-6, 1e-6, 1e-4 * x[2]], J = hs.map((h, j) => { const y = [...x]; y[j] += h; const g = flown(y).f; return g.map((gi, i) => (gi - cur.f[i]) / h); });
     // J[j][i] = d f_i / d x_j; solve sum_j J[j][i] s_j = -f_i (Cramer).
     const M = [0, 1, 2].map((i) => [J[0][i], J[1][i], J[2][i]]);
@@ -240,7 +235,7 @@ export function designCapture({ r, v, mu, R, rc, accel, dt = 0.5, guess = null }
       const y = x.map((xi, k) => xi + lam * step[k]);
       if (!(y[2] > 0)) continue;
       const c = flown(y);
-      if (c.ok && size(c.f) < size(cur.f)) { next = { y, c }; break; }
+      if (c.ok && norm(c.f) < norm(cur.f)) { next = { y, c }; break; }
     }
     if (!next) break;
     x = next.y; cur = next.c;

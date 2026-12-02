@@ -27,7 +27,7 @@ const JOURNEY_PARTS = [['17'], ['12'], ['20', '21'], ['5'], ['15', '16', '8'], [
 const MISSIONS = Object.keys(MISSION_DATA);
 
 const FILES = [
-  'scripts/lib/chromium.test.mjs', 'src/app/tex.test.mjs', 'src/scene/ktx2.test.mjs', 'src/scene/ktx2Range.test.mjs', 'src/browser/loadQueue.test.mjs', 'src/scene/layerComposite.test.mjs', 'src/app/craft-state.test.mjs', 'src/app/remember.test.mjs', 'src/app/stores.test.mjs', 'src/app/clouds-row.test.mjs', 'src/app/dust-row.test.mjs', 'src/app/clock-entry.test.mjs', 'src/app/find-rank.test.mjs', 'src/scene/sky.test.mjs', 'src/chart/chart.test.mjs',
+  'scripts/lib/chromium.test.mjs', 'pipelines/lib/net.test.mjs', 'src/app/tex.test.mjs', 'src/scene/ktx2.test.mjs', 'src/scene/ktx2Range.test.mjs', 'src/browser/loadQueue.test.mjs', 'src/scene/layerComposite.test.mjs', 'src/app/craft-state.test.mjs', 'src/app/remember.test.mjs', 'src/app/stores.test.mjs', 'src/app/clouds-row.test.mjs', 'src/app/dust-row.test.mjs', 'src/app/clock-entry.test.mjs', 'src/app/find-rank.test.mjs', 'src/scene/sky.test.mjs', 'src/chart/chart.test.mjs',
   'packages/physics/src/orbital.test.mjs', 'packages/physics/src/porkchop.test.mjs', 'packages/physics/src/nbody.test.mjs',
   'packages/physics/src/orientation.test.mjs', 'packages/physics/src/surfaceClamp.test.mjs', 'packages/physics/src/bodyfacts.test.mjs',
   'src/browser/craft.test.mjs', 'packages/physics/src/warp.test.mjs', 'packages/physics/src/trajsearch.test.mjs',
@@ -39,6 +39,7 @@ const FILES = [
   'packages/physics/src/scintillation.test.mjs', 'packages/physics/src/asteroids.test.mjs', 'packages/physics/src/gravityGuides.test.mjs',
   'packages/physics/src/gravityFlow.test.mjs', 'packages/physics/src/magnetic.test.mjs', 'packages/physics/src/aurora.test.mjs',
   'packages/physics/src/moons.test.mjs', 'packages/physics/src/landingSites.test.mjs', 'packages/physics/src/irregularMoons.test.mjs', 'packages/physics/src/flyby.test.mjs', 'packages/physics/src/remedies.test.mjs', 'packages/physics/src/dvMap.test.mjs',
+  'packages/physics/src/transfers.test.mjs', 'packages/physics/src/parkingPlane.test.mjs', 'packages/physics/src/landing.test.mjs', 'packages/physics/src/lunarPlane.test.mjs',
   'src/browser/kernelClient.test.mjs', 'packages/physics/src/barycentres.test.mjs', 'packages/physics/src/deTable.test.mjs', 'src/browser/dataLoad.test.mjs',
   'packages/physics/src/corona.test.mjs', 'packages/physics/src/rings.test.mjs', 'packages/physics/src/discs.test.mjs', 'packages/physics/src/umbra.test.mjs', 'packages/physics/src/marsTime.test.mjs', 'packages/physics/src/timescale.test.mjs',
   'packages/physics/src/satellites.test.mjs', 'packages/physics/src/passes.test.mjs', 'packages/physics/src/spacecraft.test.mjs',
@@ -55,7 +56,7 @@ const SECONDS = {
   'validation/missions.validate.mjs lro': 24, 'packages/physics/src/attitude.test.mjs': 23,
   [`${JOURNEY} 9 10`]: 21, 'src/browser/kernelClient.test.mjs': 20, 'packages/physics/src/environment.test.mjs': 19,
   'src/browser/craft.test.mjs': 17, 'packages/physics/src/nesc.test.mjs': 12, 'validation/missions.validate.mjs juno2013': 10,
-  'packages/physics/src/trajsearch.test.mjs': 10, 'packages/physics/src/warp.test.mjs': 4,
+  'packages/physics/src/trajsearch.test.mjs': 10, 'packages/physics/src/landing.test.mjs': 5, 'packages/physics/src/warp.test.mjs': 4,
 };
 
 const argv = process.argv.slice(2);

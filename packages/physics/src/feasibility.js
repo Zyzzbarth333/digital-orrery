@@ -10,7 +10,7 @@
 //                                  parking, low orbit, wait, delta-v, no
 //                                  window, plane, miss, flyby
 
-import { solveJourney, solveLeg, legGeometry, bodyInfo, phaseOption, planeOption, planePricer, BROKEN_ALWAYS, MOON_LOW_KM } from './journey.js';
+import { solveJourney, solveLeg, legGeometry, isResonant, bodyInfo, phaseOption, planeOption, planePricer, km, BROKEN_ALWAYS, MOON_LOW_KM } from './journey.js';
 import { hohmannCircular } from './transfers.js';
 
 const DAY_MS = 86400e3;
@@ -22,10 +22,10 @@ const DAY_MS = 86400e3;
 // departure is fixed (after a flyby), an orbit change, or a return to the
 // same body. A leg that leaves or reaches a moon via its planet is profiled
 // every day, not every 8: the moon's phase ripples its price over a month
-// (journey.js moonExcess); leaving one, the profile also carries the best day
-// in the stay (journey.js phaseOption). Leaving a planet's orbit after a
+// (transfers.js moonExcess); leaving one, the profile also carries the best day
+// in the stay (journeyOptions.js phaseOption). Leaving a planet's orbit after a
 // capture, each date is priced with the parking orbit's plane as a stay to
-// that date would turn it (journey.js planePricer), every 2 days where the
+// that date would turn it (journeyPlane.js planePricer), every 2 days where the
 // plane comes round in under two months, and the profile carries the day
 // near the planned one its plane holds the way out (journey.js
 // planeOption). Returns { k, fromMs, points: [{ ms, dv, tofDays }], best,
@@ -34,7 +34,7 @@ export function legProfile(journey, k, { spanDays = null, stepDays = null, tofSt
   const s = sol ?? solveJourney(journey);
   const P = s.stops[k], Q = s.stops[k + 1];
   if (!P || !Q || P.kind === 'flyby' || P.kind === 'craft') return null;
-  const g = legGeometry(P.body, Q.body, P.body === Q.body && (P.kind === 'flyby' || Q.kind === 'flyby'));
+  const g = legGeometry(P.body, Q.body, isResonant(P, Q));
   if (g.kind === 'local' || g.resonant) return null;
   const plane = planePricer(s, k), planned = plane && s.legs[k]?.plane;
   stepDays ??= g.viaA || g.viaB ? 1 : planned?.rateDegDay && 360 / Math.abs(planned.rateDegDay) < 60 ? 2 : 8;
@@ -141,7 +141,7 @@ export function assess(journey, sol, { budget = Infinity, profiles = [] } = {}) 
   }
 
   // Low orbit: a stay in lunar orbit whose eccentricity, raised by the
-  // field's odd degrees (journey.js moonStay), brings the orbit down within
+  // field's odd degrees (journeyPlane.js moonStay), brings the orbit down within
   // the stay (warn), or its mean periapsis within MOON_LOW_KM of the ground
   // (caution). The first such stay.
   for (const L of sol.legs) {
@@ -215,11 +215,11 @@ export function assess(journey, sol, { budget = Infinity, profiles = [] } = {}) 
   sol.flybys.forEach((f, k) => {
     if (!f) return;
     const R = bodyInfo(f.body).radius;
-    if (f.rp < R) lamps.push({ key: 'flyby', level: 'warn', leg: k, text: `${name(f.body)}: periapsis ${Math.round(R - f.rp).toLocaleString('en-AU')} km underground` });
+    if (f.rp < R) lamps.push({ key: 'flyby', level: 'warn', leg: k, text: `${name(f.body)}: periapsis ${km(R - f.rp)} km underground` });
     else if (f.tooTight) lamps.push({ key: 'flyby', level: 'caution', leg: k, text: `${name(f.body)}: the turn needs a lower pass, or ${(f.steerDv * 1000).toFixed(0)} m/s more` });
   });
 
   return lamps;
 }
 
-const fmtKm = (km) => (km >= 1e6 ? `${(km / 1e6).toFixed(2)} million km` : `${Math.round(km).toLocaleString('en-AU')} km`);
+const fmtKm = (x) => (x >= 1e6 ? `${(x / 1e6).toFixed(2)} million km` : `${km(x)} km`);

@@ -5,6 +5,18 @@ ok 3 a leader still running: SIGTERM ends it and stopGroup settles
 ok 4 a leader that ignores SIGTERM: SIGKILL after the wait
 chromium: 4 passed
 
+>>> node pipelines/lib/net.test.mjs
+ok 1 soeRows reads a table: each row split at its commas and trimmed
+ok 2 soeRows throws on an answer with no table
+ok 3 horizonsUrl quotes each value as the pipelines always did
+ok 4 a table is kept, and the next call reads it from the file
+ok 5 an HTTP 429 page throws and is not kept
+ok 6 Horizons' HTTP 200 'No ephemeris' answer throws and is not kept
+ok 7 a header asked for alone (MAKE_EPHEM NO) needs no table to be kept
+ok 8 a failed request is tried again, up to retries times
+ok 9 an answer its check rejects is not tried again
+net: 9 passed
+
 >>> node src/app/tex.test.mjs
 ok 1 plain text of common forms
 ok 2 MathML structure
@@ -2899,6 +2911,11 @@ CASE 1: the Trajectory row's verdict
 ============================================================
   PASS  go; a waypoint 51 km off is a miss; 1.4 km/s of corrections on a 13.7 km/s plan is too many, 1.3 not
   PASS  an impact is a hit, unless it is the touchdown on a body the journey lands on (an arrival at a central body)
+  Io orbit, 51 km off a 2,221 km periapsis: GO board miss; Model row Io is missed by 51 km
+  Jupiter flyby, 60 km off a 500,000 km periapsis: GO board go; Model row no trouble
+  Jupiter flyby, 10,001 km off a 500,000 km periapsis: GO board miss; Model row Jupiter is missed by 10001 km
+  Moon landing, its approach 400 km off a 1,838 km periapsis: GO board go; Model row no trouble
+  PASS  one rule for a miss on the GO board and in the Model row: 51 km off Io is a miss, 60 km off a 500,000 km Jupiter periapsis is not (2 % is 10,000 km), 10,001 km is, and a landing's approach is not judged
 ============================================================
 CASE 2: why the craft hits Jupiter on the way to Io
 ============================================================
@@ -2999,6 +3016,144 @@ CASE 2: a journey on the map
   PASS  Earth, Venus flyby, Mars: the departure on the Venus line, the Mars capture off the map, the sum holds
 
 All passed.
+
+>>> node src/physics/transfers.test.mjs
+============================================================
+CASE 1: the hyperbola through a point onto an asymptote (asymptoteVelocities)
+============================================================
+  two roots, both 25.2455 km/s at the moon's place (vis-viva), one each way round; worst asymptote 1.61e-13 deg off the way out, its speed 1.42e-14 off
+  PASS  both hyperbolas leave along the way out: within 1e-9 deg and 1e-12 of its speed
+  PASS  one swings the short way round (prograde about r x w), the other the long way
+  along the radius: 1 root, 26.109286, 0.000000, 0.000000 km/s (vis-viva 26.109286 straight out); against it: 0 roots
+  PASS  r along the way out: the one radial velocity, its speed by vis-viva to 1e-12; r against it: none
+============================================================
+CASE 2: the swing-by charge (swingbyMargin)
+============================================================
+  0 R up Infinity, -0.1 R up Infinity, 0.1 R up 0.8100, 0.5 R up 0.0500, 1 R up 0.0000, 3 R up 0.0000 km/s; no radius 0
+  PASS  at the surface (u = 0) and below, Infinity; 0.81 km/s a tenth of a radius up and 0.05 at half (to 1e-12); none from two radii out, nor with no radius
+  slope just inside two radii: 1.00e-5 km/s a radius
+  PASS  it starts flat at two radii (slope under 1e-4 km/s a radius just inside)
+============================================================
+CASE 3: three-level patched conics at a moon (moonExcess, moonRoots)
+============================================================
+  roots: 8.8615 km/s + 0.0000 margin, periapsis 414607 km; 40.8666 km/s + 0.0000 margin, periapsis 321991 km ahead; taken 8.8615
+  PASS  the cheaper root is taken, and its excess about the moon is the craft's velocity less the moon's
+  PASS  arriving along -w at a moon going the other way costs what leaving along w does (time reversed, to 1e-12)
+============================================================
+CASE 4: the B-plane aim and the flyby it gives (bPlane, flybyFromB)
+============================================================
+  aim (-6196.1, 17166.7) km, |B| 18250.707 (eq. (8.71): 18250.707); back to periapsis 6352.000000 km, turn 103.239969 deg, the way out 4.96e-16 off
+  PASS  |B| is the aiming radius, eq. (8.71), to 1e-12
+  PASS  the aim point gives back the periapsis (1e-9 km), the turn (1e-12 rad) and the way out (1e-12)
+  PASS  an aim at the centre turns the craft straight back
+============================================================
+CASE 5: the powered flyby (poweredFlyby)
+============================================================
+  equal speeds, 53.130 deg: periapsis 19707.868 km, turn there 53.130102354 deg, burns 0 and 0 km/s
+  PASS  equal speeds: no burn at periapsis nor at the edge, and the periapsis turns it acos(3/5) (1e-9 deg)
+  163.740 deg: at 6678 km, 74.113 deg left, steered 6.026017 km/s (2 v sin(missing/2): 6.026017)
+  PASS  too wide: at rpMin, and the rest steered at 2 v sin(missing/2) (1e-12)
+============================================================
+CASE 6: the resonant cone (resonantCone, resonantVinf)
+============================================================
+  2:1 at 9 km/s: a 1.5874 au (2^(2/3) = 1.5874), theta 62.497 deg, the craft at 34.8625 km/s; worst at four clock angles 0.00e+0
+  PASS  the period is twice the body's (a = 2^(2/3) au to 1e-12 of the body's own Kepler a)
+  PASS  at any clock angle the excess is 9 km/s, theta off the body's velocity, and the craft's speed the cone's (1e-12)
+============================================================
+CASE 7: the burns at each end (departureDv, captureDv)
+============================================================
+  from rest at infinity: departure 3.200145719 km/s ((sqrt 2 - 1) v_c 3.200145719); into a parabola 0
+  PASS  leaving onto a parabola costs (sqrt 2 - 1) v_c (1e-12); a capture into one from rest at infinity costs nothing
+  PASS  a capture into the circle is the departure from it run backwards, bit for bit
+RESULT: all checks PASSED
+
+>>> node src/physics/parkingPlane.test.mjs
+============================================================
+CASE 1: an orbit in the equator (flownParking, equatorial)
+============================================================
+  400 km over Mars in the equator: node rate 0, its angle round 4385.532455 deg/d (circle in the field 4385.532334, 2.77e-8 off), i 0
+  PASS  equatorial: no node and no inclination, the angle round at the circle's rate in the field (to 1e-7, RK4 at 240 steps a turn)
+  PASS  no node to measure its rate by crossings (flownNodeRate: null)
+  flown the other way: retrograde, 4385.532455 deg/d
+  PASS  the same circle flown the other way: retrograde, the same rate (to 1e-7)
+============================================================
+CASE 2: from a state to the orbit and back (parkedAt)
+============================================================
+  back at the start: 45 deg from 30 past the node 3.74e-16, 150.6 deg from 200 past the node 1.34e-16, 0 deg from 75 past the node 2.16e-16
+  PASS  at dt = 0 the orbit gives back the state it was measured from, inclined, retrograde and equatorial (to 1e-14)
+  17 d on: 3796.000000000 km, 3.358943286 km/s, 45.000000000 deg to the pole; the node -124.124 deg on
+  PASS  17 days on: the circle's radius and speed (1e-9), its inclination kept (1e-9 deg)
+============================================================
+CASE 3: the node's rate, two ways (flownParking, flownNodeRate, nodeRate)
+============================================================
+  45 deg, from 0 past the node: each step -7.2970 deg/d, by crossings -7.3258 (0.394 % apart), eq. (4.52) -7.2757 (0.69 % off)
+  45 deg, from 90 past the node: each step -7.2614 deg/d, by crossings -7.2572 (0.058 % apart), eq. (4.52) -7.2757 (0.25 % off)
+  150.6 deg, from 30 past the node: each step 9.0022 deg/d, by crossings 9.0113 (0.101 % apart), eq. (4.52) 8.9643 (0.52 % off)
+  PASS  the two measures within 0.5 % of each other, and of eq. (4.52) within 1 %; westward when prograde, eastward when retrograde
+============================================================
+CASE 4: the plane turned about the pole (turnPlane, planeAngle)
+============================================================
+  turned 50 deg: inclination 30.000000000000 to 30.000000000000 deg, node moved 50.000000000000 deg
+  PASS  the inclination kept and the node moved by the angle (1e-12)
+  a direction 0, 30 and 90 deg out of the plane: 0.000000000000, 30.000000000000, 90.000000000000 deg
+  PASS  planeAngle: 0 in the plane, the angle out of it, 90 along the normal (1e-9 deg)
+RESULT: all checks PASSED
+
+>>> node src/physics/landing.test.mjs
+============================================================
+CASE 1: down from a 100 km orbit (deorbitDv, designBraking)
+============================================================
+  the descent orbit burn 19.455 m/s: periapsis 15.000000000 km up (planned 15)
+  PASS  slowed by deorbitDv, the orbit's periapsis is 15 km up (vis-viva, Curtis eq. (2.71); to 1e-9 km)
+  braking from 1692.3 m/s at 15 km: 6.6164 m/s^2 for 266.25 s, 1761.6 m/s; ends 1500.0 m up at 0.739 m/s
+  PASS  the braking burn stops the craft 1.5 km up (within 5 m) with under one step's change of speed left (0.25 s of its thrust)
+  PASS  it costs more than the speed it takes off: gravity's loss over the burn
+============================================================
+CASE 2: the last fall and stop (designTerminal)
+============================================================
+  fall 32.88 s, burn 21.63 s (87.8 m/s); engine off 1.00 m up, coming down at 1.351 m/s; down 0.56 s later at 2.268 m/s (TOUCHDOWN_SPEED 10)
+  PASS  the engine cut about a metre up (within 0.5 m), coming down under 1.5 m/s by no more than one step's change
+  PASS  it touches down under TOUCHDOWN_SPEED, and under 3 m/s as the flown descents do
+============================================================
+CASE 3: back up into orbit (designAscent)
+============================================================
+  tilted 49.64 deg for 10 s, prograde 204.47 s: apoapsis 100.000 km up (designed 100.000, wanted 100); 1762.7 m/s in all against the orbit's 1633.5 m/s
+  PASS  flown, the climb's apoapsis is the orbit's (within 0.01 km), and it does not touch the ground
+  PASS  the ascent costs more than the orbit's circular speed (gravity's loss), under 10 % more
+============================================================
+CASE 4: an entry's periapsis (entryPeriapsis)
+============================================================
+  periapsis 6118.987 km (259.0 km below the ground); at the ground 12.000000000000 deg below the horizontal
+  PASS  the hyperbola meets the ground 12 deg below the horizontal (1e-9 deg)
+RESULT: all checks PASSED
+
+>>> node src/physics/lunarPlane.test.mjs
+============================================================
+CASE 1: the plane's rate keeps the normal a unit vector (moonPlaneRate, moonScene)
+============================================================
+  100 km up, four planes: the rate along the normal 6.99e-17 of its size; the tides' trace 5.35e-17 of their largest term
+  PASS  dn/dt is across n (n x grad W: along it under 1e-12 of its size), and the tides' quadrupole is traceless (under 1e-12)
+============================================================
+CASE 2: J2 turns the eccentricity vector (moonEccentricityRate)
+============================================================
+  i 30.00 deg: e turns 0.749337 deg/d about the normal; eqs. (4.53) + cos i (4.52) 0.749337 (1.31e-16 deg/d apart)
+  i 54.74 deg: e turns 0.000000 deg/d about the normal; eqs. (4.53) + cos i (4.52) 0.000000 (1.33e-16 deg/d apart)
+  i 63.40 deg: e turns -0.238910 deg/d about the normal; eqs. (4.53) + cos i (4.52) -0.238910 (2.62e-16 deg/d apart)
+  i 90.00 deg: e turns -0.599470 deg/d about the normal; eqs. (4.53) + cos i (4.52) -0.599470 (0.00e+0 deg/d apart)
+  i 140.00 deg: e turns 0.455880 deg/d about the normal; eqs. (4.53) + cos i (4.52) 0.455880 (1.31e-16 deg/d apart)
+  PASS  J2's turn of e is Curtis's apsidal and nodal rates at every inclination, none at 54.74 deg, where 3 cos^2 i = 1 (to 1e-9 of it, or 1e-12 deg/d there)
+============================================================
+CASE 3: the plane's track (moonPlaneTrack)
+============================================================
+  over 90 days the plane moved 49.732 deg; 12-hour against 3-hour steps at most 6.64e-5 deg apart; normals unit to 2.22e-16
+  PASS  the 12-hour track within 0.001 deg of the 3-hour one over 90 days, its normals unit (1e-15), and it starts at n0
+============================================================
+CASE 4: the eccentricity over a stay (moonEccentricityTrack)
+============================================================
+  2.7 deg to the Moon's equator: e after a day 0.0038, largest 0.0408; lowest mean periapsis 25.1 km up, not down in 30 d
+  PASS  it starts circular; the lowest mean periapsis is the track's own lowest, and a fall comes after the start
+  PASS  near the equator 100 km up, e grows by 0.002 to 0.008 a day at first (journey.js: about 0.004)
+RESULT: all checks PASSED
 
 >>> node src/physics/kernelClient.test.mjs
 ============================================================

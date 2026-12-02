@@ -8,10 +8,9 @@ It is a reference, not a runtime dependency of the web app. The two entry points
 
 - `spice_body_params.py` - queries and prints body physical and orientation parameters (RADII, GM, POLE_RA, POLE_DEC, PM, nutation-precession terms) for a hierarchy of barycenters, the Sun, planets, satellites, an asteroid and a comet.
 - `solar_system_reference.py` - an interactive Matplotlib 3D viewer of planetary orbits driven by SPICE `spkpos`, with a time slider, play/pause and hover tooltips.
-- `parameters.py` - a small simulation-configuration module (start/end epochs, timestep, constants) used as shared setup.
 - `data/metakernel.tm` - the SPICE meta-kernel listing the NAIF kernels to load. It uses relative paths (`./data/kernels`, `./data`), resolved from the working directory.
 - `data/gm_de442.tpc` - DE442's GM values as a text kernel (see below).
-- `requirements.txt` - Python dependencies (spiceypy, numpy, matplotlib).
+- `requirements.txt` - Python dependencies (spiceypy, numpy, matplotlib, and Pillow, which the texture and chart builds in `textures/` and `charts/` read and write images with).
 
 ## NAIF kernels are not included
 
@@ -84,7 +83,7 @@ source .venv/bin/activate
 pip install -r requirements.txt
 ```
 
-`solar_system_reference.py` uses the `TkAgg` Matplotlib backend, so a Tk-capable Python installation is required for the interactive viewer.
+`solar_system_reference.py` uses the `TkAgg` Matplotlib backend unless `MPLBACKEND` names another, so by default the interactive viewer needs a Tk-capable Python installation.
 
 ## Running
 

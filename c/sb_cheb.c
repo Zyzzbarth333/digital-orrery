@@ -48,40 +48,17 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
-#include "SpiceUsr.h"
+#include "spice_util.h"
 
 static const double CANDIDATE_DAYS[] = { 8, 12, 16, 24, 32, 48, 64, 96, 128, 192, 256, 384, 512, 768, 1024, 1536, 2048 };
 #define ND ((int)(sizeof CANDIDATE_DAYS / sizeof CANDIDATE_DAYS[0]))
 #define NMIN 6
 #define NMAX 20
 
-static void die_if_failed(const char *what) {
-  if (failed_c()) {
-    char msg[1841];
-    getmsg_c("LONG", sizeof msg, msg);
-    fprintf(stderr, "%s: %s\n", what, msg);
-    exit(1);
-  }
-}
-
 /* Position of id relative to the barycentre (0). */
 static void pos(int id, double et, double out[3]) {
   double lt;
   spkezp_c(id, et, "J2000", "NONE", 0, out, &lt);
-}
-
-static double cheb(const double *c, int n, double x) {
-  double b0 = 0, b1 = 0, b2 = 0;
-  for (int j = n - 1; j >= 1; j--) { b0 = 2 * x * b1 - b2 + c[j]; b2 = b1; b1 = b0; }
-  return x * b1 - b2 + c[0];
-}
-
-/* Coefficients of d/dx of sum c_j T_j (the standard recurrence). */
-static void cheb_deriv(const double *c, int n, double *d) {
-  d[n - 1] = 0;
-  if (n > 1) d[n - 2] = 2 * (n - 1) * c[n - 1];
-  for (int j = n - 3; j >= 0; j--) d[j] = d[j + 2] + 2 * (j + 1) * c[j + 1];
-  d[0] /= 2;
 }
 
 /* Fits body id over [et0, et0 + nint len) with n coefficients, writing
@@ -114,10 +91,10 @@ static double fit(int id, double et0, int nint, double len, int n, double tol, d
       e = sqrt(e);
       if (e > worst) worst = e;
     }
+    die_if_failed("spkezp_c");
     if (worst > tol) return worst;
     if (c) for (int k = 0; k < 3 * n; k++) c[(size_t)i * 3 * n + k] = cc[k];
   }
-  die_if_failed("spkezp_c");
   return worst;
 }
 

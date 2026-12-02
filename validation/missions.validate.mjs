@@ -19,7 +19,8 @@
 import '@digital-orrery/physics/deNode.js';
 import fs from 'node:fs';
 import { MISSIONS } from './missions.data.mjs';
-import { toRow, coast, about, steadyBurn, fitSteadyBurn, fitSunlightPieces, norm, sub, add, dot, cross, unit, sys, kt, bodyState, closestApproach, burnFromSamples } from './flown.lib.mjs';
+import { toRow, coast, about, steadyBurn, fitSteadyBurn, fitSunlightPieces, sys, kt, bodyState, closestApproach, burnFromSamples } from './flown.lib.mjs';
+import { norm, sub, add, dot, cross, unit } from '@digital-orrery/physics/vec.js';
 import { makeEnvironment } from '@digital-orrery/physics/environment.js';
 
 let failures = 0;

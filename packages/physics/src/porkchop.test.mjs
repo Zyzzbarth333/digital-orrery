@@ -174,7 +174,10 @@ console.log('='.repeat(60));
 console.log('CASE 4: signed Hohmann excess speed');
 console.log('='.repeat(60));
 {
-  const { hohmannVinf } = await import('./porkchop.js');
+  // The Hohmann departure excess speed from a circular orbit r1 to r2 about
+  // a body of parameter mu, signed: positive along the departure body's
+  // motion (outward, r2 > r1), negative against it (inward, r2 < r1).
+  const hohmannVinf = (r1, r2, mu) => Math.sqrt(mu / r1) * (Math.sqrt((2 * r2) / (r1 + r2)) - 1);
   const AUk = 149597870.7, muS = SPICE.meta.gm.sun;
   const toMars = hohmannVinf(AUk, 1.523679 * AUk, muS), toVenus = hohmannVinf(AUk, 0.723332 * AUk, muS);
   console.log(`  Earth to Mars ${toMars.toFixed(3)} km/s, Earth to Venus ${toVenus.toFixed(3)} km/s`);
