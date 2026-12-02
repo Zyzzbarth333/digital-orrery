@@ -44,6 +44,8 @@
 import { writeFileSync } from 'node:fs';
 import { loadavg } from 'node:os';
 import { GPUS, browserMemory, gpuLock, launch, pageApi, serve } from './lib/chromium.mjs';
+import { GPU_NAME, makeArgs, median, viewOf } from './lib/cli.mjs';
+import { frameHook } from './lib/page-hooks.mjs';
 
 // ---- Scenarios ------------------------------------------------------------
 // A URL query (App.tsx's initialState documents it), an expression to run
@@ -117,26 +119,11 @@ const SCENARIOS = {
   'site-near': { label: 'Apollo 11\'s site framed', query: `?focus=moon&${DATE}`, km: 140, setup: SITE_NEAR, ready: '!!orrery.focusSmall' },
 };
 const DEFAULTS = ['earth', 'belt', 'craft-near', 'craft-far', 'point-near', 'point-far'];
-const GPU_NAME = { intel: 'Intel', nvidia: 'NVIDIA' };
 
 // ---- Timing in the page ---------------------------------------------------
 
-// Wraps the scene's frame callback once. OrreryScene.frame asks for the
-// next frame with this.frame, so the wrapper stays in the loop.
-const HOOK = `(() => {
-  const o = window.orrery;
-  if (o.__bench) return true;
-  const frame = o.frame, gl = o.renderer.getContext(), px = new Uint8Array(4);
-  const s = o.__bench = { cost: [], start: [] };
-  o.frame = (now) => {
-    const t0 = performance.now();
-    frame(now);
-    gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, px);
-    s.cost.push(performance.now() - t0);
-    s.start.push(t0);
-  };
-  return true;
-})()`;
+// Each frame's cost and start (scripts/lib/page-hooks.mjs).
+const HOOK = frameHook();
 const RESET = 'orrery.__bench.cost.length = 0, orrery.__bench.start.length = 0';
 const STATS = `(() => {
   const { cost, start } = orrery.__bench;
@@ -213,7 +200,6 @@ async function sample(gpu, base, sc, opts, renderers, log) {
 
 // ---- Output ---------------------------------------------------------------
 
-const median = (a) => { const s = a.slice().sort((x, y) => x - y); const m = s.length >> 1; return s.length % 2 ? s[m] : (s[m - 1] + s[m]) / 2; };
 const ms = (v) => (v >= 100 ? v.toFixed(0) : v.toFixed(1));
 const SUP = { '-': '⁻', 0: '⁰', 1: '¹', 2: '²', 3: '³', 4: '⁴', 5: '⁵', 6: '⁶', 7: '⁷', 8: '⁸', 9: '⁹' };
 const kmText = (km) => {
@@ -255,10 +241,7 @@ function table(results, names, variants, gpus) {
 // ---- Main -----------------------------------------------------------------
 
 function args() {
-  const argv = process.argv.slice(2);
-  const opt = (k, d = null) => { const i = argv.indexOf(k); return i < 0 ? d : argv.splice(i, 2)[1]; };
-  const flag = (k) => { const i = argv.indexOf(k); return i < 0 ? false : (argv.splice(i, 1), true); };
-  const num = (k, d) => { const v = Number(opt(k, d)); if (!(v > 0)) throw new Error(`${k} wants a positive number`); return v; };
+  const { argv, opt, flag, num } = makeArgs();
   const o = {
     list: flag('--list'), force: flag('--force'),
     url: opt('--url'), dist: opt('--dist'), baseUrl: opt('--base-url'), baseDist: opt('--base-dist'),
@@ -269,9 +252,7 @@ function args() {
   };
   if (!(o.retries >= 0)) throw new Error('--retries wants a number, 0 or more');
   for (const g of o.gpus) if (!GPUS.includes(g)) throw new Error(`--gpu ${g}: one of ${GPUS.join(', ')}`);
-  const m = o.size.match(/^(\d+)x(\d+)$/);
-  if (!m) throw new Error('--size wants WIDTHxHEIGHT, as 1920x1080');
-  o.view = { width: Number(m[1]), height: Number(m[2]) };
+  o.view = viewOf(o.size);
   const unknown = argv.find((a) => a.startsWith('--'));
   if (unknown) throw new Error(`Unknown option ${unknown}`);
   o.names = argv.includes('all') ? Object.keys(SCENARIOS) : argv.length ? argv : DEFAULTS;

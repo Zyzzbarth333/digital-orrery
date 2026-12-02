@@ -943,6 +943,22 @@ torque, and burns along the body axis to the kernel
 | The TeX subset's MathML and plain text | fractions, roots, scripts, fences, function names, unary signs |
 | Every tag's equations (`tag-info.js`, 59 entries) | all parse; each has what it is and a source |
 
+## The pipelines' downloads (`pipelines/lib/net.test.mjs`)
+
+The fetch pipelines and `validation/flown.lib.mjs` download through
+`pipelines/lib/net.mjs`, which keeps an answer in its cache only once it
+has checked it. The test stands in for the network, so it downloads
+nothing.
+
+| Check | Result |
+| --- | --- |
+| A Horizons table's rows between `$$SOE` and `$$EOE`, and an answer with none | read, split and trimmed; refused |
+| A table, then the same query again | kept, then read from the cache with no request |
+| An HTTP 429 page | refused, nothing written |
+| Horizons' HTTP 200 "No ephemeris for target" answer | refused, nothing written |
+| An object's header asked for alone (`MAKE_EPHEM 'NO'`) | kept with no table |
+| A failed request; an answer the check refuses | tried again up to the retries; not tried again |
+
 ## Twinkling (`scintillation.test.mjs`)
 
 | Check | Reference | Result |

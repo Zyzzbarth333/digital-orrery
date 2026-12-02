@@ -32,7 +32,8 @@
  * body as the app composes it relative to the Sun, are checked the same way.
  *
  * Tuning: DAYS_<id> and N_<id> override a series' interval length and
- * coefficient count (id: the target's NAIF code, 301 for the Moon).
+ * coefficient count (id: the target's NAIF code, 301 for the Moon). A count
+ * outside 2 to MAX_NCOEF (32) is refused.
  *
  * File layout (all Float64):
  *   [0] format version (3), [1] number of series, [2] k
@@ -45,8 +46,7 @@
 #include <math.h>
 #include <stdio.h>
 #include <stdlib.h>
-#include <unistd.h>
-#include "SpiceUsr.h"
+#include "spice_util.h"
 
 typedef struct { int id, centre; const char *target, *center; double days; int ncoef; double margin; } Body;
 /* Each series runs past the requested years by its margin (days): the app
@@ -69,15 +69,9 @@ static Body BODIES[] = {
 };
 #define NB ((int)(sizeof BODIES / sizeof BODIES[0]))
 #define SUN_SERIES 5
-
-static void die_if_failed(const char *what) {
-  if (failed_c()) {
-    char msg[1841];
-    getmsg_c("LONG", sizeof msg, msg);
-    fprintf(stderr, "%s: %s\n", what, msg);
-    exit(1);
-  }
-}
+/* The most coefficients a series takes, N_<id> included: the size of
+ * state3's derivative buffers. */
+#define MAX_NCOEF 32
 
 static void pos(const Body *b, double et, double out[3]) {
   double s[6], lt;
@@ -85,25 +79,10 @@ static void pos(const Body *b, double et, double out[3]) {
   out[0] = s[0]; out[1] = s[1]; out[2] = s[2];
 }
 
-/* Clenshaw evaluation of sum c_j T_j(x). */
-static double cheb(const double *c, int n, double x) {
-  double b0 = 0, b1 = 0, b2 = 0;
-  for (int j = n - 1; j >= 1; j--) { b0 = 2 * x * b1 - b2 + c[j]; b2 = b1; b1 = b0; }
-  return x * b1 - b2 + c[0];
-}
-
-/* Coefficients of d/dx of sum c_j T_j (the standard recurrence). */
-static void cheb_deriv(const double *c, int n, double *d) {
-  d[n - 1] = 0;
-  if (n > 1) d[n - 2] = 2 * (n - 1) * c[n - 1];
-  for (int j = n - 3; j >= 0; j--) d[j] = d[j + 2] + 2 * (j + 1) * c[j + 1];
-  d[0] /= 2;
-}
-
 /* Position, velocity and acceleration of interval coefficients c (3 x n)
  * at x, with time scale len. */
 static void state3(const double *c, int n, double x, double len, double r[3], double v[3], double a[3]) {
-  double d1[32], d2[32];
+  double d1[MAX_NCOEF], d2[MAX_NCOEF];
   for (int d = 0; d < 3; d++) {
     cheb_deriv(c + d * n, n, d1);
     cheb_deriv(d1, n, d2);
@@ -128,24 +107,20 @@ static void accel_ref(const Body *b, double et, double h, double a[3]) {
 
 int main(int argc, char **argv) {
   if (argc != 4) { fprintf(stderr, "usage: %s <out.bin> <first year> <last year>\n", argv[0]); return 1; }
-  char outpath[4096], cwd[2048];
-  if (argv[1][0] == '/') snprintf(outpath, sizeof outpath, "%s", argv[1]);
-  else {
-    if (!getcwd(cwd, sizeof cwd)) { perror("getcwd"); return 1; }
-    snprintf(outpath, sizeof outpath, "%s/%s", cwd, argv[1]);
-  }
+  char outpath[4096];
+  abs_path(argv[1], outpath, sizeof outpath);
   for (int k = 0; k < NB; k++) {
     char name[32];
     snprintf(name, sizeof name, "DAYS_%d", BODIES[k].id);
     if (getenv(name)) BODIES[k].days = atof(getenv(name));
     snprintf(name, sizeof name, "N_%d", BODIES[k].id);
     if (getenv(name)) BODIES[k].ncoef = atoi(getenv(name));
+    if (BODIES[k].ncoef < 2 || BODIES[k].ncoef > MAX_NCOEF) {
+      fprintf(stderr, "%s: %d coefficients; a series takes 2 to %d\n", name, BODIES[k].ncoef, MAX_NCOEF);
+      return 1;
+    }
   }
-  erract_c("SET", 0, "RETURN");
-  errprt_c("SET", 0, "NONE");
-  if (chdir(ORRERY_PYTHON_DIR) != 0) { perror(ORRERY_PYTHON_DIR); return 1; }
-  furnsh_c("data/metakernel.tm");
-  die_if_failed("furnsh_c(metakernel)");
+  spice_init_metakernel();
 
   char s0[32], s1[32];
   snprintf(s0, sizeof s0, "%s-01-01 00:00:00 TDB", argv[2]);
@@ -192,12 +167,7 @@ int main(int argc, char **argv) {
         pos(b, mid + x * len / 2, p);
         for (int d = 0; d < 3; d++) fx[d * n + q] = p[d];
       }
-      for (int d = 0; d < 3; d++)
-        for (int j = 0; j < n; j++) {
-          double s = 0;
-          for (int q = 0; q < n; q++) s += fx[d * n + q] * cos(M_PI * j * (q + 0.5) / n);
-          c[d * n + j] = (j == 0 ? 1.0 : 2.0) * s / n;
-        }
+      for (int d = 0; d < 3; d++) dct(fx + d * n, n, c + d * n);
       die_if_failed("spkezr_c");
       fwrite(c, sizeof(double), 3 * n, f);
       /* Check between the nodes, and at both ends. */
@@ -210,6 +180,7 @@ int main(int argc, char **argv) {
         accel_ref(b, et, b->days > 64 ? 86400 : 300, ar);
         if (dist3(ac, ar) > worstA) worstA = dist3(ac, ar);
       }
+      die_if_failed("spkezr_c (check)");
       if (i > 0) {
         double r0[3], v0[3], a0[3], r1[3], v1[3], a1[3];
         state3(c - 3 * n, n, 1, len, r0, v0, a0);
@@ -242,6 +213,7 @@ int main(int argc, char **argv) {
       if (dist3(r, p) > worst) worst = dist3(r, p);
       if (dist3(ac, ar) > worstA) worstA = dist3(ac, ar);
     }
+    die_if_failed("spkezr_c (derived Earth)");
     fprintf(stderr, "EARTH wrt SUN (derived, k = %.12f): worst %.4f m, acceleration %.1e m/s^2\n", kMoon, worst * 1000, worstA * 1000);
   }
   /* Each planet relative to the Sun, as the app composes it (an outer one
@@ -268,6 +240,7 @@ int main(int argc, char **argv) {
       if (dist3(r, p) > worst) worst = dist3(r, p);
       if (dist3(ac, ar) > worstA) worstA = dist3(ac, ar);
     }
+    die_if_failed("spkezr_c (about the Sun)");
     fprintf(stderr, "%s wrt SUN (as the app composes it): worst %.4f m, acceleration %.1e m/s^2\n", B->target, worst * 1000, worstA * 1000);
   }
   fclose(f);

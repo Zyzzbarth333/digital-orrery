@@ -27,7 +27,8 @@
 import '@digital-orrery/physics/deNode.js';
 import fs from 'node:fs';
 import { MISSIONS } from '../validation/missions.data.mjs';
-import { vectors, toRow, stepResiduals, findEvents, burnFromSamples, ringingRegions, steadyBurn, fitSteadyBurn, norm, sub, iso, bodyState, distanceTo, sys, kt, coast } from '../validation/flown.lib.mjs';
+import { vectors, toRow, stepResiduals, findEvents, burnFromSamples, ringingRegions, steadyBurn, fitSteadyBurn, iso, bodyState, distanceTo, sys, kt, coast } from '../validation/flown.lib.mjs';
+import { norm, sub } from '@digital-orrery/physics/vec.js';
 import { RealMission } from '@digital-orrery/physics/realMission.js';
 import { primaryOf } from '@digital-orrery/physics/nbody.js';
 import { makeEnvironment } from '@digital-orrery/physics/environment.js';

@@ -24,17 +24,14 @@
 //   npm run fetch:irregular-moons
 
 import fs from 'node:fs';
-import os from 'node:os';
 import path from 'node:path';
-import dns from 'node:dns';
 import { elementState } from '@digital-orrery/physics/moons.js';
+import { cacheDir, cachedFetch, cachedHorizons, soeRows } from './lib/net.mjs';
 
-dns.setDefaultResultOrder('ipv4first');
-const CACHE = path.join(os.homedir(), '.cache', 'digital-orrery', 'moons');
-fs.mkdirSync(path.join(CACHE, 'horizons'), { recursive: true });
+const CACHE = cacheDir('moons');
+const HORIZONS = cacheDir('moons', 'horizons');
 const ELEM_URL = 'https://ssd.jpl.nasa.gov/sats/elem/';
 const DISC_URL = 'https://ssd.jpl.nasa.gov/sats/discovery.html';
-const API = 'https://ssd.jpl.nasa.gov/api/horizons.api';
 const UA = { 'User-Agent': 'digital-orrery data fetch' };
 const PLANETS = { Jupiter: ['jupiter', 599], Saturn: ['saturn', 699], Neptune: ['neptune', 899] };
 // The irregular moons already drawn as full moons (moons.data.js).
@@ -46,25 +43,10 @@ const NOMINAL_RADIUS_KM = 1.5;
 const CHECKS = ['2000-01-02', '2013-07-01', '2026-11-18', '2040-01-01', '2049-12-01'];
 const fetched = new Date().toISOString().slice(0, 10);
 
-async function cached(name, url) {
-  const file = path.join(CACHE, name);
-  if (fs.existsSync(file)) return fs.readFileSync(file, 'utf8');
-  for (let tries = 0; ; tries++) {
-    try {
-      const res = await fetch(url, { headers: UA });
-      if (!res.ok) throw new Error(`HTTP ${res.status}`);
-      const text = await res.text();
-      fs.writeFileSync(file, text);
-      await new Promise((r) => setTimeout(r, 300));
-      return text;
-    } catch (err) {
-      if (tries >= 3) throw err;
-      await new Promise((r) => setTimeout(r, 5000 * (tries + 1)));
-    }
-  }
-}
-const horizons = (name, q) => cached(path.join('horizons', name),
-  `${API}?${Object.entries({ format: 'text', ...q }).map(([k, v]) => `${k}=${encodeURIComponent(v)}`).join('&')}`);
+// Each download tried up to four times, 5, 10 and 15 s apart.
+const GET = { headers: UA, retries: 3, retryMs: 5000, delayMs: 300 };
+const cached = (name, url) => cachedFetch(path.join(CACHE, name), url, GET);
+const horizons = (name, q) => cachedHorizons(path.join(HORIZONS, name), { format: 'text', ...q }, GET);
 
 function cells(html) {
   return html.replace(/<script[\s\S]*?<\/script>/g, '').replace(/<style[\s\S]*?<\/style>/g, '')
@@ -96,14 +78,7 @@ function parseHeader(text) {
   return { radiusKm: Number(radiusKm.toFixed(2)), radiusNote, gm: gmM ? Number(gmM[1]) : null, gmNote: gmM ? undefined : 'not measured',
     geometricAlbedo: alb ? Number(alb[1]) : null };
 }
-function vectors(text) {
-  const i0 = text.indexOf('$$SOE'), i1 = text.indexOf('$$EOE');
-  if (i0 < 0) throw new Error(`no vectors:\n${text.slice(-600)}`);
-  return text.slice(i0 + 5, i1).trim().split('\n').map((l) => {
-    const f = l.split(',').map((s) => s.trim());
-    return [Number(f[0]), Number(Number(f[2]).toFixed(1)), Number(Number(f[3]).toFixed(1)), Number(Number(f[4]).toFixed(1))];
-  });
-}
+const vectors = (text) => soeRows(text).map((f) => [Number(f[0]), Number(Number(f[2]).toFixed(1)), Number(Number(f[3]).toFixed(1)), Number(Number(f[4]).toFixed(1))]);
 const VEC = { EPHEM_TYPE: "'VECTORS'", REF_PLANE: "'FRAME'", REF_SYSTEM: "'ICRF'", VEC_TABLE: "'1'", OUT_UNITS: "'KM-S'", CSV_FORMAT: "'YES'", VEC_LABELS: "'NO'", TIME_TYPE: "'TDB'" };
 
 // The discovery table: name, provisional designation, year, discoverers,
@@ -237,8 +212,9 @@ const denk = {};
 {
   const file = path.join(CACHE, 'denk_osm7.txt');
   if (!fs.existsSync(file)) {
-    const buf = await (await fetch(DENK_TABLE, { headers: UA })).arrayBuffer();
-    fs.writeFileSync(file, new TextDecoder('utf-16le').decode(buf));
+    const res = await fetch(DENK_TABLE, { headers: UA });
+    if (!res.ok) throw new Error(`${DENK_TABLE}: HTTP ${res.status}`);
+    fs.writeFileSync(file, new TextDecoder('utf-16le').decode(await res.arrayBuffer()));
   }
   for (const line of fs.readFileSync(file, 'utf8').split('\n')) {
     if (!/^\|\s*\d{3,5}\s/.test(line)) continue;

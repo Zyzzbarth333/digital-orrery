@@ -43,11 +43,13 @@ import { Craft } from '@digital-orrery/physics/craft.js';
 import { ORION_CRAFT } from '@digital-orrery/physics/orion.js';
 import { KernelClient } from '../src/browser/kernelClient.js';
 import { RealMission } from '@digital-orrery/physics/realMission.js';
+import { dot, norm, sub } from '@digital-orrery/physics/vec.js';
 import { flyDesign, TARGETS, MASS0 } from './artemis2.design.mjs';
 import {
-  rows, sys, kt, sub, norm, helioOf, geocentric, closest, craftMoon, betMoon, splitError,
+  rows, helioOf, geocentric, closest, craftMoon, betMoon, splitError,
   reconstructBurns, matchNasa, flyMission,
 } from './artemis2.lib.mjs';
+import { sys, kt } from './flown.lib.mjs';
 
 const sysPoint = solarSystemBodies({ epochMs: KERNEL_EPOCH_MS, zonal: false });
 const fmt = (x, n = 1) => x.toFixed(n).padStart(9);
@@ -259,7 +261,7 @@ const tliSteps = (() => {
 const plan = JSON.parse(fs.readFileSync(new URL('../packages/physics/src/fixtures/artemis2_design.json', import.meta.url)));
 const pf = flyDesign(plan.dvKms, plan.ignitionMs), pc = plan.comparison;
 const ftps = (kms) => kms * 1e6 / 304.8, tli7 = burns.find((b) => b.key === 'TLI');
-const angle = (a, b) => Math.acos(Math.min(1, (a[0] * b[0] + a[1] * b[1] + a[2] * b[2]) / Math.hypot(...a) / Math.hypot(...b))) * 180 / Math.PI;
+const angle = (a, b) => Math.acos(Math.min(1, dot(a, b) / norm(a) / norm(b))) * 180 / Math.PI;
 console.log('\n7. our own plan: the injection burn designed from the pre-TLI orbit and NASA\'s published targets');
 console.log(`  burn       ours ${ftps(pf.mag).toFixed(1)} ft/s over ${pf.seconds.toFixed(1)} s from ${new Date(plan.ignitionMs).toISOString().slice(11, 19)}; NASA planned 1,274 ft/s over 349 s from about 23:49; flown ${tli7.ftps.toFixed(1)} ft/s over ${tli7.seconds.toFixed(1)} s`);
 console.log(`  direction  ours and flown ${angle(plan.dvKms, tli7.dir).toFixed(1)} deg apart (orbital frame); Orion's mass at ignition, from NASA's plan and the engine, ${MASS0.toFixed(0)} kg`);

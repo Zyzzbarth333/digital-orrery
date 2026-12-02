@@ -37,7 +37,9 @@
 
 import { readFileSync, readdirSync, writeFileSync } from 'node:fs';
 import { loadavg } from 'node:os';
-import { GPUS, gpuLock, launch, pageApi, serve } from './lib/chromium.mjs';
+import { GPUS, pageApi, withBrowser } from './lib/chromium.mjs';
+import { makeArgs, median as medianOf, viewOf } from './lib/cli.mjs';
+import { frameHook } from './lib/page-hooks.mjs';
 
 const REF = { km: 20000, query: '?focus=earth&t=2026-11-10T15:00Z' };
 const STEPS = ['layers', 'warp', 'fly', 'find', 'plot', 'craft', 'phone'];
@@ -65,27 +67,20 @@ const PRELUDE = `(() => {
   } catch { /* no longtask timing */ }
 })()`;
 
-// The frame hook of bench:frames, which keeps every frame's cost and start.
-const HOOK = `(() => {
-  const o = window.orrery;
-  if (o.__bench) return true;
-  const frame = o.frame, gl = o.renderer.getContext(), px = new Uint8Array(4);
-  const s = o.__bench = { cost: [], start: [], calls: 0, triangles: 0, points: 0, lines: 0 };
-  // The whole frame's draws: three.js resets its counts at every pass
-  // (the bloom and final passes each render), so they are reset here.
+// The frame hook of bench:frames, which keeps every frame's cost and start
+// (scripts/lib/page-hooks.mjs), and the whole frame's draws: three.js
+// resets its counts at every pass (the bloom and final passes each
+// render), so they are reset here, once a frame.
+const HOOK = frameHook({
+  state: ', calls: 0, triangles: 0, points: 0, lines: 0',
+  setup: `
   const info = o.renderer.info;
-  info.autoReset = false;
-  o.frame = (now) => {
-    info.reset();
-    const t0 = performance.now();
-    frame(now);
-    gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, px);
-    s.cost.push(performance.now() - t0);
-    s.start.push(t0);
-    if (info.render.calls) Object.assign(s, { calls: info.render.calls, triangles: info.render.triangles, points: info.render.points, lines: info.render.lines });
-  };
-  return true;
-})()`;
+  info.autoReset = false;`,
+  before: `
+    info.reset();`,
+  after: `
+    if (info.render.calls) Object.assign(s, { calls: info.render.calls, triangles: info.render.triangles, points: info.render.points, lines: info.render.lines });`,
+});
 
 // The frames since the last call (and forgets them), and the page's counts.
 const SAMPLE = `(() => {
@@ -313,7 +308,8 @@ async function domCounts(cdp) {
 // ---- The check ----------------------------------------------------------------
 
 const f1 = (v) => (v === null || v === undefined ? '—' : v.toFixed(1));
-const median = (a) => { const s = a.filter((x) => x !== null).sort((x, y) => x - y); const m = s.length >> 1; return !s.length ? null : s.length % 2 ? s[m] : (s[m - 1] + s[m]) / 2; };
+// The median, or null when there is nothing to take it of.
+const median = (a) => { const m = medianOf(a); return Number.isNaN(m) ? null : m; };
 
 // Each measure at the reference view: the first cycles against the last,
 // with a limit that allows for a busy machine. Memory is allowed to settle
@@ -356,9 +352,7 @@ function verdict(refs, allOn) {
 // ---- Main -------------------------------------------------------------------
 
 function args() {
-  const argv = process.argv.slice(2);
-  const opt = (k, d = null) => { const i = argv.indexOf(k); return i < 0 ? d : argv.splice(i, 2)[1]; };
-  const flag = (k) => { const i = argv.indexOf(k); return i < 0 ? false : (argv.splice(i, 1), true); };
+  const { argv, opt, flag } = makeArgs();
   const o = {
     force: flag('--force'), url: opt('--url'), dist: opt('--dist', 'dist'), gpu: opt('--gpu', 'intel'),
     minutes: Number(opt('--minutes', 25)), cycles: Number(opt('--cycles', 0)), size: opt('--size', '1440x900'),
@@ -368,9 +362,7 @@ function args() {
   };
   if (!GPUS.includes(o.gpu)) throw new Error(`--gpu ${o.gpu}: one of ${GPUS.join(', ')}`);
   for (const s of o.skip) if (!STEPS.includes(s)) throw new Error(`--skip ${s}: one of ${STEPS.join(', ')}`);
-  const m = o.size.match(/^(\d+)x(\d+)$/);
-  if (!m) throw new Error('--size wants WIDTHxHEIGHT');
-  o.view = { width: Number(m[1]), height: Number(m[2]) };
+  o.view = viewOf(o.size);
   if (argv.length) throw new Error(`Unknown argument ${argv[0]}`);
   return o;
 }
@@ -378,14 +370,9 @@ function args() {
 async function main() {
   const o = args();
   const log = (s) => console.error(s);
-  const lock = await gpuLock({ log, force: o.force });
-  let server = null, browser = null;
   const ctx = { o, log, refs: [], allOn: [], samples: [], perLayer: [], profiles: [], marks: [], errors: [], t0: Date.now(),
     mark: (what) => ctx.marks.push({ t: (Date.now() - ctx.t0) / 1000, what }) };
-  try {
-    let base = o.url?.replace(/\/$/, '');
-    if (!base) { server = await serve(o.dist); base = server.url; }
-    browser = await launch({ gpu: o.gpu, ...o.view });
+  await withBrowser({ dist: o.dist, url: o.url, force: o.force, log, gpu: o.gpu, ...o.view }, async ({ base, browser }) => {
     const { cdp } = browser;
     ctx.cdp = cdp; ctx.profile = browser.profile;
     const p = ctx.p = pageApi(cdp);
@@ -424,11 +411,7 @@ async function main() {
       sampling = false;
       await sampler;
     }
-  } finally {
-    await browser?.close();
-    await server?.stop();
-    await lock.release();
-  }
+  });
 
   const v = verdict(ctx.refs, ctx.allOn);
   const minutes = ((Date.now() - ctx.t0) / 60e3).toFixed(0);

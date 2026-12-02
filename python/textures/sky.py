@@ -50,12 +50,12 @@ import json
 import re
 import struct
 import sys
-import urllib.request
 from pathlib import Path
 
 import numpy as np
 
-DEFAULT_SRC = Path.home() / ".cache" / "digital-orrery" / "textures-src"
+from net import DEFAULT_SRC, fetch
+
 VMAX = 9.0            # as sources.py's stars(): the point layer's limit
 D3_COMMIT = "7e720a3de062059d4c5400a379146a601d9010e0"
 URLS = {
@@ -73,11 +73,8 @@ def fetch(src: Path) -> None:
         p = src / rel
         if p.exists():
             continue
-        p.parent.mkdir(parents=True, exist_ok=True)
         print(f"  fetching {url}")
-        req = urllib.request.Request(url, headers={"User-Agent": "digital-orrery-build"})
-        with urllib.request.urlopen(req, timeout=120) as r:
-            p.write_bytes(r.read())
+        fetch(url, p)
 
 
 def tdat(path: Path):

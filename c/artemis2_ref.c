@@ -21,39 +21,21 @@
 
 #include <stdio.h>
 #include <stdlib.h>
-#include <unistd.h>
-#include "SpiceUsr.h"
+#include "spice_util.h"
 
 #define ORION "-24"
 #define MAIN_SPK "data/kernels/spk/missions/artemis2/art002_rec_260402_260410_jsc_bet_revf.bsp"
 #define GAP_SPK "data/kernels/spk/missions/artemis2/art002_rec_260402_260410_jsc_bet_revf_gapfill.bsp"
 #define MAXWIN 64
 
-static void die_if_failed(const char *what) {
-  if (failed_c()) {
-    char msg[1841];
-    getmsg_c("LONG", sizeof msg, msg);
-    fprintf(stderr, "%s: %s\n", what, msg);
-    exit(1);
-  }
-}
-
 int main(int argc, char **argv) {
   if (argc < 3 || (argc - 3) % 2) { fprintf(stderr, "usage: %s <output.json> <step seconds> [<from UTC> <to UTC>]...\n", argv[0]); return 1; }
   const double step = atof(argv[2]);
   if (!(step > 0)) { fprintf(stderr, "step must be positive\n"); return 1; }
-  char outpath[4096], cwd[2048];
-  if (argv[1][0] == '/') snprintf(outpath, sizeof outpath, "%s", argv[1]);
-  else {
-    if (!getcwd(cwd, sizeof cwd)) { perror("getcwd"); return 1; }
-    snprintf(outpath, sizeof outpath, "%s/%s", cwd, argv[1]);
-  }
+  char outpath[4096];
+  abs_path(argv[1], outpath, sizeof outpath);
 
-  erract_c("SET", 0, "RETURN");
-  errprt_c("SET", 0, "NONE");
-  if (chdir(ORRERY_PYTHON_DIR) != 0) { perror(ORRERY_PYTHON_DIR); return 1; }
-  furnsh_c("data/metakernel.tm");
-  die_if_failed("furnsh_c(metakernel)");
+  spice_init_metakernel();
   furnsh_c(GAP_SPK);
   furnsh_c(MAIN_SPK);
   die_if_failed("furnsh_c(Artemis II SPK)");

@@ -10,70 +10,48 @@ if(NOT EXISTS "${CSPICE_ROOT}/lib/cspice.a")
                       "Download CSPICE (see c/README.md) or pass -DCSPICE_ROOT=...")
 endif()
 
-add_executable(orrery_spice_ref orrery_spice_ref.c)
-target_include_directories(orrery_spice_ref PRIVATE "${CSPICE_ROOT}/include")
-target_link_libraries(orrery_spice_ref PRIVATE "${CSPICE_ROOT}/lib/cspice.a" m)
-target_compile_options(orrery_spice_ref PRIVATE -O2 -Wall -Wextra)
-# The tool loads python/data/metakernel.tm, whose kernel paths are relative to python/.
-target_compile_definitions(orrery_spice_ref PRIVATE
-  ORRERY_PYTHON_DIR="${CMAKE_CURRENT_SOURCE_DIR}/../python")
+# One tool from <name>.c, linked against CSPICE. Every tool includes
+# spice_util.h, which needs ORRERY_PYTHON_DIR: the tools load
+# python/data/metakernel.tm (or kernels under python/data/kernels), whose
+# paths are relative to python/.
+function(spice_tool name)
+  add_executable(${name} ${name}.c)
+  target_include_directories(${name} PRIVATE "${CSPICE_ROOT}/include")
+  target_link_libraries(${name} PRIVATE "${CSPICE_ROOT}/lib/cspice.a" m)
+  target_compile_options(${name} PRIVATE -O2 -Wall -Wextra)
+  target_compile_definitions(${name} PRIVATE
+    ORRERY_PYTHON_DIR="${CMAKE_CURRENT_SOURCE_DIR}/../python")
+endfunction()
+
+# The reference fixture for the JavaScript physics tests
+# (packages/physics/src/fixtures/spice_reference.json).
+spice_tool(orrery_spice_ref)
 
 # The Artemis II reference (docs/validation/artemis2.md): Orion's
 # reconstructed trajectory sampled from NAIF's SPK.
-add_executable(artemis2_ref artemis2_ref.c)
-target_include_directories(artemis2_ref PRIVATE "${CSPICE_ROOT}/include")
-target_link_libraries(artemis2_ref PRIVATE "${CSPICE_ROOT}/lib/cspice.a" m)
-target_compile_options(artemis2_ref PRIVATE -O2 -Wall -Wextra)
-target_compile_definitions(artemis2_ref PRIVATE
-  ORRERY_PYTHON_DIR="${CMAKE_CURRENT_SOURCE_DIR}/../python")
+spice_tool(artemis2_ref)
 
 # A body's state about another from SPK kernels, as a Horizons-style
 # table, for flyby checks with no Horizons reconstruction
 # (pipelines/flyby.fetch.mjs).
-add_executable(flyby_ref flyby_ref.c)
-target_include_directories(flyby_ref PRIVATE "${CSPICE_ROOT}/include")
-target_link_libraries(flyby_ref PRIVATE "${CSPICE_ROOT}/lib/cspice.a" m)
-target_compile_options(flyby_ref PRIVATE -O2 -Wall -Wextra)
+spice_tool(flyby_ref)
 
 # DE442's Earth and Moon as Chebyshev series for the app
 # (docs/physics/ephemerides-and-gm.md).
-add_executable(de_cheb de_cheb.c)
-target_include_directories(de_cheb PRIVATE "${CSPICE_ROOT}/include")
-target_link_libraries(de_cheb PRIVATE "${CSPICE_ROOT}/lib/cspice.a" m)
-target_compile_options(de_cheb PRIVATE -O2 -Wall -Wextra)
-target_compile_definitions(de_cheb PRIVATE
-  ORRERY_PYTHON_DIR="${CMAKE_CURRENT_SOURCE_DIR}/../python")
+spice_tool(de_cheb)
 
 # JPL's satellite ephemerides as Chebyshev series for the app's moons
 # (docs/frontend/moons.md).
-add_executable(moon_cheb moon_cheb.c)
-target_include_directories(moon_cheb PRIVATE "${CSPICE_ROOT}/include")
-target_link_libraries(moon_cheb PRIVATE "${CSPICE_ROOT}/lib/cspice.a" m)
-target_compile_options(moon_cheb PRIVATE -O2 -Wall -Wextra)
-target_compile_definitions(moon_cheb PRIVATE
-  ORRERY_PYTHON_DIR="${CMAKE_CURRENT_SOURCE_DIR}/../python")
+spice_tool(moon_cheb)
 
 # The Earth's orientation for the app (docs/physics/orientation.md):
 # NAIF's ITRF93 sampled for pipelines/eop.build.mjs.
-add_executable(earth_orientation earth_orientation.c)
-target_include_directories(earth_orientation PRIVATE "${CSPICE_ROOT}/include")
-target_link_libraries(earth_orientation PRIVATE "${CSPICE_ROOT}/lib/cspice.a" m)
-target_compile_options(earth_orientation PRIVATE -O2 -Wall -Wextra)
-target_compile_definitions(earth_orientation PRIVATE
-  ORRERY_PYTHON_DIR="${CMAKE_CURRENT_SOURCE_DIR}/../python")
+spice_tool(earth_orientation)
 
 # SB441's largest asteroids as Chebyshev series for the app
 # (docs/frontend/small-bodies.md).
-add_executable(sb_cheb sb_cheb.c)
-target_include_directories(sb_cheb PRIVATE "${CSPICE_ROOT}/include")
-target_link_libraries(sb_cheb PRIVATE "${CSPICE_ROOT}/lib/cspice.a" m)
-target_compile_options(sb_cheb PRIVATE -O2 -Wall -Wextra)
+spice_tool(sb_cheb)
 
 # Ten of the Moon's landing sites in J2000 from MOON_ME, for
 # packages/physics/src/landingSites.test.mjs (docs/frontend/landing-sites.md).
-add_executable(landing_sites_ref landing_sites_ref.c)
-target_include_directories(landing_sites_ref PRIVATE "${CSPICE_ROOT}/include")
-target_link_libraries(landing_sites_ref PRIVATE "${CSPICE_ROOT}/lib/cspice.a" m)
-target_compile_options(landing_sites_ref PRIVATE -O2 -Wall -Wextra)
-target_compile_definitions(landing_sites_ref PRIVATE
-  ORRERY_PYTHON_DIR="${CMAKE_CURRENT_SOURCE_DIR}/../python")
+spice_tool(landing_sites_ref)

@@ -1,8 +1,7 @@
 // validation/artemis1.lib.mjs
 //
 // What the Artemis I validation (artemis1.validate.mjs) and the app's
-// mission file (artemis1.export.mjs) share: NASA's as-flown burns, and a
-// reader for JPL Horizons' vector tables as artemis1.fetch.mjs caches them.
+// mission file (artemis1.export.mjs) share: NASA's as-flown burns.
 
 const FT = 0.3048;
 
@@ -11,7 +10,7 @@ const FT = 0.3048;
 // Belair et al. (Artemis I engine performance, Table 1). OMS-E: the main
 // engine; aux: auxiliary thrusters; RCS: reaction control.
 export const AAS = 'https://ntrs.nasa.gov/api/citations/20230010480/downloads/AAS_23-363_artemis1-operations_rev2.pdf';
-export const NASA_BURNS = [
+export const ARTEMIS1_BURNS = [
   ['OTC-1', '2022-11-16T14:32:39Z', 114.67, 30.5, 'OMS-E'], ['OTC-2', '2022-11-17T11:32:39Z', 0.73, 8.6, 'RCS'],
   ['OTC-3', '2022-11-20T12:12:44Z', 2.87, 5.5, 'aux'], ['OTC-4', '2022-11-21T06:44:14Z', 0.71, 7.5, 'RCS'],
   ['Outbound powered flyby', '2022-11-21T12:44:14Z', 586.09, 149.6, 'OMS-E'], ['OTC-5', '2022-11-22T06:02:44Z', 3.21, 5.6, 'aux'],
@@ -30,17 +29,5 @@ export const NASA_BURNS = [
 // every burn: theirs would move the mass by under 0.1 %.
 export function massAfterBurns(ve) {
   let f = 1;
-  return NASA_BURNS.map((b) => ({ ms: b.ms + b.s * 1000, ratio: (f *= Math.exp(-b.dv / ve)) }));
-}
-
-// The rows of a Horizons vector table (CSV, JDUT first): [ISO UTC, x, y, z,
-// vx, vy, vz], km and km/s.
-export function parseHorizons(text) {
-  const i0 = text.indexOf('$$SOE'), i1 = text.indexOf('$$EOE');
-  if (i0 < 0 || i1 < 0) throw new Error('not a Horizons vector table');
-  return text.slice(i0 + 5, i1).trim().split('\n').map((line) => {
-    const f = line.split(',').map((s) => s.trim());
-    const ms = (Number(f[0]) - 2440587.5) * 86400e3;
-    return [new Date(Math.round(ms)).toISOString(), ...f.slice(2, 8).map(Number)];
-  });
+  return ARTEMIS1_BURNS.map((b) => ({ ms: b.ms + b.s * 1000, ratio: (f *= Math.exp(-b.dv / ve)) }));
 }

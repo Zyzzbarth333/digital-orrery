@@ -18,16 +18,7 @@
 
 #include <stdio.h>
 #include <stdlib.h>
-#include "SpiceUsr.h"
-
-static void die_if_failed(const char *what) {
-  if (failed_c()) {
-    char msg[1841];
-    getmsg_c("LONG", sizeof msg, msg);
-    fprintf(stderr, "%s: %s\n", what, msg);
-    exit(1);
-  }
-}
+#include "spice_util.h"
 
 int main(int argc, char **argv) {
   if (argc < 8) {

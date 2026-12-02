@@ -43,7 +43,7 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
-#include "SpiceUsr.h"
+#include "spice_util.h"
 
 typedef struct { const char *system; int id, center; const char *kernel; } Moon;
 static const Moon MOONS[] = {
@@ -287,26 +287,10 @@ static const char *PART_NAME[] = { "", "inner", "irregular" };
 static double tol_of(const Moon *m, double tol) { return m->id == 65273 && tol < 1000 ? 1000 : tol; }
 static const char *SYSTEMS[] = { "mars", "jupiter", "saturn", "uranus", "neptune", "pluto" };
 
-static void die_if_failed(const char *what) {
-  if (failed_c()) {
-    char msg[1841];
-    getmsg_c("LONG", sizeof msg, msg);
-    fprintf(stderr, "%s: %s\n", what, msg);
-    exit(1);
-  }
-}
-
 static void pos(const Moon *m, double et, double out[3]) {
   double s[3], lt;
   spkezp_c(m->id, et, "J2000", "NONE", m->center, s, &lt);
   out[0] = s[0]; out[1] = s[1]; out[2] = s[2];
-}
-
-/* Clenshaw evaluation of sum c_j T_j(x). */
-static double cheb(const double *c, int n, double x) {
-  double b0 = 0, b1 = 0, b2 = 0;
-  for (int j = n - 1; j >= 1; j--) { b0 = 2 * x * b1 - b2 + c[j]; b2 = b1; b1 = b0; }
-  return x * b1 - b2 + c[0];
 }
 
 static double chebd(const double *c, int n, double x) {
@@ -314,18 +298,6 @@ static double chebd(const double *c, int n, double x) {
   double u0 = 1, u1 = 2 * x, s = n > 1 ? c[1] : 0;
   for (int j = 2; j < n; j++) { s += j * c[j] * u1; const double u2 = 2 * x * u1 - u0; u0 = u1; u1 = u2; }
   return s;
-}
-
-/* Fit interval [mid - len/2, mid + len/2] with n coefficients per axis into
- * c (3 x n); round to Float32 if f32. */
-/* The DCT of values at the n Chebyshev-Gauss nodes: the coefficients of
- * the polynomial of degree n - 1 through them. */
-static void dct(const double *fx, int n, double *c) {
-  for (int j = 0; j < n; j++) {
-    double s = 0;
-    for (int q = 0; q < n; q++) s += fx[q] * cos(M_PI * j * (q + 0.5) / n);
-    c[j] = (j == 0 ? 1.0 : 2.0) * s / n;
-  }
 }
 
 /* Fit interval [mid - len/2, mid + len/2] with n coefficients per axis into

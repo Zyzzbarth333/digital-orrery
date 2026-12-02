@@ -14,7 +14,7 @@
 
 import { mkdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { gpuLock, launch, pageApi, serve } from './lib/chromium.mjs';
+import { pageApi, withBrowser } from './lib/chromium.mjs';
 
 const args = process.argv.slice(2);
 const gi = args.indexOf('--gpu'), gpu = gi >= 0 ? args.splice(gi, 2)[1] : 'intel';
@@ -33,13 +33,10 @@ const board = `(() => [...document.querySelectorAll('.go-row')].map((r) => ({
 const flown = (v) => `journey.version === ${v} && journey.kernel.state === 'done' && journey.kernel.forVersion === ${v} && !!journey.remediesNow()`;
 const settled = (v) => `journey.version === ${v} && journey.kernel.state === 'done' && journey.kernel.forVersion === ${v} && journey.profilesFor === ${v}`;
 
-const lock = await gpuLock();
-const site = await serve('dist');
-const b = await launch({ gpu, width: 1440, height: 1000 });
-try {
-  const p = pageApi(b.cdp);
+await withBrowser({ gpu, width: 1440, height: 1000 }, async ({ base, browser }) => {
+  const p = pageApi(browser.cdp);
   // (open() adds ?debug, so the table is opened from the store, not by #plot.)
-  await p.open(`${site.url}/`);
+  await p.open(`${base}/`);
   await p.waitFor('!!window.journey');
   await p.eval(`journey.loadSmallBodies?.(location.pathname.replace(/[^/]*$/, ''))`);
   await p.eval(`(() => { journey.setPlotOpen(true); journey.set(${JSON.stringify(journey)}); journey.check(); })()`);
@@ -73,8 +70,4 @@ try {
   console.log(JSON.stringify(after, null, 2));
   await p.eval(`document.querySelector('.go-row')?.scrollIntoView({ block: 'start' })`);
   await p.shot(join(out, '3-go.png'));
-} finally {
-  await b.close();
-  await site.stop();
-  await lock.release();
-}
+});

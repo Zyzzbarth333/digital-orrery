@@ -42,11 +42,11 @@ from PIL import Image
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import masters  # noqa: E402
+from net import DEFAULT_SRC  # noqa: E402
 
 Image.MAX_IMAGE_PIXELS = None
 
 OUT = masters.OUT
-DEFAULT_SRC = Path.home() / ".cache" / "digital-orrery" / "textures-src"
 
 # Colour maps encoded as UASTC because ETC1S looked worse than the WebP:
 # its luma SSIM against the master fell more than 0.015 below the WebP's,
