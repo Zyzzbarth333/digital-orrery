@@ -67,7 +67,9 @@ The page stays responsive while they run. If the kernel worker fails,
 `archify finalize architecture docs/diagrams/architecture.archify.json
 docs/diagrams/architecture.html --repo-root .` (and `sequence` for
 `frame.archify.json`). The SVGs are the page's **Export → SVG (light)**.
-Update the `revision` in each JSON to the commit you drew from.
+Update the `revision` in each JSON to the commit you drew from. Use
+Archify 3.2.0, which drew the current pages: 3.3 adds a code-analysis
+button to any architecture page that links its sources.
 
 **The folders:**
 

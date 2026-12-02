@@ -88,5 +88,6 @@ Every data source, map, font and library the app uses, with a link to where it c
 | [B612 and B612 Mono](https://github.com/polarsys/b612) (Airbus), [Michroma](https://fonts.google.com/specimen/Michroma) (Vernon Adams), via [Fontsource](https://fontsource.org/) | [SIL Open Font License 1.1](https://openfontlicense.org/) |
 | [DejaVu Math TeX Gyre](https://ctan.org/pkg/tex-gyre-math-dejavu), the equation font ([licence](../src/app/fonts/LICENSE-DejaVuMath.txt)) | Bitstream Vera; [DejaVu](https://dejavu-fonts.github.io/) and math additions public domain |
 | [three.js](https://threejs.org/), [React](https://react.dev/), [astronomy-engine](https://github.com/cosinekitty/astronomy), [satellite.js](https://github.com/shashwatak/satellite-js) (SGP4) | MIT |
+| [Archify](https://github.com/tt-a1i/archify) 3.2.0 (© 2026 tt-a1i, © 2025 Cocoon AI), whose viewer the [architecture diagrams](architecture.md) embed | MIT |
 | The [Basis Universal](https://github.com/BinomialLLC/basis_universal) transcoder, as three.js ships it, for the GPU-compressed maps | [Apache 2.0](https://www.apache.org/licenses/LICENSE-2.0) |
 | [KTX-Software](https://github.com/KhronosGroup/KTX-Software)'s `ktx` tool, which encodes them (used to build, not shipped) | [Apache 2.0](https://www.apache.org/licenses/LICENSE-2.0) |
