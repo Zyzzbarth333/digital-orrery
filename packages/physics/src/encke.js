@@ -25,12 +25,7 @@
 // scatters by 3e-9 m/s^2 about the forces on it), and a craft in orbit about
 // the Earth would otherwise follow that scatter. On NASA's Sun-and-Moon
 // check case (nesc.test.mjs) this takes the kernel from 0.12 m to 5 mm
-// after 8 hours. The older form, { tidal: false }, subtracts instead the
-// primary's acceleration from the ephemeris (the second derivative of its
-// Hermite cubic), so r = rP + rho obeys exactly the Cowell kernel's
-// heliocentric equation; the two differ by the ephemeris's own fitting
-// noise. (With astronomy-engine's Earth, before the DE442 table, the
-// difference was ~1e-10 km/s^2: 23 km after 10 days at GEO.)
+// after 8 hours.
 //
 // The conic is carried from step to step with keplerStep (universal
 // variables, warm-started Newton), and re-anchored on the current state
@@ -52,6 +47,10 @@
 import { keplerStep, propagate } from './orbital.js';
 import { addJ2, addTide, below } from './zonal.js';
 import { locateImpact, dp45Dense } from './impact.js';
+// Lengths are len and len3 (the square root of the dot product): Math.hypot
+// is several times slower in V8, and they run at every stage.
+import { len, len3 } from './vec.js';
+import { SUN_RADIUS_KM } from './constants.js';
 
 // Dormand-Prince 5(4) (Dormand & Prince 1980): nodes, stage weights, the
 // 5th-order solution b (= the last stage row, FSAL) and the error weights
@@ -73,44 +72,9 @@ export const DP45 = { C, A, E };
 export const ENCKE_IN = 1e-5;
 const ENCKE_OUT = 3e-5;
 const RECTIFY = 1e-4;
-// Math.hypot is several times slower than this in V8, and runs per stage.
-const len3 = (x, y, z) => Math.sqrt(x * x + y * y + z * z);
-const ZERO = [0, 0, 0];
 const SAFETY = 0.9;
 
-// The older perturbation ({ tidal: false }): the craft's heliocentric
-// acceleration without P's direct pull, minus P's ephemeris acceleration aP,
-//   -muSun c/|c|^3 - mu_P rP/|rP|^3
-//   + sum_{j != P} mu_j [ (r_j - c)/|r_j - c|^3 - r_j/|r_j|^3 ] + J2 - aP,
-// at heliocentric craft position c, primary P at rP, into out. When the
-// kernel integrates about the SSB (sunAcc, the Sun's acceleration about it
-// from DE442), the Sun's own acceleration is DE442's instead of the sum of
-// indirect terms: those drop out and -sunAcc takes their place.
-function perturbation(c, rP, aP, key, mu, bodies, muSun, out, sunAcc = null) {
-  const c2 = c[0] * c[0] + c[1] * c[1] + c[2] * c[2];
-  const p2 = rP[0] * rP[0] + rP[1] * rP[1] + rP[2] * rP[2];
-  const ind = sunAcc ? 0 : 1;
-  const kc = muSun / (c2 * Math.sqrt(c2)), kp = ind * mu / (p2 * Math.sqrt(p2));
-  const s = sunAcc ?? ZERO;
-  let ax = -kc * c[0] - kp * rP[0] - aP[0] - s[0];
-  let ay = -kc * c[1] - kp * rP[1] - aP[1] - s[1];
-  let az = -kc * c[2] - kp * rP[2] - aP[2] - s[2];
-  out[0] = ax; out[1] = ay; out[2] = az;
-  for (let j = 0; j < bodies.length; j++) {
-    const b = bodies[j];
-    const p = b.r;
-    const ex = p[0] - c[0], ey = p[1] - c[1], ez = p[2] - c[2];
-    const e2 = ex * ex + ey * ey + ez * ez;
-    if (b.j2 && e2 < b.j2Cut2) { addJ2(-ex, -ey, -ez, e2, b, out); if (b.tide) addTide(-ex, -ey, -ez, e2, b, bodies, out); }
-    if (b.key === key) continue;
-    const q2 = p[0] * p[0] + p[1] * p[1] + p[2] * p[2];
-    const ke = b.mu / (e2 * Math.sqrt(e2)), kj = ind * b.mu / (q2 * Math.sqrt(q2));
-    out[0] += ke * ex - kj * p[0]; out[1] += ke * ey - kj * p[1]; out[2] += ke * ez - kj * p[2];
-  }
-  return out;
-}
-
-// The same perturbation in tidal form: the craft's acceleration less the
+// The perturbation in tidal form: the craft's acceleration less the
 // primary's, both from the force model, so each body pulls only by its
 // tide across rho = c - rP:
 //   a_pert = muSun (rP/|rP|^3 - c/|c|^3)
@@ -143,7 +107,7 @@ function perturbationTidal(c, rP, key, bodies, muSun, out) {
 
 // The tidal ratio (above) at distance rho from the primary at rP.
 function tideRatio(rho, rP, key, mu, bodies, muSun, thrustMag) {
-  const dS = Math.max(len3(rP[0], rP[1], rP[2]) - rho, 1);
+  const dS = Math.max(len(rP) - rho, 1);
   let tide = 2 * muSun * rho / (dS * dS * dS);
   for (let j = 0; j < bodies.length; j++) {
     const b = bodies[j];
@@ -159,7 +123,7 @@ function tideRatio(rho, rP, key, mu, bodies, muSun, thrustMag) {
 export function perturbationRatio(r, t, P, bodies, muSun, thrust = null) {
   const rP = P.eph.position(t);
   const rho = len3(r[0] - rP[0], r[1] - rP[1], r[2] - rP[2]);
-  const th = thrust ? len3(thrust[0], thrust[1], thrust[2]) : 0;
+  const th = thrust ? len(thrust) : 0;
   return tideRatio(rho, rP, P.key, P.mu, bodies, muSun, th);
 }
 
@@ -180,26 +144,23 @@ export function outOfTime(deadline, steps) {
 
 // opts: bodiesAt, muSun, tolKm (default 1e-7 km per step), hMax, eta
 // (other-body step fraction, default 0.01), maxSteps, deadline, breakpoints,
-// extraAccel(t, r, out, mid), sunRadius, primaryOf, tidal (default true:
-// the tidal perturbation above; false for the ephemeris form).
+// extraAccel(t, r, out, mid), sunRadius, primaryOf.
 // Returns { steps, events, complete, left }: left is true when the craft
 // left the primary's sphere of influence or the motion stopped being nearly
 // Keplerian; advance() then continues with the right integrator.
 export function advanceEncke(state, tEnd, opts) {
   const {
     bodiesAt, muSun, tolKm = 1e-7, hMax = 86400, eta = 0.01, maxSteps = 200000,
-    breakpoints = null, extraAccel = null, sunRadius = 695700, primaryOf, tidal = true,
+    breakpoints = null, extraAccel = null, sunRadius = SUN_RADIUS_KM, primaryOf,
   } = opts;
   const focus = opts.focus ?? bodiesAt.focus;
   // About the SSB (advance()), Encke still works in heliocentric
-  // coordinates: its tidal form is the same in either frame, and its older
-  // form takes the Sun's acceleration from DE442 (opts.ssb).
-  const ssb = opts.ssb ?? null, sunAcc = ssb ? [0, 0, 0] : null;
+  // coordinates: its tidal form is the same in either frame.
   const key = state.primary;
   const bodies0 = () => bodiesAt(state.t);
   const P = bodies0().find((b) => b.key === key);
   const mu = P.mu;
-  const rP = [0, 0, 0], vP = [0, 0, 0], aP = [0, 0, 0];
+  const rP = [0, 0, 0], vP = [0, 0, 0];
 
   // The conic's state at the current time, and the deviation from it.
   P.eph.position(state.t, rP); P.eph.velocity(state.t, vP);
@@ -271,7 +232,6 @@ export function advanceEncke(state, tEnd, opts) {
   const f = (t, yy, rr, out, rv) => {
     P.eph.position(t, rP);
     const bodies = stageBodies(t);
-    if (!tidal) P.eph.acceleration(t, aP);
     const dx = yy[0], dy = yy[1], dz = yy[2];
     const rx = rr[0] + dx, ry = rr[1] + dy, rz = rr[2] + dz;
     const rr2 = rr[0] * rr[0] + rr[1] * rr[1] + rr[2] * rr[2];
@@ -280,8 +240,7 @@ export function advanceEncke(state, tEnd, opts) {
     const oneMinusG = q * (3 + 3 * q + q * q) / ((s32 + 1) * s32);
     const k = mu / (rr2 * Math.sqrt(rr2));
     cpos[0] = rP[0] + rx; cpos[1] = rP[1] + ry; cpos[2] = rP[2] + rz;
-    if (tidal) perturbationTidal(cpos, rP, key, bodies, muSun, pert);
-    else perturbation(cpos, rP, aP, key, mu, bodies, muSun, pert, sunAcc && ssb.acceleration(t, sunAcc));
+    perturbationTidal(cpos, rP, key, bodies, muSun, pert);
     if (extraAccel) {
       // The craft's heliocentric velocity, for burns steered relative to it:
       // the primary's, the reference conic's and the deviation's.
@@ -290,7 +249,7 @@ export function advanceEncke(state, tEnd, opts) {
       extraAccel(t, cpos, extra, mid, cvel);
       pert[0] += extra[0]; pert[1] += extra[1]; pert[2] += extra[2];
     }
-    lastThrust = extraAccel ? len3(extra[0], extra[1], extra[2]) : 0;
+    lastThrust = extraAccel ? len(extra) : 0;
     out[0] = yy[3]; out[1] = yy[4]; out[2] = yy[5];
     out[3] = k * (oneMinusG * rx - dx) + pert[0];
     out[4] = k * (oneMinusG * ry - dy) + pert[1];
@@ -310,7 +269,7 @@ export function advanceEncke(state, tEnd, opts) {
   // The last step's start (deviation, first stage, conic), for its dense
   // output at an impact.
   const y0 = [0, 0, 0, 0, 0, 0], k1 = [0, 0, 0, 0, 0, 0], cR0 = [0, 0, 0], cV0 = [0, 0, 0];
-  let rhoN = len3(cR[0], cR[1], cR[2]);
+  let rhoN = len(cR);
   let h = Math.min(hMax, 0.01 * Math.sqrt(rhoN ** 3 / mu));
   let fsal = false;
   const D = P.eph.spacing;
@@ -331,7 +290,7 @@ export function advanceEncke(state, tEnd, opts) {
     const host = p.parent ? bs.find((b) => b.key === p.parent) : null;
     soiP = host
       ? len3(p.r[0] - host.r[0], p.r[1] - host.r[1], p.r[2] - host.r[2]) * Math.pow(mu / host.mu, 0.4)
-      : len3(p.r[0], p.r[1], p.r[2]) * Math.pow(mu / muSun, 0.4);
+      : len(p.r) * Math.pow(mu / muSun, 0.4);
     soiKids = kids.map((k) => {
       const b = bs.find((x) => x.key === k.key);
       return len3(b.r[0] - p.r[0], b.r[1] - p.r[1], b.r[2] - p.r[2]) * Math.pow(b.mu / mu, 0.4);
@@ -424,7 +383,7 @@ export function advanceEncke(state, tEnd, opts) {
     // stage (taken just inside the step that ended) is stale.
     if (last && state.t !== tEnd) { mid = state.t + 1e-9 * dir; fsal = false; }
 
-    if (len3(y[0], y[1], y[2]) > RECTIFY * rhoN) {
+    if (len(y) > RECTIFY * rhoN) {
       for (let i = 0; i < 3; i++) { cR[i] += y[i]; cV[i] += y[3 + i]; }
       y.fill(0);
       fsal = false;

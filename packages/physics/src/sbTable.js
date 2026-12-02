@@ -26,6 +26,7 @@
 // Node); until then sbHelioState returns null.
 
 import { MU_SUN_KM } from './asteroids.js';
+import { evalSeries } from './chebyshev.js';
 
 let table = null;
 
@@ -64,25 +65,15 @@ export function sbSpan(id) {
   return [Math.max(s.t0, S.t0), Math.min(s.t0 + s.n * s.len, S.t0 + S.n * S.len)];
 }
 
-const T = new Float64Array(32), U = new Float64Array(32);
 const rS = [0, 0, 0], vS = [0, 0, 0];
 
-// Position (km) and velocity (km/s) of series s at TDB et inside its span.
+// Position (km) and velocity (km/s) of series s at TDB et inside its span
+// (chebyshev.js), on its first or last interval at its very ends.
 function evaluate(s, et, r, v) {
   let i = Math.floor((et - s.t0) / s.len);
   if (i >= s.n) i = s.n - 1;
   if (i < 0) i = 0;
-  const x = 2 * (et - (s.t0 + i * s.len)) / s.len - 1, nc = s.nc;
-  T[0] = 1; T[1] = x; U[0] = 1; U[1] = 2 * x;
-  for (let j = 2; j < nc; j++) { T[j] = 2 * x * T[j - 1] - T[j - 2]; U[j] = 2 * x * U[j - 1] - U[j - 2]; }
-  const base = i * 3 * nc, dxdt = 2 / s.len;
-  for (let d = 0; d < 3; d++) {
-    const o = base + d * nc;
-    let p = 0, q = 0;
-    for (let j = 0; j < nc; j++) p += s.c[o + j] * T[j];
-    for (let j = 1; j < nc; j++) q += s.c[o + j] * j * U[j - 1];
-    r[d] = p; v[d] = q * dxdt;
-  }
+  evalSeries(s, i, et, r, v);
 }
 
 // Two-body motion about the Sun from (r0, v0) over dt seconds (universal

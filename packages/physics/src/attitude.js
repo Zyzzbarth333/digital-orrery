@@ -75,8 +75,8 @@
 // gravity-gradient and aerodynamic swings (at most hMax, 30 s).
 
 import { makeModel, gravityGradientTorque, aeroTorque } from './sixdof.js';
-import { quatMul, quatConj, quatNormalize, quatToMatrix, matrixToQuat, matVec, matTVec } from './rigidbody.js';
-import { dot, cross, norm, unit } from './vec.js';
+import { quatMul, quatConj, quatNormalize, quatToMatrix, matrixToQuat } from './rigidbody.js';
+import { dot, cross, norm, unit, matVec, matTVec } from './vec.js';
 
 export const CONTROL_PERIOD = 0.1;     // s, the controller's sample time
 const POSITION_TIME = 0.4;      // s, T_p: the final approach's time constant (critically damped with the 0.1 s sampling)

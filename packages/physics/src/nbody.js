@@ -44,6 +44,7 @@
 import { advanceEncke, perturbationRatio, ENCKE_IN, DP45, outOfTime } from './encke.js';
 import { addJ2, addTide, below } from './zonal.js';
 import { locateImpact, dp45Dense, hermiteAt } from './impact.js';
+import { SUN_RADIUS_KM } from './constants.js';
 
 // The Cowell integrator unless asked for another: error-controlled
 // Dormand-Prince 5(4) (advanceCowellRK). 'yoshida4' (and 'leapfrog') remain,
@@ -252,20 +253,14 @@ export function advance(state, tEnd, opts) {
   }
 }
 
-// The error-controlled Cowell integrator (method 'dp45'): Dormand-Prince
-// 5(4) on [r, v], each step's local error held under cowellTolKm in position and
-// tolKm / tau in velocity (tau the shortest local dynamical time), steps
-// ending on breakpoints as in advanceCowell. Forces, events and hooks as
-// there; velocity-dependent forces see each stage's own velocity.
-function advanceCowellRK(state, tEnd, opts, stopOnEntry) {
-  const {
-    bodiesAt, muSun, eta = 0.01, hMax = 86400.0, maxSteps = 200000, extraAccel = null, sunRadius = 695700.0,
-    breakpoints = null, cowellTolKm = 1e-6, cowellRelTol = COWELL_REL_TOL,
-  } = opts;
-  const { C, A, E } = DP45;
-  const focus = opts.focus ?? bodiesAt.focus;
-  const ssb = opts.ssb ?? null, indirect = !ssb;
-  const sR = [0, 0, 0], sV = [0, 0, 0], hA = [0, 0, 0], hB = [0, 0, 0], hV = [0, 0, 0];
+// ---------------- what the Cowell integrators share ----------------
+
+// The heliocentric place and velocity the forces and hooks take: x itself
+// about the Sun; about the SSB, x less the Sun's place (or velocity) there
+// at t (ssb, a SunMemo). helio writes into the out it is handed, helioV
+// into scratch of its own.
+function makeHelio(ssb) {
+  const sR = [0, 0, 0], sV = [0, 0, 0], hV = [0, 0, 0];
   const helio = (t, x, out) => {
     if (!ssb) return x;
     ssb.position(t, sR);
@@ -278,6 +273,78 @@ function advanceCowellRK(state, tEnd, opts, stopOnEntry) {
     hV[0] = x[0] - sV[0]; hV[1] = x[1] - sV[1]; hV[2] = x[2] - sV[2];
     return hV;
   };
+  return { helio, helioV };
+}
+
+// The shortest local dynamical time sqrt(d^3 / mu) at heliocentric x, over
+// the Sun and every body.
+function tauAt(x, bodies, muSun) {
+  let tau = Math.sqrt(Math.pow(x[0] * x[0] + x[1] * x[1] + x[2] * x[2], 1.5) / muSun);
+  for (const b of bodies) {
+    const dx = x[0] - b.r[0], dy = x[1] - b.r[1], dz = x[2] - b.r[2];
+    const d2 = dx * dx + dy * dy + dz * dz;
+    tau = Math.min(tau, Math.sqrt(d2 * Math.sqrt(d2) / b.mu));
+  }
+  return tau;
+}
+
+// Where a step may end: at tEnd, or on a breakpoint before it (forward
+// advances only). untilStop(t) is the time from t to the next of them; the
+// breakpoint index only moves on, as the steps do.
+function stopsTo(tEnd, dir, breakpoints) {
+  const bps = (breakpoints && dir > 0) ? breakpoints : null;
+  let bp = 0;
+  const untilStop = (t) => {
+    let remaining = dir * (tEnd - t);
+    if (bps) {
+      while (bp < bps.length && bps[bp] <= t) bp++;
+      if (bp < bps.length && bps[bp] < tEnd) remaining = bps[bp] - t;
+    }
+    return remaining;
+  };
+  return { bps, untilStop };
+}
+
+// The end of a Cowell step, checked on the state it reached: an impact on
+// the Sun or a body (hit(key) puts the state back where the step crossed
+// the surface and gives the advance's result), the bodies told where the
+// craft is, a change of primary, then (with c.stopOnEntry) whether Encke's
+// method now suits. That is checked at a change of primary and every 16
+// steps (the ratio changes slowly, and the check costs about as much as a
+// step), after c.measure() if the integrator has one. Returns the result
+// to stop with, ENCKE_NOW to hand over to Encke, or null to step on.
+const ENCKE_NOW = Symbol('encke');
+function afterStep(state, steps, c, hit) {
+  const x = c.helio(state.t, state.r, c.hB);
+  if (x[0] * x[0] + x[1] * x[1] + x[2] * x[2] < c.sunRadius * c.sunRadius) return hit('sun');
+  if (c.focus) c.focus(x, state.t);
+  const now = c.bodiesAt(state.t);
+  for (const b of now) if (below(x, b)) return hit(b.key);
+  const prevPrimary = state.primary;
+  const p = primaryOf(x, now, c.muSun);
+  if (p !== state.primary) {
+    c.events.push({ type: 'primary', from: state.primary, to: p, t: state.t });
+    state.primary = p;
+  }
+  if (c.measure) c.measure();
+  if (c.stopOnEntry && state.primary !== 'sun' && (p !== prevPrimary || steps % 16 === 0) && enckeSuitsAt(state, c.opts, c.dir, c.ssb)) return ENCKE_NOW;
+  return null;
+}
+
+// The error-controlled Cowell integrator (method 'dp45'): Dormand-Prince
+// 5(4) on [r, v], each step's local error held under cowellTolKm in position and
+// tolKm / tau in velocity (tau the shortest local dynamical time), steps
+// ending on breakpoints as in advanceCowell. Forces, events and hooks as
+// there; velocity-dependent forces see each stage's own velocity.
+function advanceCowellRK(state, tEnd, opts, stopOnEntry) {
+  const {
+    bodiesAt, muSun, eta = 0.01, hMax = 86400.0, maxSteps = 200000, extraAccel = null, sunRadius = SUN_RADIUS_KM,
+    breakpoints = null, cowellTolKm = 1e-6, cowellRelTol = COWELL_REL_TOL,
+  } = opts;
+  const { C, A, E } = DP45;
+  const focus = opts.focus ?? bodiesAt.focus;
+  const ssb = opts.ssb ?? null, indirect = !ssb;
+  const { helio, helioV } = makeHelio(ssb), hA = [0, 0, 0], hB = [0, 0, 0];
   const extra = [0, 0, 0], ra = [0, 0, 0], va = [0, 0, 0], aOut = [0, 0, 0], pV = [0, 0, 0];
   let mid = state.t;
   // d/dt [r, v] at time t.
@@ -300,16 +367,7 @@ function advanceCowellRK(state, tEnd, opts, stopOnEntry) {
     const p = P ? P.r : ORIGIN;
     return Math.sqrt((x[0] - p[0]) ** 2 + (x[1] - p[1]) ** 2 + (x[2] - p[2]) ** 2);
   };
-  const tauAt = (t, r) => {
-    const x = helio(t, r, hB);
-    let tau = Math.sqrt(Math.pow(x[0] * x[0] + x[1] * x[1] + x[2] * x[2], 1.5) / muSun);
-    for (const b of bodiesAt(t)) {
-      const dx = x[0] - b.r[0], dy = x[1] - b.r[1], dz = x[2] - b.r[2];
-      const d2 = dx * dx + dy * dy + dz * dz;
-      tau = Math.min(tau, Math.sqrt(d2 * Math.sqrt(d2) / b.mu));
-    }
-    return tau;
-  };
+  const tauOf = (t, r) => tauAt(helio(t, r, hB), bodiesAt(t), muSun);
 
   const events = [];
   const dir = tEnd >= state.t ? 1 : -1;
@@ -319,10 +377,11 @@ function advanceCowellRK(state, tEnd, opts, stopOnEntry) {
   const K = Array.from({ length: 7 }, () => [0, 0, 0, 0, 0, 0]), yt = [0, 0, 0, 0, 0, 0];
   // The last step's start and first stage, for its dense output at an impact.
   const y0 = [0, 0, 0, 0, 0, 0], k1 = [0, 0, 0, 0, 0, 0], yd = [0, 0, 0, 0, 0, 0];
-  let tau = tauAt(state.t, r);
+  let tau = tauOf(state.t, r);
   let h = Math.min(eta * tau, hMax);
-  let steps = 0, bp = 0, fsal = false, floorSteps = 0;
-  const bps = (breakpoints && dir > 0) ? breakpoints : null;
+  let steps = 0, fsal = false, floorSteps = 0;
+  const { bps, untilStop } = stopsTo(tEnd, dir, breakpoints);
+  const end = { helio, hB, sunRadius, focus, bodiesAt, muSun, events, stopOnEntry, opts, dir, ssb, measure: () => { tau = tauOf(state.t, r); } };
 
   while (dir * (tEnd - state.t) > 0) {
     if (steps >= maxSteps || outOfTime(opts.deadline, steps)) return { steps, floorSteps, events, complete: false };
@@ -343,11 +402,7 @@ function advanceCowellRK(state, tEnd, opts, stopOnEntry) {
       const inbound = dx * ux + dy * uy + dz * uz < 0;
       if ((h2 / P.mu) / (1 + ecc) < P.radius && (inbound || rn < 1.1 * P.radius)) cap = Math.min(cap, eta * tau);
     }
-    let remaining = dir * (tEnd - state.t);
-    if (bps) {
-      while (bp < bps.length && bps[bp] <= state.t) bp++;
-      if (bp < bps.length && bps[bp] < tEnd) remaining = bps[bp] - state.t;
-    }
+    const remaining = untilStop(state.t);
     let hs = Math.min(h, cap);
     const last = hs >= remaining;
     if (last) hs = remaining;
@@ -415,21 +470,9 @@ function advanceCowellRK(state, tEnd, opts, stopOnEntry) {
       events.push({ type: 'impact', body: key, t: state.t, speed: I.speed });
       return { steps, floorSteps, events, complete: false };
     };
-    const x = helio(state.t, r, hB);
-    if (x[0] * x[0] + x[1] * x[1] + x[2] * x[2] < sunRadius * sunRadius) return hit('sun');
-    if (focus) focus(x, state.t);
-    const now = bodiesAt(state.t);
-    for (const b of now) if (below(x, b)) return hit(b.key);
-    const prevPrimary = state.primary;
-    const p = primaryOf(x, now, muSun);
-    if (p !== state.primary) {
-      events.push({ type: 'primary', from: state.primary, to: p, t: state.t });
-      state.primary = p;
-    }
-    tau = tauAt(state.t, r);
-    if (stopOnEntry && state.primary !== 'sun' && (p !== prevPrimary || steps % 16 === 0) && enckeSuitsAt(state, opts, dir, ssb)) {
-      return { steps, floorSteps, events, complete: dir * (tEnd - state.t) <= 0, left: true };
-    }
+    const stop = afterStep(state, steps, end, hit);
+    if (stop === ENCKE_NOW) return { steps, floorSteps, events, complete: dir * (tEnd - state.t) <= 0, left: true };
+    if (stop) return stop;
   }
   return { steps, floorSteps, events, complete: true };
 }
@@ -465,28 +508,15 @@ function advanceCowell(state, tEnd, opts, stopOnEntry) {
   if ((opts.method ?? DEFAULT_METHOD) === 'dp45' && !opts.fixedStep) return advanceCowellRK(state, tEnd, opts, stopOnEntry);
   const {
     bodiesAt, muSun, method = 'yoshida4', eta = 0.01, hMax = 86400.0,
-    fixedStep = null, maxSteps = 200000, extraAccel = null, sunRadius = 695700.0,
+    fixedStep = null, maxSteps = 200000, extraAccel = null, sunRadius = SUN_RADIUS_KM,
     breakpoints = null,
   } = opts;
   const integrate = METHODS[method];
   if (!integrate) throw new Error(`nbody: unknown method '${method}'`);
   const focus = opts.focus ?? bodiesAt.focus;
-  // Heliocentric position (and velocity) for the forces and hooks: r itself
-  // about the Sun, r - r_sun(t) about the SSB.
+  // Heliocentric position (and velocity) for the forces and hooks.
   const ssb = opts.ssb ?? null, indirect = !ssb;
-  const sR = [0, 0, 0], sV = [0, 0, 0], hA = [0, 0, 0], hB = [0, 0, 0], hV = [0, 0, 0];
-  const helio = (t, x, out) => {
-    if (!ssb) return x;
-    ssb.position(t, sR);
-    out[0] = x[0] - sR[0]; out[1] = x[1] - sR[1]; out[2] = x[2] - sR[2];
-    return out;
-  };
-  const helioV = (t, x) => {
-    if (!ssb) return x;
-    ssb.velocity(t, sV);
-    hV[0] = x[0] - sV[0]; hV[1] = x[1] - sV[1]; hV[2] = x[2] - sV[2];
-    return hV;
-  };
+  const { helio, helioV } = makeHelio(ssb), hA = [0, 0, 0], hB = [0, 0, 0];
 
   const extra = [0, 0, 0], vEnd = [0, 0, 0];
   let mid = state.t;
@@ -515,8 +545,8 @@ function advanceCowell(state, tEnd, opts, stopOnEntry) {
   if (state.primary === null) state.primary = primaryOf(helio(state.t, r, hB), bodiesAt(state.t), muSun);
   let steps = 0;
   const floorSteps = 0;   // fixed fractions of the dynamical time never fall to dp45's floor
-  let bp = 0;   // next breakpoint index (forward only)
-  const bps = (breakpoints && dir > 0) ? breakpoints : null;
+  const { bps, untilStop } = stopsTo(tEnd, dir, breakpoints);
+  const end = { helio, hB, sunRadius, focus, bodiesAt, muSun, events, stopOnEntry, opts, dir, ssb, measure: null };
   const r0 = [0, 0, 0], v0 = [0, 0, 0], rd = [0, 0, 0], vd = [0, 0, 0];   // the step's start; scratch
 
   while (dir * (tEnd - state.t) > 0) {
@@ -525,22 +555,11 @@ function advanceCowell(state, tEnd, opts, stopOnEntry) {
     if (fixedStep) {
       h = fixedStep;
     } else {
-      // Shortest local dynamical time over the Sun and every body.
       const x = helio(state.t, r, hB);
-      let tau = Math.sqrt(Math.pow(x[0] * x[0] + x[1] * x[1] + x[2] * x[2], 1.5) / muSun);
-      for (const b of bodies) {
-        const dx = x[0] - b.r[0], dy = x[1] - b.r[1], dz = x[2] - b.r[2];
-        const d2 = dx * dx + dy * dy + dz * dz;
-        tau = Math.min(tau, Math.sqrt(d2 * Math.sqrt(d2) / b.mu));
-      }
-      h = Math.min(eta * tau, hMax);
+      h = Math.min(eta * tauAt(x, bodies, muSun), hMax);
       if (opts.stepCap) h = Math.min(h, opts.stepCap(state.t, x, helioV(state.t, v)));
     }
-    let remaining = dir * (tEnd - state.t);
-    if (bps) {
-      while (bp < bps.length && bps[bp] <= state.t) bp++;
-      if (bp < bps.length && bps[bp] < tEnd) remaining = bps[bp] - state.t;
-    }
+    const remaining = untilStop(state.t);
     if (steps >= maxSteps || outOfTime(opts.deadline, steps)) return { steps, floorSteps, events, complete: false };
     // The last step lands exactly on tEnd. Comparing against a fixed epsilon
     // instead fails once t is large: at t ~ 1e8 s a leftover of 1e-8 s is
@@ -577,22 +596,9 @@ function advanceCowell(state, tEnd, opts, stopOnEntry) {
       events.push({ type: 'impact', body: key, t: state.t, speed: I.speed });
       return { steps, floorSteps, events, complete: false };
     };
-    const x = helio(state.t, r, hB);
-    if (x[0] * x[0] + x[1] * x[1] + x[2] * x[2] < sunRadius * sunRadius) return hit('sun');
-    if (focus) focus(x, state.t);
-    const now = bodiesAt(state.t);
-    for (const b of now) if (below(x, b)) return hit(b.key);
-    const prevPrimary = state.primary;
-    const p = primaryOf(x, now, muSun);
-    if (p !== state.primary) {
-      events.push({ type: 'primary', from: state.primary, to: p, t: state.t });
-      state.primary = p;
-    }
-    // Whether Encke now suits: checked every 16 steps (the ratio changes
-    // slowly, and the check costs about as much as a step).
-    if (stopOnEntry && state.primary !== 'sun' && (p !== prevPrimary || steps % 16 === 0) && enckeSuitsAt(state, opts, dir, ssb)) {
-      return { steps, floorSteps, events, complete: dir * (tEnd - state.t) <= 0, left: true };
-    }
+    const stop = afterStep(state, steps, end, hit);
+    if (stop === ENCKE_NOW) return { steps, floorSteps, events, complete: dir * (tEnd - state.t) <= 0, left: true };
+    if (stop) return stop;
   }
   return { steps, floorSteps, events, complete: true };
 }
@@ -623,7 +629,6 @@ class SunMemo {
     out[0] = v[0] + a[0] * d; out[1] = v[1] + a[1] * d; out[2] = v[2] + a[2] * d;
     return out;
   }
-  acceleration(t, out = [0, 0, 0]) { this.at(t); out[0] = this.a[0]; out[1] = this.a[1]; out[2] = this.a[2]; return out; }
 }
 
 // Moves a state by the Sun's place and velocity about the SSB at its time:
@@ -686,6 +691,16 @@ export class HermiteEphemeris {
     }
   }
 
+  // Where t falls: the fraction s of its interval, returned, with the
+  // interval's nodes in lastN0 and lastN1.
+  interval(t) {
+    const D = this.spacing;
+    const k = Math.floor(t / D);
+    const s = t / D - k;
+    this.pair(k);
+    return s;
+  }
+
   node(k) {
     let n = this.nodes.get(k);
     if (!n) {
@@ -698,11 +713,7 @@ export class HermiteEphemeris {
 
   // Position at time t, written into out.
   position(t, out = [0, 0, 0]) {
-    const D = this.spacing;
-    const k = Math.floor(t / D);
-    const s = t / D - k;
-    this.pair(k);
-    const n0 = this.lastN0, n1 = this.lastN1;
+    const D = this.spacing, s = this.interval(t), n0 = this.lastN0, n1 = this.lastN1;
     const s2 = s * s, s3 = s2 * s;
     const h00 = 2 * s3 - 3 * s2 + 1, h10 = s3 - 2 * s2 + s;
     const h01 = -2 * s3 + 3 * s2, h11 = s3 - s2;
@@ -713,15 +724,10 @@ export class HermiteEphemeris {
   }
 
   // Acceleration at time t: the second derivative of the same cubic
-  // (linear within an interval). Encke's method subtracts this from the
-  // craft's acceleration, so the craft moves relative to the primary exactly
-  // as the Cowell kernel's does relative to the same ephemeris.
+  // (linear within an interval): the primary's for Craft.carryPiece
+  // (craft.js), and the Sun's for SunMemo.
   acceleration(t, out = [0, 0, 0]) {
-    const D = this.spacing;
-    const k = Math.floor(t / D);
-    const s = t / D - k;
-    this.pair(k);
-    const n0 = this.lastN0, n1 = this.lastN1;
+    const D = this.spacing, s = this.interval(t), n0 = this.lastN0, n1 = this.lastN1;
     const a00 = 12 * s - 6, a10 = 6 * s - 4, a01 = -12 * s + 6, a11 = 6 * s - 2;
     for (let i = 0; i < 3; i++) {
       out[i] = (a00 * n0.r[i] + a01 * n1.r[i]) / (D * D) + (a10 * n0.v[i] + a11 * n1.v[i]) / D;
@@ -733,11 +739,7 @@ export class HermiteEphemeris {
   // position() exactly (continuous across nodes, equal to the node
   // velocities at the nodes).
   velocity(t, out = [0, 0, 0]) {
-    const D = this.spacing;
-    const k = Math.floor(t / D);
-    const s = t / D - k;
-    this.pair(k);
-    const n0 = this.lastN0, n1 = this.lastN1;
+    const D = this.spacing, s = this.interval(t), n0 = this.lastN0, n1 = this.lastN1;
     const s2 = s * s;
     const d00 = 6 * s2 - 6 * s, d10 = 3 * s2 - 4 * s + 1;
     const d01 = -6 * s2 + 6 * s, d11 = 3 * s2 - 2 * s;

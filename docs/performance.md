@@ -684,7 +684,9 @@ waits for the GPU anyway. The script shows once it outgrows the GPU's
 time, with more layers on or the clock further out. `npm run
 bench:frames -- earth sats-all sats-later` (three rounds interleaved,
 load average 2–6) agrees: 24.8 → 24.4 ms with every set on, 23.6 → 22.0
-three years on.
+three years on. satellite.js 7.2.0 keeps the integrator's state itself
+(its #184), with the same bits, so `sgp4.js` now only passes its `sgp4`
+on.
 
 `bench:soak` now fails a run whose every-layer-on frame climbs, from
 the second cycle (the first loads the layers), as well as one whose

@@ -29,6 +29,7 @@
 // the cosines' arguments in degrees.
 
 import { footprint, traceLine } from './magnetic.js';
+import { cross, norm, unit } from './vec.js';
 
 const DEG = Math.PI / 180;
 
@@ -76,7 +77,6 @@ let kpTable = null;
 export function installKp(json) {
   kpTable = { start: Date.parse(`${json.start}T00:00:00Z`), kp: json.kp, lastObserved: json.lastObserved ? Date.parse(`${json.lastObserved}T00:00:00Z`) + 864e5 : -Infinity };
 }
-export const kpInstalled = () => kpTable !== null;
 // Quiet-to-moderate activity, for dates the table does not reach.
 export const KP_DEFAULT = 2;
 
@@ -112,12 +112,11 @@ export function kpLabel(kp) {
 // longitude 0 is the CGM meridian through the geographic south pole
 // (Fraser-Smith 1987's convention for geomagnetic longitude).
 export function cgmFrame(model) {
-  const m = model.dipole.m, M = Math.hypot(...m), n = [-m[0] / M, -m[1] / M, -m[2] / M];
+  const m = model.dipole.m, M = norm(m), n = [-m[0] / M, -m[1] / M, -m[2] / M];
   // The geographic north pole projected across the dipole axis, reversed.
   const z = [0, 0, 1], d = n[2];
-  let e1 = [-(z[0] - d * n[0]), -(z[1] - d * n[1]), -(z[2] - d * n[2])];
-  const l = Math.hypot(...e1); e1 = e1.map((v) => v / l);
-  const e2 = [n[1] * e1[2] - n[2] * e1[1], n[2] * e1[0] - n[0] * e1[2], n[0] * e1[1] - n[1] * e1[0]];
+  const e1 = unit([-(z[0] - d * n[0]), -(z[1] - d * n[1]), -(z[2] - d * n[2])]);
+  const e2 = cross(n, e1);
   return { n, e1, e2 };
 }
 
@@ -176,8 +175,7 @@ export function cgmGrid(model, { lat0 = 50, lat1 = 82, dLat = 2, dLon = 10 } = {
       for (let c = 0; c < 3; c++) {
         o[c] = (1 - u) * ((1 - v) * P[i][j][c] + v * P[i][j1][c]) + u * ((1 - v) * P[i + 1][j][c] + v * P[i + 1][j1][c]);
       }
-      const n = Math.hypot(...o);
-      return [o[0] / n, o[1] / n, o[2] / n];
+      return unit(o);
     },
   };
   return grid;
@@ -224,11 +222,10 @@ export function equatorFootprints(model, r, dLon, surface, frame) {
 
 // The magnetic equator's frame for a planet: across the dipole axis.
 export function magneticEquatorFrame(model) {
-  const m = model.dipole.m, M = Math.hypot(...m), u = [m[0] / M, m[1] / M, m[2] / M];
+  const u = unit(model.dipole.m);
   const ref = Math.abs(u[2]) < 0.9 ? [0, 0, 1] : [1, 0, 0];
-  let e1 = [ref[1] * u[2] - ref[2] * u[1], ref[2] * u[0] - ref[0] * u[2], ref[0] * u[1] - ref[1] * u[0]];
-  const l = Math.hypot(...e1); e1 = e1.map((v) => v / l);
-  const e2 = [u[1] * e1[2] - u[2] * e1[1], u[2] * e1[0] - u[0] * e1[2], u[0] * e1[1] - u[1] * e1[0]];
+  const e1 = unit(cross(ref, u));
+  const e2 = cross(u, e1);
   return { u, e1, e2 };
 }
 

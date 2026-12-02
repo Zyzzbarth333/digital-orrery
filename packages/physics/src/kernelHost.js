@@ -45,6 +45,7 @@ import { advance, createState, accelHeliocentric } from './nbody.js';
 import { solarSystemBodies } from './bodies.js';
 import { ttSeconds, utcMsAtTt } from './ephemeris.js';
 import { makeEnvironment } from './environment.js';
+import { cross, norm, unit, add, sub } from './vec.js';
 
 // The messages above, as types for the checker (// @ts-check here, in
 // kernelClient.js, kernel.worker.js and craft.js).
@@ -84,13 +85,8 @@ const DEFAULT_MAX_STEPS = 20000;
 // relative position r and velocity v, as an EQJ unit vector.
 /** @param {number[]} dir @param {number[]} r @param {number[]} v @returns {number[]} */
 export function vnbDirection(dir, r, v) {
-  const n = (/** @type {number[]} */ a) => Math.hypot(a[0], a[1], a[2]);
-  const vn = n(v), V = [v[0] / vn, v[1] / vn, v[2] / vn];
-  const h = [r[1] * v[2] - r[2] * v[1], r[2] * v[0] - r[0] * v[2], r[0] * v[1] - r[1] * v[0]], hn = n(h);
-  const N = [h[0] / hn, h[1] / hn, h[2] / hn];
-  const I = [V[1] * N[2] - V[2] * N[1], V[2] * N[0] - V[0] * N[2], V[0] * N[1] - V[1] * N[0]];
-  const d = [0, 1, 2].map((k) => dir[0] * V[k] + dir[1] * I[k] + dir[2] * N[k]), dn = n(d);
-  return [d[0] / dn, d[1] / dn, d[2] / dn];
+  const V = unit(v), N = unit(cross(r, v)), I = cross(V, N);
+  return unit([0, 1, 2].map((k) => dir[0] * V[k] + dir[1] * I[k] + dir[2] * N[k]));
 }
 
 // Kernel time is TT seconds from KERNEL_EPOCH_MS: uniform, so a leap second
@@ -295,33 +291,31 @@ export function stepCraft(sys, req, deadline = null) {
 // terminal guidance), the two differ by kilometres.
 /** @param {BodySet} sys @param {AimRequest} aim @returns {AimResult | null} */
 export function aimTo(sys, { r, v, t0, T, target, burns = [], dv0 = null, rounds = 4, damped = false, env = null, envJ = env, spread = 0 }) {
-  /** @type {(a: number[], b: number[]) => number[]} */
-  const sub3 = (a, b) => [a[0] - b[0], a[1] - b[1], a[2] - b[2]], add3 = (/** @type {number[]} */ a, /** @type {number[]} */ b) => [a[0] + b[0], a[1] + b[1], a[2] + b[2]];
   const det3 = (/** @type {number[][]} */ m) => m[0][0] * (m[1][1] * m[2][2] - m[1][2] * m[2][1]) - m[0][1] * (m[1][0] * m[2][2] - m[1][2] * m[2][0]) + m[0][2] * (m[1][0] * m[2][1] - m[1][1] * m[2][0]);
   const list = burns.filter((b) => !b.aimed && b.t1 > t0 && b.t0 < T);
   // The craft flown to T with the correction dv: at once, or spread.
   /** @type {(dv: number[], e?: CraftEnv | null) => number[] | null} */
   const fly = (dv, e = env) => {
-    const n = Math.hypot(dv[0], dv[1], dv[2]);
+    const n = norm(dv);
     const push = spread > 0 && n > 0 ? [{ t0, t1: t0 + spread, dir: dv.map((/** @type {number} */ x) => x / n), F: n * 1000 / spread, m0: 1, mdot: 0, scripted: true }] : [];
-    const res = stepCraft(sys, { id: 0, version: 0, r: [...r], v: spread > 0 ? [...v] : add3(v, dv), t: t0, tEnd: T, primary: null, burns: [...list.map((b) => ({ ...b })), ...push], maxSteps: 1e6, ...(e ? { env: e } : {}) });
+    const res = stepCraft(sys, { id: 0, version: 0, r: [...r], v: spread > 0 ? [...v] : add(v, dv), t: t0, tEnd: T, primary: null, burns: [...list.map((b) => ({ ...b })), ...push], maxSteps: 1e6, ...(e ? { env: e } : {}) });
     return res.complete && !res.events.some((/** @type {{ type: string }} */ e) => e.type === 'impact') ? res.r : null;
   };
   const plain = fly([0, 0, 0]);
-  const miss0 = plain ? Math.hypot(...sub3(plain, target)) : Infinity;
+  const miss0 = plain ? norm(sub(plain, target)) : Infinity;
   let dv = [0, 0, 0], base = plain, best = { dv, after: miss0 };
   if (dv0) {
     const guess = fly([...dv0]);
-    if (guess && Math.hypot(...sub3(guess, target)) < miss0) { dv = [...dv0]; base = guess; best = { dv, after: Math.hypot(...sub3(guess, target)) }; }
+    if (guess && norm(sub(guess, target)) < miss0) { dv = [...dv0]; base = guess; best = { dv, after: norm(sub(guess, target)) }; }
   }
   if (!base) return null;
   for (let round = 0; round < rounds && best.after > 0.01; round++) {
-    const miss = sub3(base, target), h = 1e-5;
+    const miss = sub(base, target), h = 1e-5;
     // (With a cheaper envJ, the nudged runs are differenced against a base
     // run of their own in it.)
     const baseJ = envJ === env ? base : fly(dv, envJ);
     if (!baseJ) break;
-    const cols = [0, 1, 2].map((j) => { const dd = [...dv]; dd[j] += h; const q = fly(dd, envJ); return q && sub3(q, baseJ).map((d) => d / h); });
+    const cols = [0, 1, 2].map((j) => { const dd = [...dv]; dd[j] += h; const q = fly(dd, envJ); return q && sub(q, baseJ).map((d) => d / h); });
     if (cols.some((c) => !c)) break;
     // None is null (just above).
     const A = [0, 1, 2].map((i) => [/** @type {number[][]} */ (cols)[0][i], /** @type {number[][]} */ (cols)[1][i], /** @type {number[][]} */ (cols)[2][i]]), D = det3(A);
@@ -329,11 +323,11 @@ export function aimTo(sys, { r, v, t0, T, target, burns = [], dv0 = null, rounds
     let step = [0, 1, 2].map((k) => det3(A.map((row, i) => row.map((val, c) => (c === k ? -miss[i] : val)))) / D);
     let next = null, after = Infinity;
     for (let half = 0; half <= (damped ? 5 : 0); half++, step = step.map((x) => x / 2)) {
-      next = fly(add3(dv, step));
-      after = next ? Math.hypot(...sub3(next, target)) : Infinity;
+      next = fly(add(dv, step));
+      after = next ? norm(sub(next, target)) : Infinity;
       if (after < best.after) break;
     }
-    dv = add3(dv, step);
+    dv = add(dv, step);
     if (!next) break;
     base = next;
     if (after < best.after) best = { dv, after };

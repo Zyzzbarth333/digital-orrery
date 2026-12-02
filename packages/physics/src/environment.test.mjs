@@ -4,7 +4,8 @@
 // against an independent reference (docs/physics/environment.md).
 
 import './deNode.js';
-import { makeEnvironment, shadow, SOLAR_PRESSURE, AU, solidTide, earthFixedAt, LIGHT } from './environment.js';
+import { makeEnvironment, shadow, SOLAR_PRESSURE, solidTide, earthFixedAt, LIGHT } from './environment.js';
+import { AU_KM as AU } from './constants.js';
 import { MU_SUN, bodyConstants } from './bodies.js';
 import { solarSystemBodies } from './bodies.js';
 import { KERNEL_EPOCH_MS, kernelSeconds, kernelMs } from './kernelHost.js';

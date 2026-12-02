@@ -105,7 +105,12 @@ label. Checked (`nbody.test.mjs`, kernel time): UTC to kernel time and back
 within 1 µs from 1969 to 2026; 2 s across 23:59:59 to 00:00:00 at three leap
 seconds; the Earth's quarter-second steps through the 2016 leap second equal
 to 1 part in 10⁶. Earth at MSL's launch, given as a UTC date, is 0.09 m
-from SPICE.
+from SPICE. `timescale.test.mjs` pins the edges themselves: TT − UTC is
+42.184 s from 1 January 1972 and none before; it steps from 68.184 s to
+69.184 s at the start of 2017; UTC to TT and back gives the same instant
+either side of that leap second, and an instant inside it reads as
+00:00:00; and the Earth orientation table's UT1 − UTC rises by one second
+there.
 
 ### UT1
 

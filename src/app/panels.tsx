@@ -943,7 +943,7 @@ function DataPlate({ clock, focus, frame = 'sun' }: { clock: SimClock; focus: Bo
     const back = tilt > 90;
     rows.push({
       label: 'Rotation', ...period(P), alt: `sidereal${back ? ', turning backwards' : ''}`, src: 'IAU', info: 'rotation',
-      detail: focus === 'earth' ? 'the Earth Rotation Angle\'s rate (IAU 2000, IERS Conventions 2010): the stellar day'
+      detail: focus === 'earth' ? 'the IAU\'s 360.9856235° a day, the Earth Rotation Angle\'s rate (IERS Conventions 2010) to 3 parts in 10⁸: the stellar day to 3 ms'
         : focus === 'neptune' ? 'NASA\'s fact sheet gives 16.11 h, the period of Voyager 2\'s radio bursts; the IAU model turns at 541.14° a day'
           : focus === 'moon' ? 'locked: it turns once each orbit of the Earth' : undefined,
     });

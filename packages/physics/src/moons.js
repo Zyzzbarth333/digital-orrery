@@ -50,13 +50,14 @@ import * as Astronomy from 'astronomy-engine';
 import { ttSeconds } from './ephemeris.js';
 import { MOON_DATA } from './moons.data.js';
 import { moonChunkAt, chunkState } from './moonTables.js';
+import { AU_KM } from './constants.js';
 
 const DEG = Math.PI / 180;
-const AU_KM = 149597870.7;
 const J2000_DAYS_TO_ASTRO = 0;          // AstroTime counts days from J2000 too
 
-// System GMs (DE442; bodies.js has the same), for the barycentre offset.
-const SYSTEM_GM = { mars: 4.28283758157561024e4, jupiter: 1.26712764099999979e8, saturn: 3.79405848417999968e7,
+// System GMs (DE442), for the barycentre offset; bodies.js flies the
+// systems' barycentres with them.
+export const SYSTEM_GM = { mars: 4.28283758157561024e4, jupiter: 1.26712764099999979e8, saturn: 3.79405848417999968e7,
   uranus: 5.79455639999999851e6, neptune: 6.83652710058039892e6, pluto: 975.5 };
 
 const AE_PLANET = { uranus: Astronomy.Body.Uranus, neptune: Astronomy.Body.Neptune, pluto: Astronomy.Body.Pluto };

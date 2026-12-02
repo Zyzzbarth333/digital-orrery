@@ -35,7 +35,6 @@ import { IGRF, JRM33, CASSINI11 } from './magnetic.data.js';
 import { cross, unit } from './vec.js';
 
 const DEG = Math.PI / 180;
-export const MAGNETIC_BODIES = ['mercury', 'earth', 'jupiter', 'saturn', 'uranus', 'neptune', 'ganymede'];
 
 // Index of g_nm (h false) or h_nm (h true) in a flat coefficient array.
 export const coeffIndex = (n, m, h = false) => n * n - 1 + (m === 0 ? 0 : 2 * m - 1 + (h ? 1 : 0));

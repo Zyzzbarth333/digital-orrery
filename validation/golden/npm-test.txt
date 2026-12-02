@@ -3210,6 +3210,24 @@ Mars years
 
 all passed
 
+>>> node src/physics/timescale.test.mjs
+TT - UTC from the leap-second table
+  PASS  from 1 January 1972: 42.184 s
+  PASS  before 1972: none (the caller falls back to a model)
+  PASS  the last instant of 2016: 68.184 s
+  PASS  from 1 January 2017: 69.184 s
+TT seconds across the leap second at the end of 2016
+  PASS  23:59:59 to 00:00:00 UTC: 2 s of TT
+  PASS  UTC to TT and back: the same instant, 7 of them about the second
+  PASS  23:59:60.001, .5 and .999: 00:00:00 UTC
+UT1 - UTC (eop.js) across the same second and at the table's ends
+  PASS  UT1 - UTC goes from -0.4088 s to 0.5912 s: up 1.000000 s
+  PASS  the table starts on 1 January 2000
+  PASS  and ends on 3 November 2126
+  PASS  the segments meet within 8.6e-9 s and arcsec
+
+all passed
+
 >>> node src/physics/satellites.test.mjs
 SGP4/SDP4 against Vallado et al. 2006 (AIAA 2006-6753), 33 cases, opsmode a, WGS-72
   PASS  33334 (mean motion 1e-5 rev/day) refused, error 3

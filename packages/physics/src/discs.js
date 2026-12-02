@@ -7,12 +7,15 @@
 // scale with it; the eclipse shaders (bodyMaterial.ts, rings.ts) work the
 // same in GLSL. Pure ES module.
 
+import { clampUnit } from './vec.js';
+import { SUN_RADIUS_KM } from './constants.js';
+
 export function visibleFraction(a, b, c) {
   if (c >= a + b) return 1;
   if (c <= Math.abs(a - b)) return b >= a ? 0 : 1 - (b * b) / (a * a);
   const a2 = a * a, b2 = b * b, c2 = c * c;
-  const lens = a2 * Math.acos(Math.max(-1, Math.min(1, (c2 + a2 - b2) / (2 * c * a))))
-    + b2 * Math.acos(Math.max(-1, Math.min(1, (c2 + b2 - a2) / (2 * c * b))))
+  const lens = a2 * Math.acos(clampUnit((c2 + a2 - b2) / (2 * c * a)))
+    + b2 * Math.acos(clampUnit((c2 + b2 - a2) / (2 * c * b)))
     - 0.5 * Math.sqrt(Math.max((-c + a + b) * (c + a - b) * (c - a + b) * (c + a + b), 0));
   return Math.max(0, Math.min(1, 1 - lens / (Math.PI * a2)));
 }
@@ -22,19 +25,19 @@ export function visibleFraction(a, b, c) {
 // annular eclipse. sunRel: Sun minus point; bodyRel: body centre minus
 // point; R: body radius (km); sunRadius: the Sun's (km). The overlap of two discs on the sky
 // (Montenbruck and Gill, Satellite Orbits, 3.4.2).
-export function sunVisible(sunRel, bodyRel, R, sunRadius = 695700) {
+export function sunVisible(sunRel, bodyRel, R, sunRadius = SUN_RADIUS_KM) {
   const ds = Math.hypot(sunRel[0], sunRel[1], sunRel[2]), db = Math.hypot(bodyRel[0], bodyRel[1], bodyRel[2]);
   if (db <= R) return 0;                                // inside the body
   const a = Math.asin(Math.min(1, sunRadius / ds));     // apparent radius of the Sun
   const b = Math.asin(R / db);                          // apparent radius of the body
   const cosc = (sunRel[0] * bodyRel[0] + sunRel[1] * bodyRel[1] + sunRel[2] * bodyRel[2]) / (ds * db);
-  const c = Math.acos(Math.max(-1, Math.min(1, cosc)));  // their separation
+  const c = Math.acos(clampUnit(cosc));  // their separation
   if (c >= a + b) return 1;                             // no overlap
   if (c <= b - a) return 0;                             // the body covers the Sun
   if (c <= a - b) return 1 - (b * b) / (a * a);         // annular: the body inside the Sun's disc
   // Partial overlap of two discs (radii a, b, centres c apart).
   const x = (c * c + a * a - b * b) / (2 * c), y = Math.sqrt(Math.max(0, a * a - x * x));
-  const A = a * a * Math.acos(Math.max(-1, Math.min(1, x / a))) + b * b * Math.acos(Math.max(-1, Math.min(1, (c - x) / b))) - c * y;
+  const A = a * a * Math.acos(clampUnit(x / a)) + b * b * Math.acos(clampUnit((c - x) / b)) - c * y;
   return 1 - A / (Math.PI * a * a);
 }
 
@@ -50,7 +53,7 @@ export function sunVisible(sunRel, bodyRel, R, sunRadius = 695700) {
  * @param {number} [sunRadius]
  * @returns {{ nu: number, by: string | null, state: 'lit' | 'penumbra' | 'umbra' }}
  */
-export function sunlight(sunRel, bodies, sunRadius = 695700) {
+export function sunlight(sunRel, bodies, sunRadius = SUN_RADIUS_KM) {
   let nu = 1;
   /** @type {string | null} */
   let by = null;

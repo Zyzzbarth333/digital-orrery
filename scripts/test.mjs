@@ -40,7 +40,7 @@ const FILES = [
   'packages/physics/src/gravityFlow.test.mjs', 'packages/physics/src/magnetic.test.mjs', 'packages/physics/src/aurora.test.mjs',
   'packages/physics/src/moons.test.mjs', 'packages/physics/src/landingSites.test.mjs', 'packages/physics/src/irregularMoons.test.mjs', 'packages/physics/src/flyby.test.mjs', 'packages/physics/src/remedies.test.mjs', 'packages/physics/src/dvMap.test.mjs',
   'src/browser/kernelClient.test.mjs', 'packages/physics/src/barycentres.test.mjs', 'packages/physics/src/deTable.test.mjs', 'src/browser/dataLoad.test.mjs',
-  'packages/physics/src/corona.test.mjs', 'packages/physics/src/rings.test.mjs', 'packages/physics/src/discs.test.mjs', 'packages/physics/src/umbra.test.mjs', 'packages/physics/src/marsTime.test.mjs',
+  'packages/physics/src/corona.test.mjs', 'packages/physics/src/rings.test.mjs', 'packages/physics/src/discs.test.mjs', 'packages/physics/src/umbra.test.mjs', 'packages/physics/src/marsTime.test.mjs', 'packages/physics/src/timescale.test.mjs',
   'packages/physics/src/satellites.test.mjs', 'packages/physics/src/passes.test.mjs', 'packages/physics/src/spacecraft.test.mjs',
   'validation/artemis2.validate.mjs', 'validation/artemis1.validate.mjs',
   ...MISSIONS.map((id) => `validation/missions.validate.mjs ${id}`),

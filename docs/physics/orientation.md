@@ -170,13 +170,14 @@ Umbriel, Titania, Oberon, Triton and Charon are spheres in pck00011.
 
 `packages/physics/src/bodyfacts.js` reads the same IAU model for the facts the data
 plate shows.
-- **Sidereal rotation:** $P = 360°/|\dot W|$, with $\dot W$ the mean rate
-  of $W$ over 1,000 days from J2000 (the Moon's and Mercury's librations
-  average out). The IAU puts a planet's north pole on the north side of
+- **Sidereal rotation:** $P = 360°/|\dot W|$, with $\dot W$ the model's
+  mean rate $W_1$, which leaves out the Moon's and Mercury's librations.
+  It is `spin.js`'s, so the data plate and the guide plate give one period
+  for a body. The IAU puts a planet's north pole on the north side of
   the invariable plane, so Venus and Uranus have $\dot W < 0$; a dwarf
-  planet's pole is the positive one, so Pluto's $\dot W > 0$. The Earth's
-  is the Earth Rotation Angle's rate (IERS Conventions 2010 [5]), the stellar
-  day.
+  planet's pole is the positive one, so Pluto's $\dot W > 0$. The Earth's,
+  the IAU's 360.9856235° a day, is the Earth Rotation Angle's rate (IERS
+  Conventions 2010 [5]) to $3\times10^{-8}$: the stellar day to 3 ms.
 - **Axial tilt:** the spin axis $\hat{\mathbf s} = \operatorname{sign}(\dot W)\,\mathbf Z$
   against the osculating orbit's normal $\hat{\mathbf h}$,
   $\cos\varepsilon = \hat{\mathbf s}\cdot\hat{\mathbf h}$ (the Moon's about

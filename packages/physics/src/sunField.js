@@ -24,8 +24,12 @@
 //   pfssField(gh, N, Rs) -> field(x, y, z, out)    nT, r in solar radii
 //   carringtonRotation(ms) -> rotation number (fractional)
 
+import { AU_KM, SUN_RADIUS_KM } from './constants.js';
+
 export const SOURCE_SURFACE = 2.5;
-export const SUN_RADIUS_KM = 695700;
+// The Sun's radius and the AU (constants.js), which the scene's field
+// lines read from here.
+export { AU_KM, SUN_RADIUS_KM };
 
 // Flat array index in magnetic.js's order (g10 g11 h11 g20 ...).
 const at = (n, m, h) => n * n - 1 + (m === 0 ? 0 : 2 * m - 1 + (h ? 1 : 0));
@@ -122,7 +126,6 @@ export const carringtonRotation = (ms) => 1927 + (ms - CR1927) / (27.2753 * 864e
 
 export const CARRINGTON_SIDEREAL_DAYS = 25.38;
 export const OMEGA_SUN = (2 * Math.PI) / (CARRINGTON_SIDEREAL_DAYS * 86400);   // rad/s
-export const AU_KM = 149597870.7;
 
 // Br on the source surface (just inside it) on a grid: rows of latitude
 // lat0..lat1 step dLat, columns of longitude 0..360 step dLon (deg), filled

@@ -54,16 +54,12 @@ import { bodyAxesEqj, earthFixedAxes } from './orientation.js';
 import { makeVent } from './vent.js';
 import { density } from './atmosphere.js';
 import { makeEntryGuidance, liftDirection, chuteArea, chuteHeights, heightAbove, aeroAt, machAt } from './entry.js';
+import { sunVisible } from './discs.js';
+import { clampUnit, matMul } from './vec.js';
+import { AU_KM, EARTH_ROTATION, SUN_RADIUS_KM } from './constants.js';
 
-export const AU = 149597870.7;                 // km
-export const EARTH_ROTATION = 7.2921158553e-5;  // rad/s, sidereal (IERS)
 const MOON_ROTATION = 2 * Math.PI / (27.321661 * 86400);   // rad/s, sidereal month
 export const SOLAR_PRESSURE = 1361 / 299792458; // N/m^2 at 1 AU (IAU 2015 B3 nominal irradiance)
-const SUN_RADIUS = 695700;              // km (IAU 2015 B3)
-
-// sunVisible: the fraction of the Sun's disc seen past one sphere (discs.js).
-import { sunVisible } from './discs.js';
-export { sunVisible };
 
 export const LIGHT = 299792.458;               // km/s
 
@@ -74,7 +70,7 @@ export const LIGHT = 299792.458;               // km/s
 // Sun's frame the Moon moves about 30 km/s, so for a point on the Earth
 // that is 38 km, the size of a solar eclipse's path shift. bodies:
 // [{ r, v, radius }] heliocentric km, km/s (v optional).
-export function shadow(r, bodies, sunRadius = SUN_RADIUS) {
+export function shadow(r, bodies, sunRadius = SUN_RADIUS_KM) {
   let nu = 1;
   const sunRel = [-r[0], -r[1], -r[2]];
   for (const b of bodies) {
@@ -115,7 +111,7 @@ export function earthFixedAt(epochMs, opts = {}) {
       P0[2],
     ];
     if (!W) return R;
-    return W.map((w) => [0, 1, 2].map((j) => w[0] * R[0][j] + w[1] * R[1][j] + w[2] * R[2][j]));
+    return matMul(W, R);
   };
 }
 
@@ -189,6 +185,20 @@ export function planetFrame(frame, d) {
   return [X, Y, [cd * ca, cd * sa, sd]];
 }
 
+// A field given in a body-fixed frame, at offset (x, y, z) from the body
+// in J2000: the offset turned into the frame (M's rows are its axes in
+// J2000), the field's acceleration there, and that turned back and added
+// to out. ef and g are the caller's scratch.
+function addBodyFixed(M, x, y, z, field, ef, g, out) {
+  ef[0] = M[0][0] * x + M[0][1] * y + M[0][2] * z;
+  ef[1] = M[1][0] * x + M[1][1] * y + M[1][2] * z;
+  ef[2] = M[2][0] * x + M[2][1] * y + M[2][2] * z;
+  field.accel(ef, g);
+  out[0] += M[0][0] * g[0] + M[1][0] * g[1] + M[2][0] * g[2];
+  out[1] += M[0][1] * g[0] + M[1][1] * g[1] + M[2][1] * g[2];
+  out[2] += M[0][2] * g[0] + M[1][2] * g[1] + M[2][2] * g[2];
+}
+
 // craft: { mass (kg), area (m^2, facing the Sun), cr (1 absorbing to 2
 // mirror; 1.3 typical), shadowBodies (keys; default Earth and Moon),
 // massAt(t) (optional: the mass at time t, as a burn sheds propellant),
@@ -252,13 +262,7 @@ export function makeEnvironment(sys, craft = {}) {
       const x = r[0] - (earth ? earth.r[0] : 0), y = r[1] - (earth ? earth.r[1] : 0), z = r[2] - (earth ? earth.r[2] : 0);
       if (x * x + y * y + z * z > rMax2) return;
       const M = fixed(t);
-      ef[0] = M[0][0] * x + M[0][1] * y + M[0][2] * z;
-      ef[1] = M[1][0] * x + M[1][1] * y + M[1][2] * z;
-      ef[2] = M[2][0] * x + M[2][1] * y + M[2][2] * z;
-      field.accel(ef, g);
-      out[0] += M[0][0] * g[0] + M[1][0] * g[1] + M[2][0] * g[2];
-      out[1] += M[0][1] * g[0] + M[1][1] * g[1] + M[2][1] * g[2];
-      out[2] += M[0][2] * g[0] + M[1][2] * g[1] + M[2][2] * g[2];
+      addBodyFixed(M, x, y, z, field, ef, g, out);
     });
   }
   // The solid Earth tide raised by the Moon and the Sun, within the field's
@@ -287,13 +291,7 @@ export function makeEnvironment(sys, craft = {}) {
         for (let n = 2; n <= 3; n++) for (let m = 0; m <= n; m++) tide.set(n, m, d.C[n][m], d.S[n][m]);
         tSet = t;
       }
-      ef[0] = M[0][0] * x + M[0][1] * y + M[0][2] * z;
-      ef[1] = M[1][0] * x + M[1][1] * y + M[1][2] * z;
-      ef[2] = M[2][0] * x + M[2][1] * y + M[2][2] * z;
-      tide.accel(ef, g);
-      out[0] += M[0][0] * g[0] + M[1][0] * g[1] + M[2][0] * g[2];
-      out[1] += M[0][1] * g[0] + M[1][1] * g[1] + M[2][1] * g[2];
-      out[2] += M[0][2] * g[0] + M[1][2] * g[1] + M[2][2] * g[2];
+      addBodyFixed(M, x, y, z, tide, ef, g, out);
     });
   }
 
@@ -356,13 +354,7 @@ export function makeEnvironment(sys, craft = {}) {
       const x = r[0] - moon.r[0], y = r[1] - moon.r[1], z = r[2] - moon.r[2];
       if (x * x + y * y + z * z > rMax2) return;
       const M = paAt(t);
-      pf[0] = M[0][0] * x + M[0][1] * y + M[0][2] * z;
-      pf[1] = M[1][0] * x + M[1][1] * y + M[1][2] * z;
-      pf[2] = M[2][0] * x + M[2][1] * y + M[2][2] * z;
-      field.accel(pf, g);
-      out[0] += M[0][0] * g[0] + M[1][0] * g[1] + M[2][0] * g[2];
-      out[1] += M[0][1] * g[0] + M[1][1] * g[1] + M[2][1] * g[2];
-      out[2] += M[0][2] * g[0] + M[1][2] * g[1] + M[2][2] * g[2];
+      addBodyFixed(M, x, y, z, field, pf, g, out);
     });
   }
 
@@ -384,13 +376,7 @@ export function makeEnvironment(sys, craft = {}) {
       const x = r[0] - b.r[0], y = r[1] - b.r[1], z = r[2] - b.r[2];
       if (x * x + y * y + z * z > rMax2) return;
       const M = planetFrame(frame, (tt0 + t) / 86400);
-      pf[0] = M[0][0] * x + M[0][1] * y + M[0][2] * z;
-      pf[1] = M[1][0] * x + M[1][1] * y + M[1][2] * z;
-      pf[2] = M[2][0] * x + M[2][1] * y + M[2][2] * z;
-      field.accel(pf, g);
-      out[0] += M[0][0] * g[0] + M[1][0] * g[1] + M[2][0] * g[2];
-      out[1] += M[0][1] * g[0] + M[1][1] * g[1] + M[2][1] * g[2];
-      out[2] += M[0][2] * g[0] + M[1][2] * g[1] + M[2][2] * g[2];
+      addBodyFixed(M, x, y, z, field, pf, g, out);
     });
   }
 
@@ -543,7 +529,7 @@ export function makeEnvironment(sys, craft = {}) {
       occ.length = n;
       const nu = shadow(r, occ);
       if (nu === 0) return;
-      const k = nu * k1 / massAt(t) * AU * AU / d2 / d;
+      const k = nu * k1 / massAt(t) * AU_KM * AU_KM / d2 / d;
       out[0] += k * r[0]; out[1] += k * r[1]; out[2] += k * r[2];
     });
     // Steps near a shadow's edge: the push switches off and on there, and a
@@ -559,8 +545,8 @@ export function makeEnvironment(sys, craft = {}) {
         const bx = b.r[0] - r[0], by = b.r[1] - r[1], bz = b.r[2] - r[2], db = Math.hypot(bx, by, bz);
         if (db <= b.radius) continue;
         const ds = Math.hypot(r[0], r[1], r[2]);
-        const a = Math.asin(Math.min(1, SUN_RADIUS / ds)), bb = Math.asin(b.radius / db);
-        const c = Math.acos(Math.max(-1, Math.min(1, -(r[0] * bx + r[1] * by + r[2] * bz) / (ds * db))));
+        const a = Math.asin(Math.min(1, SUN_RADIUS_KM / ds)), bb = Math.asin(b.radius / db);
+        const c = Math.acos(clampUnit(-(r[0] * bx + r[1] * by + r[2] * bz) / (ds * db)));
         b.eph.velocity(t, vb);
         const w = Math.hypot(v[0] - vb[0], v[1] - vb[1], v[2] - vb[2]) / db + 1e-12;   // rad/s, roughly
         const inner = Math.abs(bb - a), outer = a + bb;

@@ -25,6 +25,8 @@
 // volcanic aerosols, which darken some eclipses by magnitudes (the Danjon
 // scale), are left out: this is a clear sky. Pure ES module.
 
+import { SUN_RADIUS_KM } from './constants.js';
+
 const REFRACTION_HORIZON_RAD = (34.5 / 60) * (Math.PI / 180);   // Bennett 1982 at 0 deg altitude
 export const DEFLECTION_GROUND_RAD = 2 * REFRACTION_HORIZON_RAD;       // in and out: about 1.15 deg
 export const REFRACTIVITY_SCALE_KM = 8;                                 // the density's scale height
@@ -38,7 +40,7 @@ export const EARTH_OCCULTING_KM = 87;
 // The umbra's and penumbra's angular radii (rad) seen from the Earth's
 // centre at the Moon's distance dMoon (km), with the Sun dSun away: the
 // Earth's parallax there plus the Sun's, less or plus its semi-diameter.
-export function shadowRadii(dMoon, dSun, earthKm = 6371.0 + EARTH_OCCULTING_KM, sunKm = 695700) {
+export function shadowRadii(dMoon, dSun, earthKm = 6371.0 + EARTH_OCCULTING_KM, sunKm = SUN_RADIUS_KM) {
   const pm = Math.asin(earthKm / dMoon), ps = Math.asin(earthKm / dSun), s = Math.asin(sunKm / dSun);
   return { umbra: pm + ps - s, penumbra: pm + ps + s };
 }

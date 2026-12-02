@@ -1,12 +1,12 @@
 // packages/physics/src/constants.js
+//
+// Constants the physics shares, each typed once. The GMs the kernel flies
+// with are DE442's (bodies.js); PLANETS and GRAVITATIONAL_PARAMETERS below
+// keep SPICE's planet-only values for the planner and the catalogue.
 
-/* ===================================
-   PHYSICAL CONSTANTS
-   =================================== */
-
-// Fundamental Constants
-export const G = 6.67430e-11;              // Gravitational constant (m³/kg·s²)
-export const C = 299792458;                // Speed of light (m/s)
+export const AU_KM = 149597870.7;               // km, the astronomical unit (IAU 2012 B2)
+export const SUN_RADIUS_KM = 695700;            // km, the Sun's nominal radius (IAU 2015 B3)
+export const EARTH_ROTATION = 7.2921158553e-5;  // rad/s, the Earth's sidereal spin (IERS)
 
 
 /* ===================================

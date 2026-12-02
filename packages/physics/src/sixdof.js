@@ -31,8 +31,8 @@
 // a torque), so a pulse switches on and off at its stated time.
 
 import { geopotential } from './geopotential.js';
-import { quatNormalize, quatToMatrix, matVec, matTVec, invert3, attitudeRates } from './rigidbody.js';
-import { cross } from './vec.js';
+import { quatNormalize, quatToMatrix, invert3, attitudeRates } from './rigidbody.js';
+import { cross, norm, sub, scale, clampUnit, matVec, matTVec } from './vec.js';
 
 export { geopotential };
 
@@ -42,7 +42,7 @@ export { geopotential };
 // (m^3/s^2), attitude q (body to inertial): 3 mu / r^3 (r_b x I r_b), r_b
 // the unit vector to the body in body axes.
 export function gravityGradientTorque(mu, r, q, inertia) {
-  const rn = Math.hypot(...r), rb = matTVec(quatToMatrix(q), r).map((x) => x / rn);
+  const rn = norm(r), rb = matTVec(quatToMatrix(q), r).map((x) => x / rn);
   const g = cross(rb, matVec(inertia, rb)), k = 3 * mu / rn ** 3;
   return [k * g[0], k * g[1], k * g[2]];
 }
@@ -54,7 +54,7 @@ export function gravityGradientTorque(mu, r, q, inertia) {
 // (a negative cp along the direction of flight) it turns the body into the
 // airflow, as a shuttlecock's skirt does.
 export function aeroTorque(rho, vAir, q, cdA, cp) {
-  const vb = matTVec(quatToMatrix(q), vAir), vn = Math.hypot(...vb), k = -0.5 * rho * vn * cdA;
+  const vb = matTVec(quatToMatrix(q), vAir), vn = norm(vb), k = -0.5 * rho * vn * cdA;
   return cross(cp, [k * vb[0], k * vb[1], k * vb[2]]);
 }
 
@@ -93,8 +93,8 @@ export function makeModel(m) {
       a = [k * r[0], k * r[1], k * r[2]];
     }
     for (const b of m.thirdBodies ?? []) {
-      const s = b.at(t), d = [s[0] - r[0], s[1] - r[1], s[2] - r[2]];
-      const dn = Math.hypot(...d), sn = Math.hypot(...s);
+      const s = b.at(t), d = sub(s, r);
+      const dn = norm(d), sn = norm(s);
       for (let i = 0; i < 3; i++) a[i] += b.mu * (d[i] / dn ** 3 - s[i] / sn ** 3);
     }
     return a;
@@ -103,9 +103,7 @@ export function makeModel(m) {
   function other(t, r, v, q, tPulse) {
     const a = [0, 0, 0];
     if (m.drag) {
-      const M = earthFixed(t), pole = M[2];
-      const w = [pole[0] * m.drag.omegaEarth, pole[1] * m.drag.omegaEarth, pole[2] * m.drag.omegaEarth];
-      const wr = cross(w, r), vr = [v[0] - wr[0], v[1] - wr[1], v[2] - wr[2]], vn = Math.hypot(...vr);
+      const { vr, M } = airVelocity(t, r, v), vn = norm(vr);
       const k = -0.5 * m.drag.density(t, r, matVec(M, r)) * vn * m.drag.cdAOverM;
       for (let i = 0; i < 3; i++) a[i] += k * vr[i];
     }
@@ -115,10 +113,8 @@ export function makeModel(m) {
   }
   // The air's velocity relative to the vehicle's, for drag and its torque.
   function airVelocity(t, r, v) {
-    const M = earthFixed(t), pole = M[2];
-    const w = [pole[0] * m.drag.omegaEarth, pole[1] * m.drag.omegaEarth, pole[2] * m.drag.omegaEarth];
-    const wr = cross(w, r);
-    return { vr: [v[0] - wr[0], v[1] - wr[1], v[2] - wr[2]], M };
+    const M = earthFixed(t);
+    return { vr: sub(v, cross(scale(M[2], m.drag.omegaEarth), r)), M };
   }
   function torque(t, r, v, q, w, tPulse) {
     const tau = [0, 0, 0];
@@ -191,15 +187,15 @@ export function propagate6dof(model, s0, { tEnd, h = 1, outEvery = 60, sample })
 // The local-vertical local-horizontal frame as rows (J2000 -> LVLH):
 // z to the Earth's centre, y against the orbital angular momentum.
 export function lvlhMatrix(r, v) {
-  const rn = Math.hypot(...r), z = r.map((x) => -x / rn);
-  const h = cross(r, v), hn = Math.hypot(...h), y = h.map((x) => -x / hn);
+  const rn = norm(r), z = r.map((x) => -x / rn);
+  const h = cross(r, v), hn = norm(h), y = h.map((x) => -x / hn);
   return [cross(y, z), y, z];
 }
 
 // 3-2-1 (yaw, pitch, roll) angles of a frame-to-body matrix B (rows: body
 // axes in the frame).
 export function euler321(B) {
-  return { roll: Math.atan2(B[1][2], B[2][2]), pitch: -Math.asin(Math.max(-1, Math.min(1, B[0][2]))), yaw: Math.atan2(B[0][1], B[0][0]) };
+  return { roll: Math.atan2(B[1][2], B[2][2]), pitch: -Math.asin(clampUnit(B[0][2])), yaw: Math.atan2(B[0][1], B[0][0]) };
 }
 
 // Geodetic height (m) on an ellipsoid of equatorial radius a and

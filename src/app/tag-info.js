@@ -424,7 +424,7 @@ export const TAG_INFO = {
     where: 'the body\'s own GM; R: the mean radius; not counting its spin. NASA\'s fact sheet takes the giants\' at their equator (Jupiter 59.5 km/s)',
     source: 'energy: ½v² = GM/R · docs/physics/two-body.md',
   },
-  // bodyfacts.js siderealDays: 360 / |Ẇ|, Ẇ over 1,000 days
+  // bodyfacts.js siderealDays: 360 / |Ẇ|, Ẇ the IAU's mean rate W1 (spin.js)
   rotation: {
     what: 'Time for one turn about its axis, against the stars (sidereal).',
     tex: ['W = W_0 + \\dot W d', 'P = \\frac{360°}{|\\dot W|}'],

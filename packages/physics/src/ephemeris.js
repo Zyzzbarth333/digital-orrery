@@ -19,6 +19,7 @@
 import * as Astronomy from 'astronomy-engine';
 import { ttMinusUtc, tdbSeconds, tdbFromTt, J2000_UTC_MS, LEAP_TABLE_START_MS } from './timescale.js';
 import { deHelioState, deSunFromSsb, deKeySpan, DE_KEYS } from './deTable.js';
+import { AU_KM } from './constants.js';
 
 // Time scales. The app's clock is UTC; astronomy-engine takes UT and adds
 // its ΔT = TT - UT, which past the end of its tables is an extrapolation:
@@ -58,7 +59,6 @@ export function utcMsAtTt(tt) {
 
 const LEAP_TABLE_START_TT = ttSeconds(LEAP_TABLE_START_MS);
 
-const AU_KM = 149597870.7;
 const AU_PER_DAY_TO_KMS = AU_KM / 86400.0;
 
 const BODIES = {
@@ -162,15 +162,17 @@ export function fromDe442(key, date) {
  *  outside the table. */
 export function deSsbEqj(date) {
   const ms = date.getTime();
-  if (ms < LEAP_TABLE_START_MS) return null;
-  const et = tdbSeconds(ms), wt = deWeight('ssb', et), sun = wt && deSunFromSsb(et);
-  return sun && { s: { r: [-sun.r[0], -sun.r[1], -sun.r[2]], v: [-sun.v[0], -sun.v[1], -sun.v[2]] }, ...wt };
+  return ms < LEAP_TABLE_START_MS ? null : ssbFrom(tdbSeconds(ms));
 }
 
 /** The same at TT seconds past J2000 (the kernel's time, bodies.js). */
 export function deSsbAtTt(tt) {
-  if (tt < LEAP_TABLE_START_TT) return null;
-  const et = tdbFromTt(tt), wt = deWeight('ssb', et), sun = wt && deSunFromSsb(et);
+  return tt < LEAP_TABLE_START_TT ? null : ssbFrom(tdbFromTt(tt));
+}
+
+// DE442's barycentre from the Sun at TDB et, with its weight, or null.
+function ssbFrom(et) {
+  const wt = deWeight('ssb', et), sun = wt && deSunFromSsb(et);
   return sun && { s: { r: [-sun.r[0], -sun.r[1], -sun.r[2]], v: [-sun.v[0], -sun.v[1], -sun.v[2]] }, ...wt };
 }
 

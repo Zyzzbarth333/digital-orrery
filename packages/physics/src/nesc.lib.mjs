@@ -8,7 +8,8 @@
 
 import { makeModel, propagate6dof, lvlhMatrix, euler321, geodetic, geopotential } from './sixdof.js';
 import { earthFixedMatrix, R2, R3 } from './earthRotation.js';
-import { matrixToQuat, matMul, transpose, quatToMatrix, matVec } from './rigidbody.js';
+import { matrixToQuat, quatToMatrix } from './rigidbody.js';
+import { matMul, transpose, matVec } from './vec.js';
 import { helioStateEqj } from './ephemeris.js';
 
 // Constants of the orbital cases (the report's Table 73; not WGS-84).

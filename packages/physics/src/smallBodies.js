@@ -18,6 +18,8 @@
 
 import { sbHelioState } from './sbTable.js';
 import { tdbFromTt } from './timescale.js';
+import { dot, cross, norm, clampUnit } from './vec.js';
+import { AU_KM } from './constants.js';
 
 export const SB_EPOCH_JD = 2461041.5;          // 2026-01-01 00:00 TT
 const K = 0.01720209895;                        // Gaussian gravitational constant, rad/day
@@ -89,7 +91,6 @@ export function decodeSmallBodies(buffer) {
 // The obliquity of the J2000 ecliptic (IAU 1976, 84381.448"), as
 // astronomy-engine's and SPICE's ECLIPJ2000 use it.
 const EPS = 84381.448 / 3600 * Math.PI / 180, CE = Math.cos(EPS), SE = Math.sin(EPS);
-const AU_KM = 149597870.7;
 
 // The NAIF id of a numbered asteroid by its SBDB designation (2000000 plus
 // its number, as SB441 numbers them), or 0 for anything else.
@@ -126,11 +127,11 @@ export function exactOrbit(pdes, jd) {
 // to SB_EPOCH_JD.
 function elementsOf(r, v, jd) {
   const mu = K * K;
-  const rn = Math.hypot(...r), v2 = v[0] ** 2 + v[1] ** 2 + v[2] ** 2, rv = r[0] * v[0] + r[1] * v[1] + r[2] * v[2];
-  const h = [r[1] * v[2] - r[2] * v[1], r[2] * v[0] - r[0] * v[2], r[0] * v[1] - r[1] * v[0]], hn = Math.hypot(...h);
+  const rn = norm(r), v2 = v[0] ** 2 + v[1] ** 2 + v[2] ** 2, rv = dot(r, v);
+  const h = cross(r, v), hn = norm(h);
   const a = 1 / (2 / rn - v2 / mu);
-  const ev = [0, 1, 2].map((d) => ((v2 - mu / rn) * r[d] - rv * v[d]) / mu), e = Math.hypot(...ev);
-  const i = Math.acos(Math.max(-1, Math.min(1, h[2] / hn))), node = Math.atan2(h[0], -h[1]);   // rounding can pass 1 in the ecliptic
+  const ev = [0, 1, 2].map((d) => ((v2 - mu / rn) * r[d] - rv * v[d]) / mu), e = norm(ev);
+  const i = Math.acos(clampUnit(h[2] / hn)), node = Math.atan2(h[0], -h[1]);   // rounding can pass 1 in the ecliptic
   // The argument of perihelion, from the ascending node in the orbit's
   // plane (the node's direction and the one 90 degrees on).
   const nx = Math.cos(node), ny = Math.sin(node);
@@ -170,7 +171,7 @@ export const SB_CLASS_NAMES = {
 
 // The Sun's GM in au^3/day^2 (the Gaussian constant squared), and 1 au/day in km/s.
 const MU_AU = K * K;
-const AU_PER_DAY_KMS = 149597870.7 / 86400;
+const AU_PER_DAY_KMS = AU_KM / 86400;
 
 // The facts the data plate shows for a named body { pdes, a, e, i, ... } at
 // Julian date jd (TT): its heliocentric position (au) and distance, its

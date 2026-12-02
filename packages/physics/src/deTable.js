@@ -23,7 +23,10 @@
 //
 // The table is installed once per thread before anything asks for a
 // position: deLoad.js in the browser (the main thread and each worker),
-// deNode.js under Node.
+// deNode.js under Node. A series is evaluated by chebyshev.js, false
+// outside its span.
+
+import { seriesAt } from './chebyshev.js';
 
 const MOON = 301, EARTH = 399, SUN = 10, SSB = 0;
 // The app's keys for the series' targets: a planet with moons is its
@@ -69,34 +72,11 @@ export function deKeySpan(key) {
   return table.series.get(id).centre === SSB ? span(id, SUN) : span(id);
 }
 
-const T = new Float64Array(32), U = new Float64Array(32);
-
-// Position (km) and velocity (km/s) of a series at TDB et, or false when et
-// is outside it. Writes into r and v.
-function evaluate(s, et, r, v) {
-  let i = Math.floor((et - s.t0) / s.len);
-  if (i < 0 || i > s.n) return false;
-  if (i === s.n) { if (et > s.t0 + s.n * s.len) return false; i--; }
-  const x = 2 * (et - (s.t0 + i * s.len)) / s.len - 1, nc = s.nc;
-  // T_j(x) and dT_j/dx = j U_{j-1}(x).
-  T[0] = 1; T[1] = x; U[0] = 1; U[1] = 2 * x;
-  for (let j = 2; j < nc; j++) { T[j] = 2 * x * T[j - 1] - T[j - 2]; U[j] = 2 * x * U[j - 1] - U[j - 2]; }
-  const base = i * 3 * nc, dxdt = 2 / s.len;
-  for (let d = 0; d < 3; d++) {
-    const o = base + d * nc;
-    let p = 0, q = 0;
-    for (let j = 0; j < nc; j++) p += s.c[o + j] * T[j];
-    for (let j = 1; j < nc; j++) q += s.c[o + j] * j * U[j - 1];
-    r[d] = p; v[d] = q * dxdt;
-  }
-  return true;
-}
-
 // The Sun relative to the SSB at TDB et: { r, v }, or null outside the table.
 export function deSunFromSsb(et) {
   if (!table) return null;
   const r = [0, 0, 0], v = [0, 0, 0];
-  return evaluate(table.series.get(SUN), et, r, v) ? { r, v } : null;
+  return seriesAt(table.series.get(SUN), et, r, v) ? { r, v } : null;
 }
 
 // Heliocentric J2000 equatorial state of 'earth', 'moon' or a key of DE_KEYS
@@ -105,7 +85,7 @@ export function deHelioState(key, et) {
   if (!table) return null;
   if (key === 'earth' || key === 'moon') {
     const b = [0, 0, 0], vb = [0, 0, 0], rm = [0, 0, 0], vm = [0, 0, 0];
-    if (!evaluate(table.series.get(3), et, b, vb) || !evaluate(table.series.get(MOON), et, rm, vm)) return null;
+    if (!seriesAt(table.series.get(3), et, b, vb) || !seriesAt(table.series.get(MOON), et, rm, vm)) return null;
     const k = table.kMoon;
     const r = [b[0] - k * rm[0], b[1] - k * rm[1], b[2] - k * rm[2]], v = [vb[0] - k * vm[0], vb[1] - k * vm[1], vb[2] - k * vm[2]];
     if (key === 'earth') return { r, v };
@@ -114,9 +94,9 @@ export function deHelioState(key, et) {
   const id = DE_KEYS[key];
   if (id === undefined) return null;
   const s = table.series.get(id), r = [0, 0, 0], v = [0, 0, 0];
-  if (!evaluate(s, et, r, v)) return null;
+  if (!seriesAt(s, et, r, v)) return null;
   if (s.centre === SUN) return { r, v };
   const rs = [0, 0, 0], vs = [0, 0, 0];
-  if (!evaluate(table.series.get(SUN), et, rs, vs)) return null;
+  if (!seriesAt(table.series.get(SUN), et, rs, vs)) return null;
   return { r: [r[0] - rs[0], r[1] - rs[1], r[2] - rs[2]], v: [v[0] - vs[0], v[1] - vs[1], v[2] - vs[2]] };
 }

@@ -36,20 +36,17 @@
 // sunlit satellite to show), both at once while it is above the horizon
 // (minVisibleDeg, 0 by default, as Heavens-Above judges it).
 
-import { stateTeme, temeToEqj, apply, inShadow } from './satellites.js';
+import { stateTeme, temeToEqj, inShadow } from './satellites.js';
 import { gmst1982, R1, R2, R3 } from './earthRotation.js';
 import { eopAt } from './eop.js';
 import { helioStateEqj } from './ephemeris.js';
 import { J2000_UTC_MS } from './timescale.js';
-import { dot } from './vec.js';
+import { dot, clampUnit, matMul, matVec, transpose } from './vec.js';
 
 const DEG = Math.PI / 180;
 const AS2R = DEG / 3600;
 export const WGS84_A = 6378.137, WGS84_F = 1 / 298.257223563;
 const E2 = WGS84_F * (2 - WGS84_F);
-
-const mul = (a, b) => a.map((row) => [0, 1, 2].map((j) => row[0] * b[0][j] + row[1] * b[1][j] + row[2] * b[2][j]));
-const transpose = (a) => [0, 1, 2].map((i) => [a[0][i], a[1][i], a[2][i]]);
 
 /**
  * A place on the Earth: its ITRF position (km) and the local east, north
@@ -95,7 +92,7 @@ export function temeToItrf(utcMs) {
   const eop = eopNear(utcMs);
   const du = (utcMs - J2000_UTC_MS) / 86400e3 + (eop ? eop.dut1 : 0) / 86400;
   const M = R3(gmst1982(du));
-  return eop && (eop.xp || eop.yp) ? mul(mul(R1(-eop.yp * AS2R), R2(-eop.xp * AS2R)), M) : M;
+  return eop && (eop.xp || eop.yp) ? matMul(matMul(R1(-eop.yp * AS2R), R2(-eop.xp * AS2R)), M) : M;
 }
 
 /** Azimuth (clockwise from north) and elevation, degrees, and range (km) of an ITRF point from a site. */
@@ -105,7 +102,7 @@ export function lookAngles(site, rItrf) {
   const e = dot(d, site.E), n = dot(d, site.N), u = dot(d, site.U);
   let azDeg = Math.atan2(e, n) / DEG;
   if (azDeg < 0) azDeg += 360;
-  return { azDeg, elDeg: Math.asin(Math.max(-1, Math.min(1, u / rangeKm))) / DEG, rangeKm };
+  return { azDeg, elDeg: Math.asin(clampUnit(u / rangeKm)) / DEG, rangeKm };
 }
 
 // The Sun's direction from the Earth's centre, J2000 (DE442 once its table
@@ -119,7 +116,7 @@ function sunDirEqj(utcMs) {
 
 /** The Sun's elevation (degrees, geometric) at a site. */
 export function sunElevation(site, utcMs) {
-  const s = apply(temeToItrf(utcMs), apply(transpose(temeToEqj(utcMs)), sunDirEqj(utcMs)));
+  const s = matVec(temeToItrf(utcMs), matVec(transpose(temeToEqj(utcMs)), sunDirEqj(utcMs)));
   return Math.asin(dot(s, site.U)) / DEG;
 }
 
@@ -130,7 +127,7 @@ export function sunElevation(site, utcMs) {
 export function lookAt(sat, site, utcMs) {
   const s = stateTeme(sat, utcMs);
   if (!s) return null;
-  const r = apply(temeToItrf(utcMs), s.r);
+  const r = matVec(temeToItrf(utcMs), s.r);
   return { t: utcMs, ...lookAngles(site, r), r, rTeme: s.r };
 }
 
@@ -232,8 +229,8 @@ function crossing(el, tPeak, level, dir, h, span) {
 function seenState(sat, site, t, sunDeg) {
   const s = stateTeme(sat, t);
   if (!s) return { lit: false, dark: false };
-  const toTeme = transpose(temeToEqj(t)), sun = apply(toTeme, sunDirEqj(t));
-  const sunUp = dot(apply(temeToItrf(t), sun), site.U);
+  const toTeme = transpose(temeToEqj(t)), sun = matVec(toTeme, sunDirEqj(t));
+  const sunUp = dot(matVec(temeToItrf(t), sun), site.U);
   return { lit: !inShadow(s.r, sun), dark: Math.asin(sunUp) / DEG < sunDeg };
 }
 

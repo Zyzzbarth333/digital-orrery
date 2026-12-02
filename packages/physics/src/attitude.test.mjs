@@ -42,7 +42,7 @@ import './deNode.js';
 import fs from 'node:fs';
 import { runCase, CASES, VEHICLES, MU } from './nesc.lib.mjs';
 import { euler321, makeModel, propagate6dof } from './sixdof.js';
-import { transpose, quatToMatrix } from './rigidbody.js';
+import { quatToMatrix } from './rigidbody.js';
 import { makeAttitude, advanceAttitude, setInertia, rcsThrust, holdThrust, limitCycle, slewTime, minSlewTime, alphaAbout, attitudeError, pointing, orbitalFrame, controlTorque, thrustAxis, CONTROL_PERIOD } from './attitude.js';
 import { DEFAULT_ATTITUDE, propellantInertia, inertiaFor, AUTO_MARGIN, AUTO_PAD, stageAttitude, STAGE_DENSITY, RCS_MIN_ON } from './craftAttitude.js';
 import { LAUNCHERS } from './launchers.js';
@@ -50,7 +50,7 @@ import { Craft } from './craft.js';
 import { createKernelHost, stepCraft, KERNEL_EPOCH_MS, kernelSeconds, kernelMs } from './kernelHost.js';
 import { solarSystemBodies } from './bodies.js';
 import { helioStateEqj } from './ephemeris.js';
-import { dot, norm } from './vec.js';
+import { dot, norm, transpose } from './vec.js';
 
 let failures = 0;
 const check = (name, ok) => { console.log(`  ${ok ? 'PASS' : 'FAIL'}  ${name}`); if (!ok) failures++; };
