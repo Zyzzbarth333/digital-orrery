@@ -40,6 +40,7 @@ import { json2satrec, sgp4 } from './sgp4.js';
 import { precession1976, nutation1980, meanObliquity1980, R1, R3 } from './earthRotation.js';
 import { ttMinusUtc, J2000_UTC_MS } from './timescale.js';
 import { norm, sub, scale, matMul, matVec, transpose } from './vec.js';
+import { AU_KM } from './constants.js';
 
 const NUMERIC = new Set(['MEAN_MOTION', 'ECCENTRICITY', 'INCLINATION', 'RA_OF_ASC_NODE', 'ARG_OF_PERICENTER', 'MEAN_ANOMALY',
   'EPHEMERIS_TYPE', 'NORAD_CAT_ID', 'ELEMENT_SET_NO', 'REV_AT_EPOCH', 'BSTAR', 'MEAN_MOTION_DOT', 'MEAN_MOTION_DDOT']);
@@ -203,7 +204,6 @@ export function meanOrbit(sat) {
 // 1 AU along sunDir (its distance moves the cones by under 0.1 %).
 export const R_EARTH_KM = 6378.137;
 export const R_MOON_KM = 1737.4;
-const AU_KM = 149597870.7;
 /** @param {number[]} r @param {number[]} sunDir @param {number[] | null} [moon] */
 export function sunFraction(r, sunDir, moon = null) {
   const sunRel = sub(scale(sunDir, AU_KM), r);

@@ -19,6 +19,7 @@
 import { sbHelioState } from './sbTable.js';
 import { tdbFromTt } from './timescale.js';
 import { dot, cross, norm, clampUnit } from './vec.js';
+import { AU_KM } from './constants.js';
 
 export const SB_EPOCH_JD = 2461041.5;          // 2026-01-01 00:00 TT
 const K = 0.01720209895;                        // Gaussian gravitational constant, rad/day
@@ -90,7 +91,6 @@ export function decodeSmallBodies(buffer) {
 // The obliquity of the J2000 ecliptic (IAU 1976, 84381.448"), as
 // astronomy-engine's and SPICE's ECLIPJ2000 use it.
 const EPS = 84381.448 / 3600 * Math.PI / 180, CE = Math.cos(EPS), SE = Math.sin(EPS);
-const AU_KM = 149597870.7;
 
 // The NAIF id of a numbered asteroid by its SBDB designation (2000000 plus
 // its number, as SB441 numbers them), or 0 for anything else.
@@ -171,7 +171,7 @@ export const SB_CLASS_NAMES = {
 
 // The Sun's GM in au^3/day^2 (the Gaussian constant squared), and 1 au/day in km/s.
 const MU_AU = K * K;
-const AU_PER_DAY_KMS = 149597870.7 / 86400;
+const AU_PER_DAY_KMS = AU_KM / 86400;
 
 // The facts the data plate shows for a named body { pdes, a, e, i, ... } at
 // Julian date jd (TT): its heliocentric position (au) and distance, its

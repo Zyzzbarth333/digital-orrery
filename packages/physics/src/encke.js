@@ -50,6 +50,7 @@ import { locateImpact, dp45Dense } from './impact.js';
 // Lengths are len and len3 (the square root of the dot product): Math.hypot
 // is several times slower in V8, and they run at every stage.
 import { len, len3 } from './vec.js';
+import { SUN_RADIUS_KM } from './constants.js';
 
 // Dormand-Prince 5(4) (Dormand & Prince 1980): nodes, stage weights, the
 // 5th-order solution b (= the last stage row, FSAL) and the error weights
@@ -150,7 +151,7 @@ export function outOfTime(deadline, steps) {
 export function advanceEncke(state, tEnd, opts) {
   const {
     bodiesAt, muSun, tolKm = 1e-7, hMax = 86400, eta = 0.01, maxSteps = 200000,
-    breakpoints = null, extraAccel = null, sunRadius = 695700, primaryOf,
+    breakpoints = null, extraAccel = null, sunRadius = SUN_RADIUS_KM, primaryOf,
   } = opts;
   const focus = opts.focus ?? bodiesAt.focus;
   // About the SSB (advance()), Encke still works in heliocentric

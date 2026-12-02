@@ -17,7 +17,7 @@
 // are mean radii: Vesta's 523 km diameter covers a body 572 x 557 x 446 km
 // across.
 
-export const MU_SUN_KM = 1.32712440041253311e11;   // DE442, km^3/s^2 (bodies.js GM.sun)
+export const MU_SUN_KM = 1.32712440041253311e11;   // DE442, km^3/s^2 (the kernel's, bodies.js GM.sun)
 
 export const PERTURBERS = [
   { key: 'ceres', number: 1, name: 'Ceres', gm: 6.2628888644409933e1, diameter: 939.4 },

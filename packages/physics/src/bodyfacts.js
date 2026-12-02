@@ -21,6 +21,7 @@
 import * as Astronomy from 'astronomy-engine';
 import { eqjToEcl } from './ephemeris.js';
 import { dot, cross, unit, clampUnit } from './vec.js';
+import { AU_KM } from './constants.js';
 
 const BODY = {
   sun: Astronomy.Body.Sun, mercury: Astronomy.Body.Mercury, venus: Astronomy.Body.Venus,
@@ -115,5 +116,5 @@ export function galacticYears(mu = SGR_A_PROPER_MOTION) {
  *  the Sun and the giant planets' masses, r_SSB = Σ μᵢ rᵢ / Σ μ). */
 export function sunFromBarycentreKm(date) {
   const v = Astronomy.HelioVector(Astronomy.Body.SSB, date);
-  return Math.hypot(v.x, v.y, v.z) * 149597870.7;
+  return Math.hypot(v.x, v.y, v.z) * AU_KM;
 }

@@ -30,8 +30,8 @@
 
 import { standardAtmosphere } from './atmosphere.js';
 import { dot, cross, norm, unit, sub, scale, clampUnit, matVec, matTVec } from './vec.js';
+import { EARTH_ROTATION } from './constants.js';
 
-const OMEGA = 7.2921158553e-5;               // rad/s
 const MU = 398600.4418, J2 = 1.08262668e-3, RE = 6378.137;
 
 // The lift's direction for a bank angle sigma (rad), at position r
@@ -96,7 +96,7 @@ export function heightAbove(r, pole) {
 function accel(r, v, pole, sigma, ld, cdaPerMass, upper, chutes, mass, out, aero = null, areaPerMass = 0, level = false) {
   const rr = norm(r), z = dot(r, pole), k = MU / rr ** 3, f = 1.5 * J2 * (RE / rr) ** 2, zz = 5 * (z / rr) ** 2;
   for (let i = 0; i < 3; i++) out[i] = -k * r[i] * (1 + f * (1 - zz)) - k * f * 2 * z * pole[i];
-  const w = scale(cross(pole, r), OMEGA), vAir = sub(v, w), va = norm(vAir);
+  const w = scale(cross(pole, r), EARTH_ROTATION), vAir = sub(v, w), va = norm(vAir);
   const hgt = heightAbove(r, pole), rho = predictDensity(hgt, upper);
   if (!(rho > 0) || !(va > 0)) return out;
   if (aero) { const c = aeroAt(aero, machAt(va, hgt)); ld = c.ld; cdaPerMass = c.cd * areaPerMass; }
@@ -127,7 +127,7 @@ export function predict(r0, v0, sigma, { ld, cdaPerMass, pole, upper = null, upp
     const alt = heightAbove(r, pole);
     top = Math.max(top, alt);
     if (upperAt && M0 && alt > 86) {
-      const e = [dot(M0[0], r), dot(M0[1], r), dot(M0[2], r)], turn = OMEGA * t;
+      const e = [dot(M0[0], r), dot(M0[1], r), dot(M0[2], r)], turn = EARTH_ROTATION * t;
       air = upperAt(t0 + t, Math.asin(e[2] / norm(e)) * 180 / Math.PI, (Math.atan2(e[1], e[0]) - turn) * 180 / Math.PI);
     }
     if (alt < hStop) return { r, t, top };
@@ -173,14 +173,14 @@ export function makeEntryGuidance(cfg, state = {}) {
       const k = Math.floor(t / cyc);
       if (k === st.cycle) return st.sign * st.sigma;
       st.cycle = k;
-      const pole = M[2], alt = heightAbove(r, pole), w = scale(cross(pole, r), OMEGA), va = norm(sub(v, w));
+      const pole = M[2], alt = heightAbove(r, pole), w = scale(cross(pole, r), EARTH_ROTATION), va = norm(sub(v, w));
       if (st.held || va < hold.speed || alt < hold.height) { st.held = true; return st.sign * st.sigma; }
       // Range: the target's and a prediction's angle from here, the target
       // carried to inertial axes at the predicted landing time by the
       // Earth's turn meanwhile.
       const ef = matVec(M, r), here = { lat: Math.atan2(ef[2], Math.hypot(ef[0], ef[1])) * 180 / Math.PI, lon: Math.atan2(ef[1], ef[0]) * 180 / Math.PI };
       const p0 = unit(r), opts = { ld: cfg.ld, cdaPerMass: cfg.cdaPerMass, pole, upper: cfg.upper ? cfg.upper(t, here.lat, here.lon) : null, upperAt: cfg.upper ?? null, M0: M, t0: t, chutes: cfg.chutes ?? null, mass: cfg.mass ?? 0, aero: cfg.aero ?? null, areaPerMass: cfg.areaPerMass ?? 0 };
-      const turn = (x, dt) => { const a = OMEGA * dt, c = Math.cos(a), s = Math.sin(a), px = cross(pole, x), pd = dot(pole, x); return x.map((xi, i) => xi * c + px[i] * s + pole[i] * pd * (1 - c)); };
+      const turn = (x, dt) => { const a = EARTH_ROTATION * dt, c = Math.cos(a), s = Math.sin(a), px = cross(pole, x), pd = dot(pole, x); return x.map((xi, i) => xi * c + px[i] * s + pole[i] * pd * (1 - c)); };
       const T0 = matTVec(M, T_ef);
       // Downrange along the great circle from here toward the target (the
       // target where the Earth will have turned it by the landing): the

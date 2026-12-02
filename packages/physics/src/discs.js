@@ -8,6 +8,7 @@
 // same in GLSL. Pure ES module.
 
 import { clampUnit } from './vec.js';
+import { SUN_RADIUS_KM } from './constants.js';
 
 export function visibleFraction(a, b, c) {
   if (c >= a + b) return 1;
@@ -24,7 +25,7 @@ export function visibleFraction(a, b, c) {
 // annular eclipse. sunRel: Sun minus point; bodyRel: body centre minus
 // point; R: body radius (km); sunRadius: the Sun's (km). The overlap of two discs on the sky
 // (Montenbruck and Gill, Satellite Orbits, 3.4.2).
-export function sunVisible(sunRel, bodyRel, R, sunRadius = 695700) {
+export function sunVisible(sunRel, bodyRel, R, sunRadius = SUN_RADIUS_KM) {
   const ds = Math.hypot(sunRel[0], sunRel[1], sunRel[2]), db = Math.hypot(bodyRel[0], bodyRel[1], bodyRel[2]);
   if (db <= R) return 0;                                // inside the body
   const a = Math.asin(Math.min(1, sunRadius / ds));     // apparent radius of the Sun
@@ -52,7 +53,7 @@ export function sunVisible(sunRel, bodyRel, R, sunRadius = 695700) {
  * @param {number} [sunRadius]
  * @returns {{ nu: number, by: string | null, state: 'lit' | 'penumbra' | 'umbra' }}
  */
-export function sunlight(sunRel, bodies, sunRadius = 695700) {
+export function sunlight(sunRel, bodies, sunRadius = SUN_RADIUS_KM) {
   let nu = 1;
   /** @type {string | null} */
   let by = null;

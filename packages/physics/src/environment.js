@@ -56,12 +56,10 @@ import { density } from './atmosphere.js';
 import { makeEntryGuidance, liftDirection, chuteArea, chuteHeights, heightAbove, aeroAt, machAt } from './entry.js';
 import { sunVisible } from './discs.js';
 import { clampUnit, matMul } from './vec.js';
+import { AU_KM, EARTH_ROTATION, SUN_RADIUS_KM } from './constants.js';
 
-export const AU = 149597870.7;                 // km
-export const EARTH_ROTATION = 7.2921158553e-5;  // rad/s, sidereal (IERS)
 const MOON_ROTATION = 2 * Math.PI / (27.321661 * 86400);   // rad/s, sidereal month
 export const SOLAR_PRESSURE = 1361 / 299792458; // N/m^2 at 1 AU (IAU 2015 B3 nominal irradiance)
-const SUN_RADIUS = 695700;              // km (IAU 2015 B3)
 
 export const LIGHT = 299792.458;               // km/s
 
@@ -72,7 +70,7 @@ export const LIGHT = 299792.458;               // km/s
 // Sun's frame the Moon moves about 30 km/s, so for a point on the Earth
 // that is 38 km, the size of a solar eclipse's path shift. bodies:
 // [{ r, v, radius }] heliocentric km, km/s (v optional).
-export function shadow(r, bodies, sunRadius = SUN_RADIUS) {
+export function shadow(r, bodies, sunRadius = SUN_RADIUS_KM) {
   let nu = 1;
   const sunRel = [-r[0], -r[1], -r[2]];
   for (const b of bodies) {
@@ -541,7 +539,7 @@ export function makeEnvironment(sys, craft = {}) {
       occ.length = n;
       const nu = shadow(r, occ);
       if (nu === 0) return;
-      const k = nu * k1 / massAt(t) * AU * AU / d2 / d;
+      const k = nu * k1 / massAt(t) * AU_KM * AU_KM / d2 / d;
       out[0] += k * r[0]; out[1] += k * r[1]; out[2] += k * r[2];
     });
     // Steps near a shadow's edge: the push switches off and on there, and a
@@ -557,7 +555,7 @@ export function makeEnvironment(sys, craft = {}) {
         const bx = b.r[0] - r[0], by = b.r[1] - r[1], bz = b.r[2] - r[2], db = Math.hypot(bx, by, bz);
         if (db <= b.radius) continue;
         const ds = Math.hypot(r[0], r[1], r[2]);
-        const a = Math.asin(Math.min(1, SUN_RADIUS / ds)), bb = Math.asin(b.radius / db);
+        const a = Math.asin(Math.min(1, SUN_RADIUS_KM / ds)), bb = Math.asin(b.radius / db);
         const c = Math.acos(clampUnit(-(r[0] * bx + r[1] * by + r[2] * bz) / (ds * db)));
         b.eph.velocity(t, vb);
         const w = Math.hypot(v[0] - vb[0], v[1] - vb[1], v[2] - vb[2]) / db + 1e-12;   // rad/s, roughly

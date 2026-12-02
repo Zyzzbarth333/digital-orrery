@@ -44,6 +44,7 @@
 import { advanceEncke, perturbationRatio, ENCKE_IN, DP45, outOfTime } from './encke.js';
 import { addJ2, addTide, below } from './zonal.js';
 import { locateImpact, dp45Dense, hermiteAt } from './impact.js';
+import { SUN_RADIUS_KM } from './constants.js';
 
 // The Cowell integrator unless asked for another: error-controlled
 // Dormand-Prince 5(4) (advanceCowellRK). 'yoshida4' (and 'leapfrog') remain,
@@ -259,7 +260,7 @@ export function advance(state, tEnd, opts) {
 // there; velocity-dependent forces see each stage's own velocity.
 function advanceCowellRK(state, tEnd, opts, stopOnEntry) {
   const {
-    bodiesAt, muSun, eta = 0.01, hMax = 86400.0, maxSteps = 200000, extraAccel = null, sunRadius = 695700.0,
+    bodiesAt, muSun, eta = 0.01, hMax = 86400.0, maxSteps = 200000, extraAccel = null, sunRadius = SUN_RADIUS_KM,
     breakpoints = null, cowellTolKm = 1e-6, cowellRelTol = COWELL_REL_TOL,
   } = opts;
   const { C, A, E } = DP45;
@@ -465,7 +466,7 @@ function advanceCowell(state, tEnd, opts, stopOnEntry) {
   if ((opts.method ?? DEFAULT_METHOD) === 'dp45' && !opts.fixedStep) return advanceCowellRK(state, tEnd, opts, stopOnEntry);
   const {
     bodiesAt, muSun, method = 'yoshida4', eta = 0.01, hMax = 86400.0,
-    fixedStep = null, maxSteps = 200000, extraAccel = null, sunRadius = 695700.0,
+    fixedStep = null, maxSteps = 200000, extraAccel = null, sunRadius = SUN_RADIUS_KM,
     breakpoints = null,
   } = opts;
   const integrate = METHODS[method];

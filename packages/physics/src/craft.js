@@ -35,6 +35,8 @@ import { vnbDirection, SUN_AT_ORIGIN } from './kernelHost.js';
 import { CraftAttitude } from './craftAttitude.js';
 import { thrustAxis } from './attitude.js';
 import { dot, cross, norm, unit, sub, scale } from './vec.js';
+import { EARTH_ROTATION } from './constants.js';
+import { G0 } from './rocket.js';
 
 /** @import { CraftRequest, CraftResult, CraftFailure } from './kernelHost.js' */
 /**
@@ -58,7 +60,6 @@ import { dot, cross, norm, unit, sub, scale } from './vec.js';
  * @typedef {{ _env?: ReturnType<typeof makeEnvironment>, _envKey?: string, _shown?: { key: string, t: number, from: KState, r0: number[], s: RV } | null }} Cache
  */
 
-export const G0 = 9.80665;                 // m/s^2, for Isp
 const MAX_CARRY_S = 30 * 86400;
 // The Earth's entry interface, 400,000 ft above the equatorial radius
 // (WGS-84), and how far the drawn state is carried below it (s); see
@@ -702,8 +703,8 @@ export class Craft {
   groundSpeed(r, v, t) {
     const E = this.body('earth', t);
     if (!E?.eph) return Infinity;
-    const d = sub(r, E.eph.position(t)), w = E.pole ?? [0, 0, 1], om = 7.2921158553e-5, ve = E.eph.velocity(t);
-    return norm(sub(sub(v, ve), scale(cross(w, d), om)));
+    const d = sub(r, E.eph.position(t)), w = E.pole ?? [0, 0, 1], ve = E.eph.velocity(t);
+    return norm(sub(sub(v, ve), scale(cross(w, d), EARTH_ROTATION)));
   }
 
   // The impact point in the body's own frame (orientation.js), so it can be

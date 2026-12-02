@@ -39,31 +39,27 @@ import { helioStateEqjAtTt, ttSeconds, utcMsAtTt, deSsbAtTt, blendSsb } from './
 import { bodyAxesEqj } from './orientation.js';
 import { ZONAL_CUTOFF, zonalTerms } from './zonal.js';
 import { MOON_DATA } from './moons.data.js';
-import { MAJOR_MOONS_OF, moonStateEqjAtTt, planetOffsetEqjAtTt } from './moons.js';
-import { PERTURBERS, perturber } from './asteroids.js';
+import { MAJOR_MOONS_OF, moonStateEqjAtTt, planetOffsetEqjAtTt, SYSTEM_GM } from './moons.js';
+import { PERTURBERS, perturber, MU_SUN_KM } from './asteroids.js';
 import { sbCovers, sbHelioState } from './sbTable.js';
 import { tdbFromTt } from './timescale.js';
-import { PLANETS } from './constants.js';
+import { PLANETS, AU_KM } from './constants.js';
 
 // GM (km^3/s^2) from DE442 (python/data/gm_de442.tpc), matched to what each
 // position is. Mercury, Venus and, while the craft is far from them, Mars to
 // Pluto are placed at their system barycentres, so they carry the whole
-// system's GM (planet plus moons). Earth and the Moon are separate bodies
-// with their own GMs. constants.js holds planet-only GMs (NAIF 599 etc.),
-// which at a barycentre would leave out the moons: Jupiter 2.1e-4, Saturn
-// 2.5e-4, Neptune 2.1e-4 too weak.
+// system's GM (planet plus moons): moons.js's SYSTEM_GM. Earth and the Moon
+// are separate bodies with their own GMs, and the Sun's is asteroids.js's
+// MU_SUN_KM. constants.js holds planet-only GMs (NAIF 599 etc.), which at a
+// barycentre would leave out the moons: Jupiter 2.1e-4, Saturn 2.5e-4,
+// Neptune 2.1e-4 too weak.
 const GM = {
-  sun: 1.32712440041253311e11,
+  sun: MU_SUN_KM,
   mercury: 2.20318685514000026e4,
   venus: 3.24858592000000004e5,
   earth: 3.98600435543530795e5,     // Earth itself (399)
   moon: 4.90280010414134904e3,      // Moon (301)
-  mars: 4.28283758157561024e4,      // Mars system barycentre (4)
-  jupiter: 1.26712764099999979e8,   // Jupiter system barycentre (5)
-  saturn: 3.79405848417999968e7,
-  uranus: 5.79455639999999851e6,
-  neptune: 6.83652710058039892e6,
-  pluto: 9.75500000000000000e2,     // Pluto system barycentre (9)
+  ...SYSTEM_GM,                     // Mars to Pluto: system barycentres (4 to 9)
 };
 
 // Planet-only GMs (km^3/s^2), for the planet at its own centre when its
@@ -188,7 +184,7 @@ const EXPAND = 1.25, COLLAPSE = 1.5;
 // times that): from 5 AU its pull is 2e-15 km/s^2, a kilometre in a year,
 // and the inner solar system never comes within 28 AU of it. Elsewhere it
 // would only add a tenth to every force sum.
-export const REACH = { pluto: 5 * 1.495978707e8 };
+export const REACH = { pluto: 5 * AU_KM };
 // The asteroids likewise, within 1 AU (and out beyond 1.2 AU): from there
 // Ceres, the heaviest, pulls by 2.8e-15 km/s^2, 0.1 km in a hundred days.
 // From 2000 to 2050 only Iris comes within 1 AU of the Earth (to 0.85 AU,
@@ -196,7 +192,7 @@ export const REACH = { pluto: 5 * 1.495978707e8 };
 // the kernel about three times slower in low Earth orbit, for nothing; what
 // the reach leaves out of a cruise is 0.16 to 0.3 km a year
 // (asteroids.test.mjs).
-export const ASTEROID_REACH = 1.495978707e8;
+export const ASTEROID_REACH = AU_KM;
 // Faster than any of these planets moves about the Sun (Mars at perihelion,
 // 26.5 km/s), with room for its sphere of influence changing size.
 const VMAX = 30;                    // km/s

@@ -42,11 +42,11 @@ import { makeAttitude, advanceAttitude, limitCycle, setMode, setInertia, thrustA
 import { propagate } from './orbital.js';
 import { density } from './atmosphere.js';
 import { bodyAxesEqj } from './orientation.js';
-import { EARTH_ROTATION } from './environment.js';
+import { EARTH_ROTATION } from './constants.js';
+import { G0 } from './rocket.js';
 import { dot, norm, unit, clampUnit } from './vec.js';
 
 const D2R = Math.PI / 180;
-const G0 = 9.80665;                      // m/s^2, standard gravity (as craft.js's)
 
 // The app's own craft: 1.5 t (1,000 kg dry and 500 kg of propellant) in a
 // 2 by 2 by 3 m box, long along the thrust axis, so I = m (b^2 + c^2) / 12
