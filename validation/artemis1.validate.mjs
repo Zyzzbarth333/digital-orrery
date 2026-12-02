@@ -14,9 +14,8 @@
 // prediction.
 
 import fs from 'node:fs';
-import { NASA_BURNS, AAS, massAfterBurns } from './artemis1.lib.mjs';
-import { helioOf, geocentric, sys, kt, MOON_RADIUS } from './artemis2.lib.mjs';
-import { advance } from '@digital-orrery/physics/nbody.js';
+import { ARTEMIS1_BURNS, AAS, massAfterBurns } from './artemis1.lib.mjs';
+import { sys, kt, about, coast as coastAbout, MOON_RADIUS } from './flown.lib.mjs';
 import { helioStateEqj } from '@digital-orrery/physics/ephemeris.js';
 import { makeEnvironment } from '@digital-orrery/physics/environment.js';
 import { ORION_CRAFT, ORION_ENGINE } from '@digital-orrery/physics/orion.js';
@@ -29,18 +28,14 @@ const fx = JSON.parse(fs.readFileSync(new URL('../packages/physics/src/fixtures/
 const row = (s) => ({ ms: Date.parse(s[0]), r: s.slice(1, 4), v: s.slice(4, 7) });
 const hhmm = (ms) => new Date(ms).toISOString().slice(5, 19).replace('T', ' ');
 const MILE = 1.609344, RE = 6378.137;
-const opts = { bodiesAt: sys.bodiesAt, muSun: sys.muSun, maxSteps: 1e7 };
 
-// Gravity alone from state a to time ms; geocentric result.
-function coast(a, ms, env = null) {
-  const s = helioOf(a);
-  advance(s, kt(ms), env ? { ...opts, extraAccel: (t, r, out, mid, v) => { out[0] = out[1] = out[2] = 0; return env(t, r, v, out); }, stepCap: env.stepCap } : opts);
-  return geocentric(s, ms);
-}
+// Gravity alone (or with the environment env) from state a to time ms;
+// geocentric result.
+const coast = (a, ms, env = null) => coastAbout(a, ms, 'earth', env);
 const moonAt = (ms) => sub(helioStateEqj('moon', new Date(ms)).r, helioStateEqj('earth', new Date(ms)).r);
 
-// NASA's as-flown burns (AAS 23-363, Belair et al.): artemis1.lib.mjs.
-
+// NASA's as-flown burns (AAS 23-363, Belair et al.): artemis1.lib.mjs's
+// ARTEMIS1_BURNS.
 
 // Every minute of every event, carried a minute by gravity alone: what is
 // left in the next minute's velocity is the thrust (or the join's step).
@@ -59,7 +54,7 @@ header("CASE 1: the burns, against NASA's as-flown figures");
 console.log('  burn                     NASA ignition     dv NASA       ours        difference   engine');
 const found = new Set();
 let worstBig = 0, worstSmall = 0;
-for (const nb of NASA_BURNS) {
+for (const nb of ARTEMIS1_BURNS) {
   const e = events.find((x) => x.a.ms <= nb.ms && nb.ms <= x.b.ms);
   if (!e) { console.log(`  ${nb.name.padEnd(24)} ${hhmm(nb.ms)}  not found`); continue; }
   found.add(e);
@@ -72,9 +67,9 @@ const extra = events.filter((e) => e.kind === 'burn' && !found.has(e));
 // The last hours before entry, inside 50,000 km, show 6.7 m/s that no
 // burn accounts for; likely the ephemeris's own sampling close to Earth.
 for (const e of extra) console.log(`  not in NASA's list: ${hhmm(e.a.ms)} to ${hhmm(e.b.ms)}, ${(norm(e.dv) * 1000).toFixed(3)} m/s${norm(e.a.r) < 50000 ? ' (final approach inside 50,000 km: likely the ephemeris\'s own sampling near Earth)' : ''}`);
-check('every one of NASA\'s 18 burns is found in the trajectory', found.size === NASA_BURNS.length);
+check('every one of NASA\'s 18 burns is found in the trajectory', found.size === ARTEMIS1_BURNS.length);
 check('delta-v within 1 % of NASA\'s for every burn over 1 m/s', worstBig < 0.01);
-const small = NASA_BURNS.filter((nb) => nb.dv * 1000 <= 1);
+const small = ARTEMIS1_BURNS.filter((nb) => nb.dv * 1000 <= 1);
 const worstUnder1 = Math.max(...small.map((nb) => { const e = events.find((x) => x.a.ms <= nb.ms && nb.ms <= x.b.ms); return Math.abs(burnDv(e) - nb.dv); }));
 // OTC-5 (0.98 m/s) has a 0.04 m/s thrust three minutes after it, which
 // the minute sampling cannot separate, so the small burns are held to
@@ -93,7 +88,7 @@ for (const w of windows) {
   const acc = w.slice(0, -1).map((x, i) => ({ ms: x.ms, a: norm(sub(w[i + 1].v, coast(x, w[i + 1].ms).v)) * 1000 / ((w[i + 1].ms - x.ms) / 1000) }));
   const peak = Math.max(...acc.map((x) => x.a));
   const ign = acc.find((x) => x.a > peak / 2)?.ms ?? null;
-  const nb = NASA_BURNS.find((x) => Math.abs(x.ms - (ign ?? 0)) < 300e3);
+  const nb = ARTEMIS1_BURNS.find((x) => Math.abs(x.ms - (ign ?? 0)) < 300e3);
   const off = ign !== null && nb ? (ign - nb.ms) / 1000 : NaN;
   if (Number.isFinite(off)) worstIgn = Math.max(worstIgn, Math.abs(off));
   console.log(`  ${(nb?.name ?? '?').padEnd(24)} ignition in the 5 s samples ${ign ? hhmm(ign) : 'not found'} (${Number.isFinite(off) ? `${off >= 0 ? '+' : ''}${off} s against NASA` : 'no match'})`);
@@ -226,7 +221,7 @@ header("CASE 5: the app's mission file (public/missions/artemis1.json), flown as
       step(kt(ms));
       const at = kernelMs(c.kState.t), d = file.distanceFromFlown(c.kState.r, at);
       if (d !== null) worst = Math.max(worst, d);
-      const dm = norm(sub(geocentric(c.kState, at).r, moonAt(at))) - MOON_RADIUS, k = at < Date.parse('2022-11-28') ? 0 : 1;
+      const dm = norm(sub(about(c.kState, at, 'earth').r, moonAt(at))) - MOON_RADIUS, k = at < Date.parse('2022-11-28') ? 0 : 1;
       if (dm < lows[k].d) lows[k] = { d: dm, ms: at };
     }
     const end = file.distanceFromFlown(c.kState.r, kernelMs(c.kState.t));
@@ -238,7 +233,7 @@ header("CASE 5: the app's mission file (public/missions/artemis1.json), flown as
   show('every burn replayed as flown', blind);
   show('a fix every 12 h', fix12);
   show(`no fixes, burns aimed (+${aimed.aimedDv.toFixed(2)} m/s)`, aimed);
-  check(`the file's burns add up to NASA's (each within 1 % above 1 m/s, 0.05 m/s below)`, file.burns.every((b, i) => { const nb = NASA_BURNS[i]; return nb.dv * 1000 > 1 ? Math.abs(b.mps / (nb.dv * 1000) - 1) < 0.01 : Math.abs(b.mps - nb.dv * 1000) < 0.05; }));
+  check(`the file's burns add up to NASA's (each within 1 % above 1 m/s, 0.05 m/s below)`, file.burns.every((b, i) => { const nb = ARTEMIS1_BURNS[i]; return nb.dv * 1000 > 1 ? Math.abs(b.mps / (nb.dv * 1000) - 1) < 0.01 : Math.abs(b.mps - nb.dv * 1000) < 0.05; }));
   check(`with a fix every 12 h: within 10 km at the end and 500 km throughout, both flybys within 2 km of the flown`, fix12.end < 10 && fix12.worst < 500 && Math.abs(fix12.lows[0].d - file.data.flyby.altitudeKm) < 2 && Math.abs(fix12.lows[1].d - file.data.returnFlyby.altitudeKm) < 2);
   check(`as the app flies it, aimed with no fixes: within 5 km at the end and 500 km throughout, both flybys within 10 km of the flown (blind: ${blind.worst.toFixed(0)} km)`, !aimed.error && aimed.end < 5 && aimed.worst < 500 && Math.abs(aimed.lows[0].d - file.data.flyby.altitudeKm) < 10 && Math.abs(aimed.lows[1].d - file.data.returnFlyby.altitudeKm) < 10);
   check(`the aimed burns add under 50 m/s to the flown ones over 25 days (${aimed.aimedDv.toFixed(2)} m/s)`, aimed.aimedDv < 50);

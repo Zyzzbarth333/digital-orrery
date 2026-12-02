@@ -13,16 +13,13 @@
 // C. Earth's J3 and J4 (EGM2008) on the arcs nearest Earth.
 import '@digital-orrery/physics/deNode.js';
 import fs from 'node:fs';
-import { createState, advance } from '@digital-orrery/physics/nbody.js';
-import { solarSystemBodies } from '@digital-orrery/physics/bodies.js';
-import { KERNEL_EPOCH_MS, kernelSeconds } from '@digital-orrery/physics/kernelHost.js';
+import { advance } from '@digital-orrery/physics/nbody.js';
 import { helioStateEqj } from '@digital-orrery/physics/ephemeris.js';
-import { cross, norm, unit, add, sub } from '@digital-orrery/physics/vec.js';
+import { cross, norm, unit, sub } from '@digital-orrery/physics/vec.js';
+import { sys, kt, opts, helioOf as helioAbout, coast } from '../validation/flown.lib.mjs';
 const bet = JSON.parse(fs.readFileSync(new URL('../packages/physics/src/fixtures/artemis2_bet.json', import.meta.url)));
 const rows = bet.states.map((s) => ({ ms: Date.parse(s[0]), r: s.slice(2, 5), v: s.slice(5, 8) }));
-const sys = solarSystemBodies({ epochMs: KERNEL_EPOCH_MS });
 const EARTH = sys.bodiesAt(0).findIndex((b) => b.key === 'earth');
-const kt = (ms) => kernelSeconds(new Date(ms));
 const EPS = 23.4392911 * Math.PI / 180, K = [0, -Math.sin(EPS), Math.cos(EPS)];   // ecliptic north in EQJ
 const ARCS = [
   ['2026-04-03T00:02:48.802Z', '2026-04-05T01:20:00Z'], ['2026-04-05T01:50:00Z', '2026-04-06T03:00:00Z'],
@@ -36,14 +33,14 @@ const MODELS = {
   sunFrame: (t, r) => { const s = unit([-r[0], -r[1], -r[2]]), y = unit(cross(K, s)); return [s, y, cross(s, y)]; },
   sunAndEarth: (t, r) => { const e = sys.bodiesAt(t)[EARTH].r; return [unit([-r[0], -r[1], -r[2]]), unit(sub(r, e))]; },
 };
-const helioOf = (p) => { const e = helioStateEqj('earth', new Date(p.ms)); return createState(add(p.r, e.r), add(p.v, e.v), kt(p.ms)); };
+const helioOf = (p) => helioAbout(p, 'earth');
 // Fly from row `start` across rows (with burns applied at given row times), returning geocentric errors.
 function fly(pts, model, p, burns = []) {
   const st = helioOf(pts[0]);
   const ex = model && p ? (t, r, out) => { const B = MODELS[model](t, r); out[0] = out[1] = out[2] = 0; B.forEach((b, i) => { out[0] += p[i] * b[0]; out[1] += p[i] * b[1]; out[2] += p[i] * b[2]; }); return out; } : null;
-  const opts = { bodiesAt: sys.bodiesAt, muSun: sys.muSun, maxSteps: 1e7, extraAccel: ex };
+  const o = { ...opts, extraAccel: ex };
   return pts.map((q, i) => {
-    if (i) advance(st, kt(q.ms), opts);
+    if (i) advance(st, kt(q.ms), o);
     const b = burns.find((x) => x.to === q.ms); if (b) for (let k = 0; k < 3; k++) { st.r[k] += b.dr[k]; st.v[k] += b.dv[k]; }
     const e = helioStateEqj('earth', new Date(q.ms));
     return sub(sub(st.r, e.r), q.r);
@@ -63,11 +60,10 @@ function fit(pts, model, burns = []) {
   return x;
 }
 // Burns as the BET shows them (gravity-only bridge).
-const opts0 = { bodiesAt: sys.bodiesAt, muSun: sys.muSun, maxSteps: 1e7 };
 const burns = ARCS.slice(1).map((arc, i) => {
   const a = rows.filter((p) => p.ms <= Date.parse(ARCS[i][1])).at(-1), b = rows.find((p) => p.ms >= Date.parse(arc[0]));
-  const g = helioOf(a); advance(g, kt(b.ms), opts0); const e = helioStateEqj('earth', new Date(b.ms));
-  return { to: b.ms, dr: sub(b.r, sub(g.r, e.r)), dv: sub(b.v, sub(g.v, e.v)) };
+  const g = coast(a, b.ms, 'earth');
+  return { to: b.ms, dr: sub(b.r, g.r), dv: sub(b.v, g.v) };
 });
 const fmt = (x) => x.toFixed(1).padStart(8);
 // A. Cross-arc: fit on arc k (whole), predict arc k+1.
@@ -108,9 +104,9 @@ const extra = (t, r, out) => {
 };
 function arc(a, b, j34) {
   const pts = rows.filter((p) => p.ms >= Date.parse(a) && p.ms <= Date.parse(b)), st = helioOf(pts[0]);
-  const opts = { bodiesAt: sys.bodiesAt, muSun: sys.muSun, maxSteps: 1e7, extraAccel: j34 ? extra : null };
+  const o = { ...opts, extraAccel: j34 ? extra : null };
   let last;
-  for (const [i, q] of pts.entries()) { if (i) advance(st, kt(q.ms), opts); const e = helioStateEqj('earth', new Date(q.ms)); last = norm(sub(sub(st.r, e.r), q.r)); }
+  for (const [i, q] of pts.entries()) { if (i) advance(st, kt(q.ms), o); const e = helioStateEqj('earth', new Date(q.ms)); last = norm(sub(sub(st.r, e.r), q.r)); }
   return last;
 }
 for (const [n, a, b] of [['arc 1 (after TLI)', '2026-04-03T00:02:48.802Z', '2026-04-05T01:20:00Z'], ['arc 1, first 6 h', '2026-04-03T00:02:48.802Z', '2026-04-03T06:00:00Z'], ['final approach', '2026-04-10T19:00:00Z', '2026-04-10T23:29:00Z'], ['return', '2026-04-08T00:10:00Z', '2026-04-10T02:50:00Z']]) {

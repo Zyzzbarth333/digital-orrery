@@ -23,7 +23,7 @@
 
 import fs from 'node:fs';
 import dns from 'node:dns';
-import { helioOf, geocentric, sys, kt } from '../validation/artemis2.lib.mjs';
+import { sys, kt, helioOf, about } from '../validation/flown.lib.mjs';
 import { advance, accelHeliocentric } from '@digital-orrery/physics/nbody.js';
 import { createState } from '@digital-orrery/physics/nbody.js';
 import { helioStateEqj } from '@digital-orrery/physics/ephemeris.js';
@@ -47,11 +47,11 @@ const arcs = starts.map((a, i) => [a, ends[i]]).filter(([a, b]) => b.ms - a.ms >
 
 const FINE = { eta: 0.00125 };
 function fly(a, ms, env, extra = FINE) {
-  const s = helioOf(a);
+  const s = helioOf(a, 'earth');
   const o = { bodiesAt: sys.bodiesAt, muSun: sys.muSun, maxSteps: 1e8, ...extra };
   if (env) { o.extraAccel = (t, r, out, mid, v) => { out[0] = out[1] = out[2] = 0; return env(t, r, v, out, mid); }; o.stepCap = env.stepCap; }
   advance(s, kt(ms), o);
-  return geocentric(s, ms).r;
+  return about(s, ms, 'earth').r;
 }
 // Orion as a cannonball with the app's Cr A/m at the start (ORION_CRAFT,
 // the validation's fit), its mass falling at each burn.
@@ -96,7 +96,7 @@ line('2. THE NUMBERS: the full model by the kernel at four steps, and by RK4');
   const env = makeEnvironment(sys, ORION);
   // Classical RK4 at a fixed step h (s), heliocentric, the same forces.
   const rk4 = (a, ms, h) => {
-    const s = helioOf(a), tEnd = kt(ms);
+    const s = helioOf(a, 'earth'), tEnd = kt(ms);
     const f = (t, y, out) => {
       const g = accelHeliocentric([y[0], y[1], y[2]], sys.bodiesAt(t), sys.muSun, [0, 0, 0]);
       const e = env(t, [y[0], y[1], y[2]], [y[3], y[4], y[5]], [0, 0, 0], t);
@@ -113,7 +113,7 @@ line('2. THE NUMBERS: the full model by the kernel at four steps, and by RK4');
       for (let i = 0; i < 6; i++) y[i] += dt / 6 * (k1[i] + 2 * k2[i] + 2 * k3[i] + k4[i]);
       t += dt;
     }
-    return geocentric(createState(y.slice(0, 3), y.slice(3), t), ms).r;
+    return about(createState(y.slice(0, 3), y.slice(3), t), ms, 'earth').r;
   };
   const ref = arcs.map(([a, b]) => rk4(a, b.ms, 5));
   const r10 = arcs.map(([a, b]) => rk4(a, b.ms, 10));

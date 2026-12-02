@@ -46,9 +46,10 @@ import { RealMission } from '@digital-orrery/physics/realMission.js';
 import { dot, norm, sub } from '@digital-orrery/physics/vec.js';
 import { flyDesign, TARGETS, MASS0 } from './artemis2.design.mjs';
 import {
-  rows, sys, kt, helioOf, geocentric, closest, craftMoon, betMoon, splitError,
+  rows, helioOf, geocentric, closest, craftMoon, betMoon, splitError,
   reconstructBurns, matchNasa, flyMission,
 } from './artemis2.lib.mjs';
+import { sys, kt } from './flown.lib.mjs';
 
 const sysPoint = solarSystemBodies({ epochMs: KERNEL_EPOCH_MS, zonal: false });
 const fmt = (x, n = 1) => x.toFixed(n).padStart(9);

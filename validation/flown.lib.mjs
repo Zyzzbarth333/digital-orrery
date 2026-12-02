@@ -26,7 +26,8 @@ const CACHE_ROOT = `${process.env.HOME}/.cache/digital-orrery/missions`;
 
 export const sys = solarSystemBodies({ epochMs: KERNEL_EPOCH_MS });
 export const kt = (ms) => kernelSeconds(new Date(ms));
-const opts = { bodiesAt: sys.bodiesAt, muSun: sys.muSun, maxSteps: 1e7 };
+export const opts = { bodiesAt: sys.bodiesAt, muSun: sys.muSun, maxSteps: 1e7 };
+export const MOON_RADIUS = 1737.4;              // km, IAU mean radius
 
 // Horizons' code for a centre the app knows.
 const HORIZONS_CENTRE = { sun: '500@10', earth: '500@399', moon: '500@301', mercury: '500@199', venus: '500@299', mars: '500@499', jupiter: '500@599' };
@@ -38,7 +39,7 @@ export function bodyState(key, ms) {
   return helioStateEqj(key, new Date(ms));
 }
 // A kernel state from a row about centre, and back.
-function helioOf(p, centre) {
+export function helioOf(p, centre) {
   const c = bodyState(centre, p.ms);
   return createState(add(p.r, c.r), add(p.v, c.v), kt(p.ms));
 }
@@ -55,8 +56,9 @@ export function coast(p, ms, centre, env = null, toCentre = centre) {
 }
 
 // The local orbital frame about a body: prograde, in-plane (prograde x
-// normal) and the orbit normal, as realMission.js and craft.js steer.
-function vnb(r, v) {
+// normal, pointing out from the body near periapsis) and the orbit normal,
+// as realMission.js and craft.js steer.
+export function vnb(r, v) {
   const V = unit(v), N = unit(cross(r, v));
   return [V, cross(V, N), N];
 }
@@ -257,7 +259,7 @@ export function burnFromSamples(rows, centre, aboutKey, env = null, eqj = false,
 }
 
 // The state halfway between two samples h seconds apart, by cubic Hermite.
-const hermiteMid = (a, b, h) => ({
+export const hermiteMid = (a, b, h) => ({
   r: [0, 1, 2].map((k) => (a.r[k] + b.r[k]) / 2 + (a.v[k] - b.v[k]) * h / 8),
   v: [0, 1, 2].map((k) => 1.5 * (b.r[k] - a.r[k]) / h - (a.v[k] + b.v[k]) / 4),
 });
