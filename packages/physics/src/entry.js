@@ -73,7 +73,7 @@ function predictDensity(altKm, upper = null) {
   return upper ? upper(altKm) : 6.958e-6 * Math.exp(-(altKm - 86) / 6.5);
 }
 
-// A unit vector, Earth-fixed, to geodetic latitude and longitude (deg) on
+// Geodetic latitude and longitude (deg) to an Earth-fixed unit vector, on
 // the WGS-84 ellipsoid (sea level).
 export function earthFixedUnit(latDeg, lonDeg) {
   const f = 1 / 298.257223563, e2 = f * (2 - f), la = latDeg * Math.PI / 180, lo = lonDeg * Math.PI / 180;
@@ -81,8 +81,6 @@ export function earthFixedUnit(latDeg, lonDeg) {
   return unit([N * Math.cos(la) * Math.cos(lo), N * Math.cos(la) * Math.sin(lo), N * (1 - e2) * Math.sin(la)]);
 }
 
-// The 3-DOF acceleration (km/s^2) for the prediction: gravity with J2 about
-// the pole, drag and lift. cdaPerMass: Cd A / m (m^2/kg).
 // Height above the WGS-84 ellipsoid, near enough for the air (km): the
 // radius less the ellipsoid's at that geocentric latitude.
 const FLAT = 1 / 298.257223563;
@@ -91,8 +89,10 @@ export function heightAbove(r, pole) {
   return rr - RE * (1 - FLAT * s * s);
 }
 
-// aero (optional, aeroAt's table) with areaPerMass (m^2/kg) in place of a
-// fixed ld and cdaPerMass.
+// The 3-DOF acceleration (km/s^2) for the prediction: gravity with J2 about
+// the pole, drag and lift. cdaPerMass: Cd A / m (m^2/kg); aero (optional,
+// aeroAt's table) with areaPerMass (m^2/kg) in place of a fixed ld and
+// cdaPerMass.
 function accel(r, v, pole, sigma, ld, cdaPerMass, upper, chutes, mass, out, aero = null, areaPerMass = 0, level = false) {
   const rr = norm(r), z = dot(r, pole), k = MU / rr ** 3, f = 1.5 * J2 * (RE / rr) ** 2, zz = 5 * (z / rr) ** 2;
   for (let i = 0; i < 3; i++) out[i] = -k * r[i] * (1 + f * (1 - zz)) - k * f * 2 * z * pole[i];
