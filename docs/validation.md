@@ -1124,7 +1124,11 @@ The validations above check the physics against outside references. The
 golden snapshot does something else: it records exactly what the physics
 gives today, so that a change meant to alter nothing (the move into
 `packages/physics` in [ADR-0001](adr/0001-data-physics-and-boundaries.md)
-phase C) can be shown to alter nothing. It has two fixtures:
+phase C) can be shown to alter nothing. That is regression testing as
+NASA's Software Engineering Handbook (NASA-HDBK-2203) describes it for NPR
+7150.2D's requirement 4.5.11 (SWE-191): a baseline of results already
+verified, run again after a change to show that the change has not
+introduced defects [15]. It has two fixtures:
 
 - **`validation/golden/npm-test.txt`:** every line `npm test` prints.
   Values that come from the wall clock are replaced by `<clock>` (CPU times, and
@@ -1196,3 +1200,5 @@ app; the script's header says how to install it beside the repository.
 [13] R. A. Jacobson and R. S. Park, "The orbits of Uranus, its satellites and rings, the gravity field of the Uranian system, and the orientation of the poles of Uranus and its satellites," *Astron. J.*, vol. 169, no. 2, Art. no. 65, 2025, doi: 10.3847/1538-3881/ad99d1. The URA182 solution; its GMs, $J_2$, $J_4$ and $J_6$ are the constants in the comments of NAIF's `ura184` and `vgr2.ura182.bsp`.
 
 [14] R. A. Jacobson, Voyager 2 Uranus encounter trajectory, NAIF SPK `vgr2.ura182.bsp`, JPL Solar System Dynamics, 2025; merged with URA182 and DE442 by NAIF, 6 Feb. 2025. [Online]. Available: https://naif.jpl.nasa.gov/pub/naif/VOYAGER/kernels/spk/
+
+[15] NASA, "SWE-191 - Software regression testing," in *NASA Software Engineering Handbook*, NASA-HDBK-2203, Ver. D (for NPR 7150.2D). Requirement 4.5.11, its rationale and guidance; read 3 Dec. 2026. [Online]. Available: https://swehb.nasa.gov/display/SWEHBVD/SWE-191+-+Software+Regression+Testing
