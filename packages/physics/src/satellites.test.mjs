@@ -16,9 +16,10 @@
 //   (npm run fetch:satellites): each placed above the ground.
 
 import { readFileSync } from 'node:fs';
-import { ommFromTle, satrecOf, stateTeme, stateEqj, temeToEqj, apply, parseGpCsv, epochMs, inShadow, sunFraction, meanOrbit, groundSpeeds, R_EARTH_KM } from './satellites.js';
+import { ommFromTle, satrecOf, stateTeme, stateEqj, temeToEqj, parseGpCsv, epochMs, inShadow, sunFraction, meanOrbit, groundSpeeds, R_EARTH_KM } from './satellites.js';
 import { earthFixedMatrix } from './earthRotation.js';
 import { sgp4 } from './sgp4.js';
+import { matVec } from './vec.js';
 
 let failed = 0;
 function check(ok, what) {
@@ -77,7 +78,7 @@ console.log('TEME -> J2000, "of date", against Vallado et al. 2006 eq. C-3 (sate
   check(dist(s.r, rT) < 1e-5, `SGP4 gives their TEME state at 3 days: ${(dist(s.r, rT) * 1e6).toFixed(2)} mm off`);
   // ... and their J2000 vector.
   const M = temeToEqj(tMs);
-  const r = apply(M, rT), v = apply(M, vT);
+  const r = matVec(M, rT), v = matVec(M, vT);
   const rJ = [-9059.9415541, 4659.6971990, 813.9569402], vJ = [-2.233347413, -4.110136158, -3.157394560];
   check(dist(r, rJ) < 2e-3, `r within 2 m: ${(dist(r, rJ) * 1e3).toFixed(2)} m (the frame turns it by ${(dist(r, rT) * 1e3).toFixed(0)} m)`);
   check(dist(v, vJ) < 2e-6, `v within 2 mm/s: ${(dist(v, vJ) * 1e6).toFixed(2)} mm/s`);
@@ -142,7 +143,7 @@ console.log('The snapshot (public/data/satellites.csv, satellites.json)');
   // over a second (earthFixedMatrix, from J2000), within 2 m/s for the ISS
   // and a geostationary one, and the track speed under the speed itself.
   const fixedSpeed = (sat) => {
-    const at = (ms) => apply(earthFixedMatrix(ms).M, stateEqj(sat, ms).r);
+    const at = (ms) => matVec(earthFixedMatrix(ms).M, stateEqj(sat, ms).r);
     const a = at(t - 500), b = at(t + 500);
     return Math.hypot(b[0] - a[0], b[1] - a[1], b[2] - a[2]);
   };

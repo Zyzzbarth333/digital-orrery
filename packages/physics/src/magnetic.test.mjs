@@ -22,7 +22,8 @@ import {
 import { IGRF, CASSINI11 } from './magnetic.data.js';
 import { BELTS, beltWeight, traceShell, resample } from './belts.js';
 import { radialFieldGrid, encodeBr, decodeBr } from './marsCrustal.js';
-import { pfssField, parseWso, carringtonRotation, SOURCE_SURFACE, sourceSurfaceGrid, neutralSegments, sheetTilt, spiralAngle, spiralLongitude, AU_KM, OMEGA_SUN, SUN_RADIUS_KM } from './sunField.js';
+import { pfssField, parseWso, carringtonRotation, SOURCE_SURFACE, sourceSurfaceGrid, neutralSegments, sheetTilt, spiralAngle, spiralLongitude, OMEGA_SUN } from './sunField.js';
+import { AU_KM, SUN_RADIUS_KM } from './constants.js';
 import { t89, kpToIopt, gsmFrame, withT89 } from './t89.js';
 import { bodyAxesEqj } from './orientation.js';
 import * as Astronomy from 'astronomy-engine';
