@@ -44,13 +44,15 @@ export function ttSeconds(ms) {
 
 // The UTC instant (ms) of TT seconds past J2000. Inside a leap second, which
 // UTC (as JavaScript counts it) has no instant for, the end of that second:
-// the clock shows 00:00:00 for its whole length.
+// the clock shows 00:00:00 for its whole length, from 23:59:60.000 on. There
+// the iteration swings between two instants a second apart, the later at or
+// past that end and under a second beyond it.
 export function utcMsAtTt(tt) {
   let ms = J2000_UTC_MS + (tt - 64) * 1000, prev = NaN;
   for (let k = 0; k < 8; k++) {
     const next = J2000_UTC_MS + (tt - deltaT((ms - J2000_UTC_MS) / 86400e3)) * 1000;
     if (Math.abs(next - ms) < 1e-6) return next;
-    if (Math.abs(next - prev) < 1e-6) return Math.ceil(Math.min(ms, next) / 1000) * 1000;
+    if (Math.abs(next - prev) < 1e-6) return Math.floor(Math.max(ms, next) / 1000) * 1000;
     prev = ms;
     ms = next;
   }
