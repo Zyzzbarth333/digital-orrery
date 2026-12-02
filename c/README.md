@@ -101,7 +101,8 @@ The arguments are the first year and the year after the last. It prints,
 per series and per body as the app composes it about the Sun, the worst
 position and acceleration error, checked between the fitting nodes against
 `spkezr_c`, and the jumps where intervals meet. `DAYS_<id>` and `N_<id>`
-(NAIF code, 301 for the Moon) override a series' interval and coefficients.
+(NAIF code, 301 for the Moon) override a series' interval and coefficients;
+it refuses a count outside 2 to 32, the size of its derivative buffers.
 
 ## The moons for the app
 

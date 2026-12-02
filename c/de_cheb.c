@@ -32,7 +32,8 @@
  * body as the app composes it relative to the Sun, are checked the same way.
  *
  * Tuning: DAYS_<id> and N_<id> override a series' interval length and
- * coefficient count (id: the target's NAIF code, 301 for the Moon).
+ * coefficient count (id: the target's NAIF code, 301 for the Moon). A count
+ * outside 2 to MAX_NCOEF (32) is refused.
  *
  * File layout (all Float64):
  *   [0] format version (3), [1] number of series, [2] k
@@ -69,6 +70,9 @@ static Body BODIES[] = {
 };
 #define NB ((int)(sizeof BODIES / sizeof BODIES[0]))
 #define SUN_SERIES 5
+/* The most coefficients a series takes, N_<id> included: the size of
+ * state3's derivative buffers. */
+#define MAX_NCOEF 32
 
 static void die_if_failed(const char *what) {
   if (failed_c()) {
@@ -103,7 +107,7 @@ static void cheb_deriv(const double *c, int n, double *d) {
 /* Position, velocity and acceleration of interval coefficients c (3 x n)
  * at x, with time scale len. */
 static void state3(const double *c, int n, double x, double len, double r[3], double v[3], double a[3]) {
-  double d1[32], d2[32];
+  double d1[MAX_NCOEF], d2[MAX_NCOEF];
   for (int d = 0; d < 3; d++) {
     cheb_deriv(c + d * n, n, d1);
     cheb_deriv(d1, n, d2);
@@ -140,6 +144,10 @@ int main(int argc, char **argv) {
     if (getenv(name)) BODIES[k].days = atof(getenv(name));
     snprintf(name, sizeof name, "N_%d", BODIES[k].id);
     if (getenv(name)) BODIES[k].ncoef = atoi(getenv(name));
+    if (BODIES[k].ncoef < 2 || BODIES[k].ncoef > MAX_NCOEF) {
+      fprintf(stderr, "%s: %d coefficients; a series takes 2 to %d\n", name, BODIES[k].ncoef, MAX_NCOEF);
+      return 1;
+    }
   }
   erract_c("SET", 0, "RETURN");
   errprt_c("SET", 0, "NONE");
