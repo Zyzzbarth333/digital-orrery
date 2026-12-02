@@ -112,11 +112,28 @@ header('CASE 2: two crafts share a budget');
   const c = capsule(), E = sys.bodyAt('earth', c.kState.t), vE = E.eph.velocity(c.kState.t);
   const o = new Craft({ name: 'cruise', r: [E.r[0], E.r[1] + 1e7, E.r[2]], v: [vE[0], vE[1], vE[2]], t: c.kState.t, sys, bare: true });
   o.advanceClock(c.clockT);
-  const req = [c.buildRequest(), o.buildRequest()];
-  const wall = performance.now(), reply = createKernelHost().handle({ type: 'step', crafts: req, budgetMs: 200 }), ms = performance.now() - wall;
+  const req = [c.buildRequest(), o.buildRequest()], budgetMs = 200;
+  // The budget is wall time, checked between steps, and one guided step
+  // of the capsule takes from a few ms to half a second as the machine is
+  // loaded, so the batch's own wall time says little (it ran 320 to 470 ms
+  // under a load of 25). What the budget promises is where each craft
+  // stops: at the first step that ends past its share (budgetMs over the
+  // crafts, from when it starts). The kernel reads the clock as a craft
+  // starts and after each of its steps (performance.now, encke.js
+  // outOfTime), so those readings show where the capsule stopped.
+  const now = performance.now.bind(performance), read = [];
+  performance.now = () => { const t = now(); read.push(t); return t; };
+  let reply;
+  const wall = now();
+  try { reply = createKernelHost().handle({ type: 'step', crafts: req, budgetMs }); } finally { performance.now = now; }
+  const ms = now() - wall;
   const [rc, ro] = reply.crafts;
   console.log(`  one batch: ${ms.toFixed(0)} ms; capsule ${rc.steps} steps (${rc.complete ? 'done' : `${((rc.tEnd - rc.t) / 3600).toFixed(1)} h to go`}), cruise ${ro.steps} steps (${ro.complete ? 'done' : 'not done'})`);
-  check('the batch keeps to its budget, give or take a step', ms < 400);
+  // The capsule's readings: its start, then one after each step. Its share
+  // runs out in its last step, not before; a host that ignores the budget
+  // reads no clock at all.
+  const share = budgetMs / req.length, since = read.slice(1, 1 + rc.steps).map((t) => t - read[0]);
+  check('the batch keeps to its budget, give or take a step', since.length === rc.steps && since.findIndex((t) => t >= share) === rc.steps - 1);
   check('the capsule stops short; the cheap craft is flown the whole day', !rc.complete && ro.complete && ro.t === ro.tEnd);
   check('without a budget nothing changes: a request runs to its end', createKernelHost().handle({ type: 'step', crafts: [o.buildRequest()] }).crafts[0].complete);
 }

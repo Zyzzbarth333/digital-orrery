@@ -818,7 +818,11 @@ end. Before its first answer the Worker loads its tables (DE442, the
 asteroids and the Earth's orientation: 3.2 MB, 26 s at 1 Mbit/s), and it
 says when they are in; the reply timeout counts from then, and the load has
 a timeout of its own (2 min) for a fetch that hangs. Checked by
-`src/browser/kernelClient.test.mjs`.
+`src/browser/kernelClient.test.mjs`. Its check of a shared budget does
+not time the batch, which a loaded machine stretches past any fixed
+limit: it reads the clock as the kernel does (`performance.now` as each
+craft starts and between its steps) and checks that the capsule stopped
+at the first step that ended past its share.
 
 Results arrive a frame or so late, so a craft is drawn at its last exact state
 $(\mathbf r_0, \mathbf v_0, t_0)$ carried forward to the sim clock: along a
