@@ -5,7 +5,7 @@
 // the strongest pulls on a body, and maps of a body's real gravity field.
 // Pure ES module; its only import is vec.js.
 
-import { cross } from './vec.js';
+import { cross, norm, sub } from './vec.js';
 
 // Sphere of influence (Laplace): inside it a body's pull, as a perturbation
 // of the Sun's, outweighs the Sun's as a perturbation of the body's; the
@@ -53,11 +53,11 @@ export function collinearPoints(mu) {
 // secondary in its orbit, L5 trails it.
 export function lagrangePoints(rP, rS, vRel, gmP, gmS) {
   const mu = gmS / (gmP + gmS);
-  const d = [rS[0] - rP[0], rS[1] - rP[1], rS[2] - rP[2]];
-  const sep = Math.hypot(d[0], d[1], d[2]);
+  const d = sub(rS, rP);
+  const sep = norm(d);
   const ex = d.map((c) => c / sep);
   const h = cross(d, vRel);
-  const hn = Math.hypot(h[0], h[1], h[2]);
+  const hn = norm(h);
   const ez = h.map((c) => c / hn);
   const ey = cross(ez, ex);                       // along the secondary's motion
   const at = (x, y) => [0, 1, 2].map((i) => rP[i] + sep * ((x + mu) * ex[i] + y * ey[i]));

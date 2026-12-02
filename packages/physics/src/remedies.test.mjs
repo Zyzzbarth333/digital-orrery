@@ -10,7 +10,7 @@ import * as J from './journey.js';
 import * as F from './feasibility.js';
 import { remedies, impactWhy, flightVerdict, withStop } from './remedies.js';
 import { KERNEL_EPOCH_MS } from './kernelHost.js';
-import { planFlight, flyPlanned } from './journeyFlight.js';
+import { planFlight, flyPlanned, flightTrouble } from './journeyFlight.js';
 import { solarSystemBodies } from './bodies.js';
 
 let failures = 0;
@@ -29,10 +29,28 @@ const lamps = F.assess(j, sol, { budget: 8, profiles });
 
 header('CASE 1: the Trajectory row\'s verdict');
 {
-  const a = (missKm, extra = {}) => ({ waypoint: 0, body: 'io', missKm, central: false, ...extra });
+  // (An arrival as the flight gives it: its planned periapsis, 400 km over Io.)
+  const ioRp = J.bodyInfo('io').radius + 400;
+  const a = (missKm, extra = {}) => ({ waypoint: 0, body: 'io', missKm, plannedRp: ioRp, central: false, ...extra });
   const v = (f) => flightVerdict(sol, f).state;
   check('go; a waypoint 51 km off is a miss; 1.4 km/s of corrections on a 13.7 km/s plan is too many, 1.3 not', v({ arrivals: [a(0.2)], correctionsDv: 0.27 }) === 'go' && v({ arrivals: [a(51)], correctionsDv: 0 }) === 'miss' && v({ arrivals: [a(1)], correctionsDv: 1.4 }) === 'corrections' && v({ arrivals: [a(1)], correctionsDv: 1.3 }) === 'go');
   check('an impact is a hit, unless it is the touchdown on a body the journey lands on (an arrival at a central body)', v({ arrivals: [a(1)], impact: { body: 'jupiter', t: 0 } }) === 'hit' && v({ arrivals: [a(1, { body: 'jupiter', central: true })], impact: { body: 'jupiter', t: 0 } }) === 'go');
+  // A miss is judged one way on the GO board and in the craft's Model row
+  // (journeyFlight.js arrivalMissed): more than 50 km or 2 % of the planned
+  // periapsis, whichever is more, and not at a landing (its approach ends on
+  // the ground).
+  const rows = [
+    [`Io orbit, 51 km off a ${Math.round(ioRp).toLocaleString('en-AU')} km periapsis`, a(51), true],
+    ['Jupiter flyby, 60 km off a 500,000 km periapsis', a(60, { body: 'jupiter', plannedRp: 500000 }), false],
+    ['Jupiter flyby, 10,001 km off a 500,000 km periapsis', a(10001, { body: 'jupiter', plannedRp: 500000 }), true],
+    ['Moon landing, its approach 400 km off a 1,838 km periapsis', a(400, { body: 'moon', plannedRp: 1838, landed: true }), false],
+  ];
+  const agree = rows.map(([what, x, missed]) => {
+    const board = v({ arrivals: [x], correctionsDv: 0 }), model = flightTrouble({ events: [] }, { trouble: [], impact: null, landings: [], arrivals: [x] });
+    console.log(`  ${what}: GO board ${board}; Model row ${model.length ? model.join('; ') : 'no trouble'}`);
+    return (board === 'miss') === missed && (model.length > 0) === missed;
+  });
+  check('one rule for a miss on the GO board and in the Model row: 51 km off Io is a miss, 60 km off a 500,000 km Jupiter periapsis is not (2 % is 10,000 km), 10,001 km is, and a landing\'s approach is not judged', agree.every(Boolean));
 }
 
 header('CASE 2: why the craft hits Jupiter on the way to Io');

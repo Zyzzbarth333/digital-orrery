@@ -299,7 +299,7 @@ if (header('CASE 5: journeys flown by the n-body kernel')) {
   const cap = rtf.captures[0];
   check('the capture at Mars: e under 0.005 over the orbit, the mean radius within 1 km of the planned 3,790, for within 1.5 % of the impulse', cap && cap.e < 0.005 && Math.abs(cap.a - cap.rc) < 1 && cap.dv < 1.015 * cap.impulsive);
   check('and the departure from the turned orbit within 2 % of the plan\'s burn in the plane', (() => { const m = /mars: (\d+) m\/s/.exec(dep ?? ''); return m && Number(m[1]) < 1.02 * rts.legs[1].plane.inPlaneDv * 1000; })());
-  // The plan prices the plane (journey.js planeAt; docs/physics/journey.md#the-parking-orbits-plane):
+  // The plan prices the plane (journeyPlane.js planeAt; docs/physics/journey.md#the-parking-orbits-plane):
   // on the planned day, out of the plane; and what the flight does, waiting
   // for it (planeOption's flight), against what it flew. The capture leaves
   // the orbit circular at the planned mean radius, the plan's trial orbit is
@@ -839,7 +839,7 @@ if (header("CASE 14: the parking orbit's plane over a stay (Curtis Sec. 4.7)")) 
   // Started circular, the orbit's mean semi-major axis (the osculating one
   // averaged over its turns) is off the starting radius by J2's terms
   // within a turn, as where it starts, and so is its node's rate. Started
-  // at the radius moved by that (journey.js planeContext, as the flight's
+  // at the radius moved by that (journeyPlane.js planeContext, as the flight's
   // capture ends at the mean radius), the mean semi-major axis is the
   // planned one, and the rate depends far less on where the orbit starts.
   // What is left is the inclination's own term within a turn, as cos 2u
@@ -898,7 +898,7 @@ if (header("CASE 14: the parking orbit's plane over a stay (Curtis Sec. 4.7)")) 
   }
 
   // Where it is priced. A stay of up to 30 days: the capture is aimed for
-  // it (journeyFlight.js stayTurned), no extra; at the Moon beyond that,
+  // it (journeyCraft.js stayTurned), no extra; at the Moon beyond that,
   // priced by the plane flown in the Moon's field (lunarPlane.js, CASE 20);
   // high over Mars, where the Sun's tide is more than 5 % of J2's pull, not
   // priced.
@@ -961,7 +961,7 @@ if (header('CASE 16: reaching a moon via its planet: Mars orbit to the Moon, flo
   // Mars orbit to lunar orbit, and to a landing, on the leg's porkchop
   // optimum. The leg is solved about the Sun to the Earth; the flight aims
   // at the Moon itself, with the B-plane point from the excess velocity
-  // about the Moon where it is on the day (journey.js moonArr). Aimed at the
+  // about the Moon where it is on the day (journeyLeg.js moonArr). Aimed at the
   // Earth's centre plus the Moon's periapsis offset, as it was, the craft
   // hit the Earth.
   const sys = solarSystemBodies({ epochMs: KERNEL_EPOCH_MS });
@@ -1037,7 +1037,7 @@ if (header('CASE 17: the planets\' major moons, flown with their gravity: Europa
   check('Earth orbit to Titan, flown: aimed at Titan, an entry at the planned height within 5 km, no trouble', ti.p.events.filter((e) => e.kind === 'aim').every((e) => e.body === 'titan') && entry?.how === 'entry' && Math.abs(entry.entryKm - 1000) < 5 && ti.trouble.length === 0);
 
   // A flyby of Europa reached via Jupiter: aimed at Europa (by the excess
-  // velocity about it, journey.js moonArr), not at Jupiter.
+  // velocity about it, journeyLeg.js moonArr), not at Jupiter.
   const fb = fly([{ id: 1, body: 'europa', kind: 'flyby', altKm: 500, dateMs: D('2030-01-01T00:00:00Z') }]);
   console.log(`  Europa flyby: ${fb.p.events.filter((e) => e.kind === 'aim').map((e) => e.body).join(', ')}; closest ${fb.f.arrivals[0].closest.toFixed(1)} km from Europa's centre, planned ${fb.f.arrivals[0].plannedRp.toFixed(1)} (tolerance 5 km)`);
   // (The plan's way on past Europa falls to 3,098 km from Jupiter's centre,
@@ -1351,7 +1351,7 @@ if (header('CASE 24: a flyby of a moon via its planet, near 180 degrees round th
   // From the pad on 19 Nov 2026 the plotting table's porkchop for Io orbit
   // leaves 30 Nov 2027 and reaches Io 12 Apr 2031; the stop made a flyby on
   // those dates. The leg is near 180 degrees round the Sun, so it takes a
-  // deep-space burn (journey.js halfTurn), and that branch dropped the
+  // deep-space burn (journeyLeg.js halfTurn), and that branch dropped the
   // excess velocity about the moon at a flyby (moonArr). The flight then
   // aimed at Jupiter with Io's periapsis offset, 69,309 km from its centre
   // (inside it: 71,492 km), its aim found no burn, and the craft hit
@@ -1375,7 +1375,7 @@ if (header('CASE 25: a moon\'s flyby turns the excess velocity about the moon: t
   // A leg to a planet's moon from another planet is solved about the Sun
   // to the planet, so its vinfArr is about the planet: the speed at the
   // edge of the planet's sphere, which the moon's pull does not see. The
-  // flyby turns the excess about the moon (journey.js moonArr, three-level
+  // flyby turns the excess about the moon (journeyLeg.js moonArr, three-level
   // patched conics), as the flight already aimed it. The record was worked
   // out from the planet's: for Earth to an Io flyby, GO said "Io +0.86
   // km/s heliocentric free", neither the turn about Io nor a heliocentric
@@ -1424,7 +1424,7 @@ if (header('CASE 25: a moon\'s flyby turns the excess velocity about the moon: t
 
 if (header('CASE 26: down a planet\'s well to its moon when the aims\' trial runs fall into the planet, and a last flyby that falls on into it')) {
   // A leg to a planet's moon is aimed at the moon, its trial runs flown
-  // with the planet (journeyFlight.js). A planet takes any straight course
+  // with the planet (journeyEvents.js aim). A planet takes any straight course
   // within its capture radius (at 6 km/s about 700,000 km for Jupiter,
   // wider than Io's and Europa's orbits; at 3 km/s about as wide for
   // Saturn, Mimas to Rhea), so a run with no correction, or a first guess
@@ -1476,7 +1476,7 @@ if (header('CASE 27: from a planet\'s parking orbit to its moon, left from where
   // up (a 41-hour turn) it left 910 min late and missed Io by 17,441 km
   // for 5.15 km/s of corrections (remedies.test.mjs CASE 5's stop in
   // Jupiter orbit first). The plan now leaves from where the craft is on
-  // its orbit (journey.js parkedContext: the capture as the flight flies
+  // its orbit (journeyPlane.js parkedContext: the capture as the flight flies
   // it, flown on in the planet's zonal field, parkingPlane.js
   // flownParking), and the flight phases the craft on its orbit to that
   // place over the stay.
