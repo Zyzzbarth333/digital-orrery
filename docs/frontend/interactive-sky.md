@@ -260,7 +260,7 @@ with 14 px of slop, and there is no hover.
 - `src/scene/skyLayer.ts`: picking, the hover tag, the ring, and the lines and
   names.
 - `src/app/star-plate.tsx`: the plate.
-- The Sky group in `panels.tsx`, the FIND groups in `App.tsx`, and the
+- The Sky group in `rail.tsx`, the FIND groups in `App.tsx`, and the
   switches kept in `remember.js`.
 - `OrreryScene.turnTo` turns the view to a star or a constellation. It offsets
   the star by a sixth of the field of view, or by the focused body's apparent

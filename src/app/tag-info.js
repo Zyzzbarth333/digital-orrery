@@ -78,7 +78,7 @@ export const TAG_INFO = {
     tex: [],
     source: 'ESA, The Hipparcos and Tycho Catalogues, SP-1200 (1997), fields H12 and H13, via NASA HEASARC',
   },
-  // ---------------- the data plate (panels.tsx) ----------------
+  // ---------------- the data plate (body-plate.tsx) ----------------
   frame: {
     what: 'The origin of every position in the app: the centre of the Sun.',
     tex: ['\\mathbf r_\\odot = \\mathbf 0'],
@@ -90,27 +90,27 @@ export const TAG_INFO = {
     tex: [],
     source: EPHEMERIS,
   },
-  // panels.tsx: norm(st.r), st from helioStateEcl
+  // body-plate.tsx: norm(st.r), st from helioStateEcl
   'sun-distance': {
     what: 'Distance from the centre of the Sun.',
     tex: ['r = |\\mathbf r| = \\sqrt{x^2 + y^2 + z^2}'],
     where: '𝐫: the body\'s heliocentric position',
     source: EPHEMERIS,
   },
-  // panels.tsx: norm(st.v)
+  // body-plate.tsx: norm(st.v)
   'sun-speed': {
     what: 'Speed relative to the Sun.',
     tex: ['v = |\\mathbf v|'],
     where: '𝐯: the body\'s heliocentric velocity',
     source: EPHEMERIS,
   },
-  // panels.tsx: norm(st.r - earth.r)
+  // body-plate.tsx: norm(st.r - earth.r)
   'earth-distance': {
     what: 'Distance from the centre of the Earth.',
     tex: ['d = |\\mathbf r - \\mathbf r_\\oplus|'],
     source: EPHEMERIS,
   },
-  // panels.tsx: fromEarth / C_KM_S
+  // body-plate.tsx: fromEarth / C_KM_S
   'light-time': {
     what: 'How long light, or a radio signal, takes to cross that distance.',
     tex: ['t = \\frac{d}{c}', 'c = 299\\,792.458\\ \\text{km/s}'],
@@ -141,7 +141,7 @@ export const TAG_INFO = {
     where: 'the spacecraft kernel pulls with it near the planet, where the moons pull with their own',
     source: 'NAIF satellite kernels, fitted with the moons\' orbits · docs/physics/ephemerides-and-gm.md',
   },
-  // panels.tsx: ownGm / R^2 * 1000
+  // body-plate.tsx: ownGm / R^2 * 1000
   'surface-gravity': {
     what: 'The pull at the surface of a sphere that does not spin.',
     tex: ['g = \\frac{GM}{R^2}'],
@@ -403,7 +403,7 @@ export const TAG_INFO = {
     where: 'W: the prime meridian\'s angle from the node of the moon\'s equator; d: days from J2000; θ_j: the system\'s nutation-precession angles',
     source: 'IAU WGCCRE 2015 report, as NAIF\'s pck00011 gives it · docs/physics/orientation.md',
   },
-  // panels.tsx: a = 1 / (2/rr - vv^2/mu), T = 2 pi sqrt(a^3/mu)
+  // body-plate.tsx: a = 1 / (2/rr - vv^2/mu), T = 2 pi sqrt(a^3/mu)
   'orbital-period': {
     what: 'Time for one orbit, from the osculating orbit at this instant: the conic the body would follow if only its primary pulled.',
     tex: [VIS_VIVA, 'T = 2\\pi\\sqrt{\\frac{a^3}{\\mu}}'],

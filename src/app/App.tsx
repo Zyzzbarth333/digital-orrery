@@ -567,7 +567,7 @@ export function App() {
       if (e.shiftKey && e.key.startsWith('Arrow')) { viewStep(e.key.slice(5).toLowerCase() as ViewStep); e.preventDefault(); return; }
       if (e.key === '[' || e.key === ']') { viewStep(e.key === ']' ? 'in' : 'out'); e.preventDefault(); return; }
       // H goes home; C puts the camera back on what it is on after a pan.
-      // T types a date and time into the clock (panels.tsx ClockWindow).
+      // T types a date and time into the clock (time-band.tsx ClockWindow).
       if (e.key === 't' || e.key === 'T') { document.querySelector<HTMLButtonElement>('.clock-entry')?.click(); e.preventDefault(); return; }
       // K switches to the chart of the body in view and back (chart-view.tsx).
       if (e.key === 'k' || e.key === 'K') { if (chartOn) setChartOn(false); else if (chartable) setChartOn(true); e.preventDefault(); return; }

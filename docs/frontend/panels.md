@@ -3,7 +3,10 @@
 Beside the sky (not on a phone, whose sheet holds both: [phone.md](phone.md))
 the body rail (L1) and the data plate (R1) are stowed until pinned, and the
 labels in the sky rank themselves. Code: `src/app/stow.tsx` (the spine, the
-peek and the pins), the stowed-panels section of `src/app/app.css`,
+peek and the pins), the panels themselves (`src/app/rail.tsx`, the rail;
+`src/app/body-plate.tsx`, the plate; `src/app/time-band.tsx`, the header
+band over them; `panels.tsx` gives their names from one place), the
+stowed-panels section of `src/app/app.css`,
 `OrreryScene.placeLabels` in `src/scene/OrreryScene.ts`, and the label rules
 under `.body-marker` in `app.css`.
 
