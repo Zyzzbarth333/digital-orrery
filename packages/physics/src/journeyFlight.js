@@ -555,17 +555,28 @@ function withoutBody(sys, key) {
 // An aim that ends further than this from its point has not converged.
 const AIM_CONVERGED_KM = 50;
 
+// A waypoint the flight missed: more than 50 km or 2 % of the planned
+// periapsis off, whichever is more (a capture hundreds of thousands of
+// kilometres out is aimed to kilometres, not metres), and not a landing,
+// whose approach ends on the ground. The one rule for the craft's Model row
+// (flightTrouble) and the GO board's Trajectory row (remedies.js
+// flightVerdict). An arrival the flight never reached (missKm Infinity, the
+// flight cut short) is missed.
+/** @param {{ missKm: number, plannedRp: number, landed?: boolean }} a */
+export const arrivalMissed = (a) => !a.landed && a.missKm > Math.max(50, 0.02 * a.plannedRp);
+
 // What went wrong in a flight, as reasons for the craft's Model row: the
 // troubles it logged (an aim, a departure, a descent or an ascent it could
 // not work out), a crash, a landing it planned and did not make, or a
-// waypoint missed by more than 50 km or 2 % of the planned periapsis.
+// waypoint missed (arrivalMissed). (A waypoint never reached is not listed
+// as missed: what cut the flight short is.)
 /** @param {Plan} plan @param {Flight} f */
 export function flightTrouble(plan, f) {
   const out = [...(f.trouble ?? [])];
   if (f.impact) out.push(`it hits ${bodyInfo(f.impact.body).name}`);
   const lands = plan.events.filter((e) => e.kind === 'land');
   for (const e of lands) if (!f.landings.some((l) => l.waypoint === e.waypoint)) out.push(`the landing on ${bodyInfo(e.body).name} is not made`);
-  for (const a of f.arrivals) if (!a.landed && Number.isFinite(a.missKm) && a.missKm > Math.max(50, 0.02 * a.plannedRp)) out.push(`${bodyInfo(a.body).name} is missed by ${a.missKm.toFixed(0)} km`);
+  for (const a of f.arrivals) if (Number.isFinite(a.missKm) && arrivalMissed(a)) out.push(`${bodyInfo(a.body).name} is missed by ${a.missKm.toFixed(0)} km`);
   return [...new Set(out)];
 }
 

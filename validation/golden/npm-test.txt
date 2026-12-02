@@ -2883,6 +2883,11 @@ CASE 1: the Trajectory row's verdict
 ============================================================
   PASS  go; a waypoint 51 km off is a miss; 1.4 km/s of corrections on a 13.7 km/s plan is too many, 1.3 not
   PASS  an impact is a hit, unless it is the touchdown on a body the journey lands on (an arrival at a central body)
+  Io orbit, 51 km off a 2,221 km periapsis: GO board miss; Model row Io is missed by 51 km
+  Jupiter flyby, 60 km off a 500,000 km periapsis: GO board go; Model row no trouble
+  Jupiter flyby, 10,001 km off a 500,000 km periapsis: GO board miss; Model row Jupiter is missed by 10001 km
+  Moon landing, its approach 400 km off a 1,838 km periapsis: GO board go; Model row no trouble
+  PASS  one rule for a miss on the GO board and in the Model row: 51 km off Io is a miss, 60 km off a 500,000 km Jupiter periapsis is not (2 % is 10,000 km), 10,001 km is, and a landing's approach is not judged
 ============================================================
 CASE 2: why the craft hits Jupiter on the way to Io
 ============================================================

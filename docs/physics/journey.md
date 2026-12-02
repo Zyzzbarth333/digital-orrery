@@ -1076,7 +1076,9 @@ bare model. Trouble is any of these:
   point;
 - a departure, descent or ascent it could not work out;
 - a crash, or a landing not made;
-- a waypoint missed by more than 50 km or 2 % of its periapsis;
+- a waypoint missed by more than 50 km or 2 % of its periapsis, whichever
+  is more, a landing aside (`arrivalMissed`, which the GO board's
+  trajectory row also uses);
 - a flight that takes more than a minute to work out (a long stay in a low
   lunar orbit, at degree 50, can take minutes).
 
@@ -1651,9 +1653,11 @@ The table's other two stations:
     and the most it could carry (`staging.js launcherFor`).
 - **GO** (`src/app/plot-go.tsx`): a go/no-go poll, one row for each of the
   following:
-  - **trajectory:** the kernel flew it to every waypoint within 50 km,
-    without hitting anything, and with corrections under 250 m/s or a
-    tenth of the plan;
+  - **trajectory:** the kernel flew it to every waypoint within 50 km or
+    2 % of its periapsis, whichever is more, as the craft's Model row
+    judges a miss (`journeyFlight.js arrivalMissed`; a landing's approach
+    is not judged), without hitting anything, and with corrections under
+    250 m/s or a tenth of the plan;
   - **windows** and **delta-v:** from the lamps;
   - **flybys:** none underground, with what each one gives (its
     heliocentric change, or for a moon its change about the planet, and
@@ -2040,11 +2044,6 @@ The delta-v map has its own checks (`dvMap.test.mjs`): every reference line agai
 - **From Mars orbit to Phobos or Deimos:** the plan prices the leg at
   several times what the flight pays (2.04 km/s against 0.58 to Phobos
   from 3,000 km up), so the plan's total is too high there.
-
-  The GO board's 50 km miss is also strict for a capture hundreds of
-  thousands of kilometres out (the flight's own trouble is the larger of
-  50 km and 2 % of the periapsis). With the point aims the captures come
-  within 50 km; without them, 76 to 718 km off read as a miss.
 - **Patched conics:** the planets' centres are the ends of each leg, and
   the Sun alone pulls along it. The kernel's corrections close the gap,
   and the flown journey's corrections are part of its delta-v as flown.
