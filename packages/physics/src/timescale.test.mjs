@@ -13,7 +13,7 @@
 // [1] NAIF, "naif0012.tls," generic leap seconds kernel, NASA JPL, 14 Jul.
 //     2016. [Online]. Available: https://naif.jpl.nasa.gov/pub/naif/generic_kernels/lsk/naif0012.tls
 // [2] IERS Earth Orientation Center, "Bulletin C 52," Observatoire de
-//     Paris, Jul. 2016: a positive leap second at the end of 31 Dec. 2016.
+//     Paris, 6 Jul. 2016: a positive leap second at the end of 31 Dec. 2016.
 
 import './deNode.js';
 import { ttMinusUtc } from './timescale.js';
