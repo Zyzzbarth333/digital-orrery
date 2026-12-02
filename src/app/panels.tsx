@@ -149,11 +149,6 @@ function ClockWindow({ clock }: { clock: SimClock }) {
   );
 }
 
-// A store value that redraws only when its key changes (Object.is).
-function useMissionValue<T>(mission: Mission, select: () => T): T {
-  return useSyncExternalStore(mission.subscribe, select);
-}
-
 // The header's FLIGHT field: missions and craft are the app's, not a
 // body's, so they are reached from here whatever is in view. The window
 // names the selected craft and its state, and follows it when pressed;
@@ -161,9 +156,10 @@ function useMissionValue<T>(mission: Mission, select: () => T): T {
 function FlightField({ mission, consoleOpen, onToggleConsole, following, onFollow }: {
   mission: Mission; consoleOpen: boolean; onToggleConsole: () => void; following: number | null; onFollow: (id: number) => void;
 }) {
-  // One snapshot string, re-rendered only when it changes: id, state and
-  // count first, the name last so a name containing the separator survives.
-  const key = useMissionValue(mission, () => {
+  // One snapshot string, re-rendered only when it changes (Object.is): id,
+  // state and count first, the name last so a name containing the
+  // separator survives.
+  const key = useSyncExternalStore(mission.subscribe, () => {
     const sel = craftById(mission, mission.snapshot.selected);
     const n = mission.crafts.length + mission.ascents.length;
     if (!sel) return `none||${n}|`;
@@ -224,7 +220,7 @@ function RateField({ clock }: { clock: SimClock }) {
 // colour alone); a warning sounds the master alarm, which ACK clears, but
 // its light stays lit while the condition lasts.
 function useLamps(mission: Mission) {
-  const lamps = useMissionValue(mission, () => `${+mission.stepping}${+mission.lagging}${+mission.warning}${+mission.alarm}|${mission.warningText}`);
+  const lamps = useSyncExternalStore(mission.subscribe, () => `${+mission.stepping}${+mission.lagging}${+mission.warning}${+mission.alarm}|${mission.warningText}`);
   return { flags: lamps.slice(0, 4), warningText: lamps.slice(5) };
 }
 // The master alarm, said once as it sounds (WCAG 4.1.3): the WARN lamp and

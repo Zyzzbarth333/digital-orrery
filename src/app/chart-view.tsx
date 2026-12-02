@@ -33,8 +33,8 @@ import { dot, norm } from '@digital-orrery/physics/vec.js';
 import { ChartRenderer, RAMPS, LAND_TOP_M, SEA_DEEP_M, type Viewport } from '../chart/ChartRenderer';
 import { LAYER } from '../chart/chartMaterial';
 import { Elevation, type ElevationEntry } from '../chart/elevation';
-import { drawOverlay, drawFurniture, type Feature, type Hit, type OverlayInput, type Track } from '../chart/overlay';
-import { inverse, wrapPi, type Proj, type View } from '../chart/projection';
+import { drawOverlay, drawFurniture, PAPER as PAPER_HEX, type Feature, type Hit, type OverlayInput, type Track } from '../chart/overlay';
+import { D, inverse, wrapPi, type Proj, type View } from '../chart/projection';
 import { SHEET_SETS, allSheets, sheetAt } from '../chart/sheets';
 import { LAUNCH_SITES } from '../chart/launchSites';
 import { craftTrackOf } from '../chart/craftTrack';
@@ -43,12 +43,11 @@ import { getJson } from '../browser/fetchData.js';
 import type { SimClock } from './clock';
 import type { CraftOrbit } from './mission';
 
-const D = Math.PI / 180;
 const DEBUG = new URLSearchParams(window.location.search).has('debug');
 const PIXEL = new Uint8Array(4);
 const ROOT = `${import.meta.env.BASE_URL}charts/`;
-const PAPER_HEX = '#e9e3d6';
-const PAPER: [number, number, number] = [0xe9 / 255, 0xe3 / 255, 0xd6 / 255];
+// The paper as the shader takes it, each channel 0 to 1.
+const PAPER = [1, 3, 5].map((i) => parseInt(PAPER_HEX.slice(i, i + 2), 16) / 255) as [number, number, number];
 const MARGIN = 22;          // the border round the map, for its figures
 const POLAR_MAIN = 60 * D;  // a polar view reaches 60° from its pole
 const POLAR_INSET = 35 * D; // an inset, 35° (to 55°): USGS's polar sheets reach 65°

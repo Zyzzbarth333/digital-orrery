@@ -7,9 +7,8 @@ import { bodyAxesEqj } from '@digital-orrery/physics/orientation.js';
 import { subPoint } from '@digital-orrery/physics/passes.js';
 import { propagate } from '@digital-orrery/physics/orbital.js';
 import { cross, dot, norm } from '@digital-orrery/physics/vec.js';
+import { D } from './projection';
 import type { CraftOrbit } from '../app/mission';
-
-const D = Math.PI / 180;
 
 // The point under a craft along its two-body orbit about the body (the
 // osculating conic the 3D view draws, craftPaths.ts: the path it would

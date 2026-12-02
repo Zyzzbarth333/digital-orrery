@@ -20,7 +20,8 @@
 export type Proj = 'eq' | 'n' | 's';
 export interface View { proj: Proj; lon0: number; lat0: number; px: number; py: number; scale: number; w: number; h: number }
 
-const D = Math.PI / 180;
+// Degrees to radians.
+export const D = Math.PI / 180;
 export const wrapPi = (x: number): number => x - 2 * Math.PI * Math.floor((x + Math.PI) / (2 * Math.PI));
 
 // Screen position (CSS px from the viewport's top left) of lat, lon (rad).
@@ -61,5 +62,3 @@ export function kmPerPx(v: View, radiusKm: number, lat: number): number {
   return radiusKm / (v.scale / Math.cos(c / 2) ** 2);
 }
 
-export const deg = (r: number): number => r / D;
-export const rad = (d: number): number => d * D;
