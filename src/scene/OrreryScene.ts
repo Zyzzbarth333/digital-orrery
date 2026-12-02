@@ -236,6 +236,25 @@ interface OrbitLine {
   sampledAt: number;    // performance.now() of the last resample
 }
 
+// Every geometry, material and texture (a map, or one in a shader's
+// uniforms) under an object.
+function disposeTree(root: THREE.Object3D): void {
+  const done = new Set<{ dispose(): void }>();
+  const free = (x: { dispose(): void } | null | undefined) => { if (x && !done.has(x)) { done.add(x); x.dispose(); } };
+  root.traverse((o) => {
+    const { geometry, material } = o as THREE.Mesh;
+    free(geometry);
+    for (const m of (Array.isArray(material) ? material : [material]) as THREE.Material[]) {
+      if (!m) continue;
+      for (const v of Object.values(m)) if ((v as THREE.Texture | null)?.isTexture) free(v as THREE.Texture);
+      for (const u of Object.values((m as THREE.ShaderMaterial).uniforms ?? {})) {
+        for (const v of Array.isArray(u.value) ? u.value : [u.value]) if ((v as THREE.Texture | null)?.isTexture) free(v as THREE.Texture);
+      }
+      free(m);
+    }
+  });
+}
+
 // The camera's azimuth and elevation (cameraRig.ts) on the Sun's side of a
 // point r (heliocentric ecliptic km): toward the Sun, turned phase rad round
 // and lifted lift rad, the elevation kept off the poles.
@@ -299,6 +318,8 @@ export class OrreryScene {
   private tmp = new THREE.Vector3();
   private tmp2 = new THREE.Vector3();
   private resizeObserver: ResizeObserver;
+  // Set by dispose(): the data still on its way is not added to the scene.
+  private disposed = false;
 
   // The camera orbits a pivot on the focused body or craft and flies
   // between them (cameraRig.ts). `focus` is the body the panels describe;
@@ -714,6 +735,7 @@ export class OrreryScene {
       applyDust(this.materials.get('mars')!, tex, ix ? ix.maxCdod * ix.visible : 0, shift, DUST_COLOUR);
     };
     void loadManifest().then((m) => {
+      if (this.disposed) return;
       this.manifest = m;
       if (!m) return;
       // A body's maps load the first time its disc is more than a few pixels
@@ -722,6 +744,7 @@ export class OrreryScene {
       const ring = m.rings?.saturn;
       if (ring) {
         void loadJson<RingProfile>(ring.tau).then((profile) => {
+          if (this.disposed) return;
           const tex = tauTexture(profile);
           const outerKm = profile.innerKm + profile.stepKm * (profile.tau.length - 1);
           this.rings = makeRings(tex, profile.innerKm, outerKm, UNIT_KM);
@@ -738,10 +761,10 @@ export class OrreryScene {
       const jupiterRings = new JupiterRings(UNIT_KM);
       addRings('jupiter', jupiterRings);
       const lorri = m.rings?.jupiter?.lorri;
-      if (lorri) void loadJson<LorriFile>(lorri).then((file) => jupiterRings.setMeasuredShape(file));
+      if (lorri) void loadJson<LorriFile>(lorri).then((file) => { if (!this.disposed) jupiterRings.setMeasuredShape(file); });
       addRings('neptune', makeNeptuneRings(UNIT_KM));
       const pps = m.rings?.uranus?.pps;
-      if (pps) void loadJson<PpsFile>(pps).then((file) => addRings('uranus', makeUranusRings(file, UNIT_KM)));
+      if (pps) void loadJson<PpsFile>(pps).then((file) => { if (!this.disposed) addRings('uranus', makeUranusRings(file, UNIT_KM)); });
       const stars = m.stars;
       if (stars) {
         // The light between the stars, then the stars as points over it.
@@ -751,6 +774,7 @@ export class OrreryScene {
         // the preview goes ahead of the queue's bulk downloads, the full
         // map after the focused body's maps.
         const show = (tex: THREE.Texture) => {
+          if (this.disposed) return;
           if (this.stars) { (this.stars.material as THREE.ShaderMaterial).uniforms.starMap.value = tex; return; }
           this.stars = makeStars(tex, renderToEqj(), stars.raAtLeftDeg, stars.raIncreasesRight, gain,
             stars.detail && { entry: stars.detail, base: TEXTURE_BASE });
@@ -762,9 +786,10 @@ export class OrreryScene {
           full = true;
           show(tex);
           if (stars.preview) this.surfaces.drop(stars.preview);
-        });
+        }).catch(() => {});
         if (stars.points) {
           void loadBinary(stars.points).then((buf) => {
+            if (this.disposed) return;
             const data = new Int16Array(buf);
             this.starPoints = makeStarPoints(data, renderToEqj().transpose(), this.scale.max);
             setStarScale(this.starPoints, this.scale.max, this.renderer.getPixelRatio());
@@ -805,7 +830,7 @@ export class OrreryScene {
     // The GPU can drop the WebGL context (sleep, driver reset, memory
     // pressure): say so rather than show a black view, and carry on when the
     // browser restores it.
-    this.renderer.domElement.addEventListener('webglcontextlost', (e) => { e.preventDefault(); this.onContextLost(true); });
+    this.renderer.domElement.addEventListener('webglcontextlost', (e) => { if (this.disposed) return; e.preventDefault(); this.onContextLost(true); });
     this.renderer.domElement.addEventListener('webglcontextrestored', () => { this.reloadMaps(); this.onContextLost(false); });
     this.attachControls();
     // ?debug exposes the scene as window.orrery, for the frame-time harness
@@ -1044,12 +1069,7 @@ export class OrreryScene {
   }
 
   private attachControls(): void {
-    // A guide's tag (pooled in the overlay by guides.ts and magnetic.ts):
-    // its plate, from what it shows.
-    this.overlay.addEventListener('click', (e) => {
-      const el = (e.target as HTMLElement).closest('.guide-tag') as HTMLElement | null;
-      if (el) this.onGuidePick({ cls: el.className, text: el.textContent ?? '', title: el.title, focus: this.focus });
-    });
+    this.overlay.addEventListener('click', this.onOverlayClick);
     const el = this.renderer.domElement;
     // A drag turns the camera about its pivot; a right-drag, a middle-drag
     // or a Shift-drag pans it, moving the pivot off the body
@@ -1163,6 +1183,13 @@ export class OrreryScene {
     this.wasPanned = this.rig.panned;
     this.onPan(this.wasPanned);
   }
+
+  // A guide's tag (pooled in the overlay by guides.ts and magnetic.ts):
+  // its plate, from what it shows.
+  private onOverlayClick = (e: MouseEvent): void => {
+    const el = (e.target as HTMLElement).closest('.guide-tag') as HTMLElement | null;
+    if (el) this.onGuidePick({ cls: el.className, text: el.textContent ?? '', title: el.title, focus: this.focus });
+  };
 
   // The wheel takes over from a flight and zooms smoothly; the distance it
   // settles on is remembered for the next body (arrivalDist). It is heard on
@@ -1974,11 +2001,16 @@ export class OrreryScene {
     }
   }
 
+  // Everything the scene made: React's development double mount and a hot
+  // reload make it twice in one page, and a page holds only about 16 WebGL
+  // contexts.
   dispose(): void {
+    this.disposed = true;
     this.probeTicket++;
     cancelAnimationFrame(this.raf);
     window.removeEventListener('keydown', this.onKey);
     this.container.removeEventListener('wheel', this.onWheel);
+    this.overlay.removeEventListener('click', this.onOverlayClick);
     this.resizeObserver.disconnect();
     this.craftLayer.dispose();
     this.surfacePatch.dispose();
@@ -1991,10 +2023,18 @@ export class OrreryScene {
     this.spacecraft.dispose();
     this.guides.dispose();
     this.magnetic.dispose();
+    this.sky.dispose();
     for (const el of this.labels.values()) el.remove();
     for (const el of this.baryLabels.values()) el.remove();
+    // What is left in the scene (the bodies, their materials and maps, the
+    // orbit lines, rings, stars and atmospheres; a second dispose of what a
+    // layer freed is harmless), the maps the loader holds, then the context
+    // itself rather than whenever the canvas is collected.
+    disposeTree(this.scene);
+    this.surfaces.dispose();
     this.post.dispose();
     this.renderer.dispose();
+    this.renderer.forceContextLoss();
     this.renderer.domElement.remove();
   }
 }
