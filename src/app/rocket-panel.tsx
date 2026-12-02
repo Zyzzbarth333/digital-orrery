@@ -90,6 +90,7 @@ export function RocketPanel({ clock, mission, journey, onFlown }: { clock: SimCl
     if (!p) return null;
     const near = PADS.reduce((a, b) => (Math.abs(b.lat - (J.start.latDeg ?? 28.5)) < Math.abs(a.lat - (J.start.latDeg ?? 28.5)) ? b : a));
     return { ...p, fromJourney: true, job: { pad: near.key, inc: Math.ceil(Math.abs(near.lat) * 10) / 10, alt: J.start.altKm } } as Preset;
+    // oxlint-disable-next-line react-hooks/exhaustive-deps -- the journey's version stands for its title and start
   }, [fromPad, stack.chosen, journey.vehicle.payload, journey.version]);
   const presets = journeyPreset ? [...PRESETS, journeyPreset] : PRESETS;
   const [preset, setPreset] = useSaved('preset', LAUNCHERS.length);

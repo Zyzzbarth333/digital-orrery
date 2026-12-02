@@ -49,6 +49,7 @@ export function MapStation({ store, onPlot }: { store: JourneyStore; onPlot: () 
   const hasJourney = j.waypoints.length > 0 && sol.ok;
   const [mode, setMode] = useState<'reference' | 'dates'>('reference');
   const dates = mode === 'dates' && hasJourney;
+  // oxlint-disable-next-line react-hooks/exhaustive-deps -- the store's version stands for j and sol, which change only with it
   const on = useMemo(() => (hasJourney ? journeyMap(j, sol as never) as OnJourney : null), [store.version, hasJourney]);
   const [sel, setSel] = useState<string | null>(null);
   const wrap = useRef<HTMLDivElement>(null);

@@ -592,6 +592,7 @@ export function App() {
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
+    // oxlint-disable-next-line react-hooks/exhaustive-deps -- viewStep and openFind read only the scene's ref, state setters and phone, which is listed
   }, [clock, focus, consoleOpen, pick, journey, phone, stop, chartOn, chartable]);
 
   const view = [focus, small, sat, satCloud, probe, following].join('|');

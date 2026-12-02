@@ -144,6 +144,7 @@ export function PorkchopPanel({ clock, mission, onFlown, autoPlan = null }: { cl
   };
   const fly = () => { if (cell && Number.isFinite(cell.c3)) flyDates(cell.depMs, cell.arrMs, 0); };
   // The picked window, for the ROCKET tab to size a rocket for.
+  // oxlint-disable-next-line react-hooks/exhaustive-deps -- cell is a new object each render: the window is kept when its date, C3 or destination changes (d follows dest)
   useEffect(() => { if (cell && Number.isFinite(cell.c3)) mission.lastWindow = { dest, name: d.name, depMs: cell.depMs, c3: cell.c3 }; }, [cell?.depMs, cell?.c3, dest]);
   // A window picked from NASA's list: set the grid around it and compute.
   const pendingCompute = useRef(false);

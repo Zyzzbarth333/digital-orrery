@@ -181,6 +181,7 @@ export default function ChartView({ scene, body, clock, phone, insetRight, inset
   });
   const st = S.current;
   st.layers = layers; st.proj = proj; st.phone = phone; st.features = features;
+  // oxlint-disable-next-line react-hooks/exhaustive-deps -- st is the frame loop's state, the same object every render: marked, not read
   useEffect(() => { st.dirty = true; }, [layers, proj, phone, features, colourIn, insetRight, insetBottom]);
 
   const setLayer = (k: LayerKey, on: boolean) => {
@@ -215,7 +216,8 @@ export default function ChartView({ scene, body, clock, phone, insetRight, inset
     el.onChange = () => { renderer.sync(); st.dirty = true; };
     void el.loadBase().catch(() => {});
     return () => { el.dispose(); if (st.elev === el) st.elev = null; };
-  }, [index, body]);
+    // oxlint-disable-next-line react-hooks/exhaustive-deps -- earth and name follow body; st is the frame loop's state, written, and the same object every render
+  }, [index, body, renderer]);
   useEffect(() => {
     setColourIn(false);
     renderer.setColour(null);
@@ -239,6 +241,7 @@ export default function ChartView({ scene, body, clock, phone, insetRight, inset
     return p === 'eq' && h > 1.2 * w ? { ...v, scale: Math.min(h / Math.PI, (4 * w) / (2 * Math.PI)) } : v;
   };
   const reset = () => { const f = st.frame; st.view = opening(f.w, f.h, st.proj); st.fitScale = fit(f.w, f.h, st.proj).scale; st.dirty = true; };
+  // oxlint-disable-next-line react-hooks/exhaustive-deps -- reset reads only st (st.proj set as this renders), so every render's reset does the same
   useEffect(() => { reset(); }, [proj, body]);
 
   useLayoutEffect(() => {
@@ -266,6 +269,7 @@ export default function ChartView({ scene, body, clock, phone, insetRight, inset
     const ro = new ResizeObserver(measure);
     ro.observe(el); ro.observe(cell);
     return () => ro.disconnect();
+    // oxlint-disable-next-line react-hooks/exhaustive-deps -- measured as it mounts and on each resize; reset reads only st, the same object every render
   }, []);
 
   const clamp = (v: View): View => {
@@ -433,7 +437,9 @@ export default function ChartView({ scene, body, clock, phone, insetRight, inset
     scene.setChart(draw);
     st.dirty = true;
     return () => scene.setChart(null);
+    // oxlint-disable-next-line react-hooks/exhaustive-deps -- the draw reads React's values through live and the frame's through st, so the scene's hook is set once (ports and clock read nothing else)
   }, [scene, renderer]);
+  // oxlint-disable-next-line react-hooks/exhaustive-deps -- st is the frame loop's state, the same object every render: marked, not read
   useEffect(() => { st.dirty = true; }, [index, sheets, siteMarks, padMarks, regionalCodes, radiusKm, colourIn]);
 
   // ---- the pointer
@@ -500,6 +506,7 @@ export default function ChartView({ scene, body, clock, phone, insetRight, inset
     const wheel = (e: WheelEvent) => { e.preventDefault(); const p = local(e); zoomAt(Math.exp(-e.deltaY * (e.deltaMode ? 0.05 : 0.0015)), p.x, p.y); };
     el.addEventListener('wheel', wheel, { passive: false });
     return () => el.removeEventListener('wheel', wheel);
+    // oxlint-disable-next-line react-hooks/exhaustive-deps -- zoomAt and local read only st and refs, the same in every render
   }, []);
   const onKeyDown = (e: React.KeyboardEvent) => {
     const v = st.view;

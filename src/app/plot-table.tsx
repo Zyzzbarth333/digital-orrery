@@ -61,10 +61,12 @@ export function PlotTable({ store, clock, mission, onFlown }: { store: JourneySt
       out.push({ key: 'kernel', level: k.reply.impact && !k.reply.arrivals.every((a) => a.central) ? 'warn' : worst > 50 ? 'caution' : 'go', text: `${fmt(worst, 1)} km worst · corrections ${fmt(k.reply.correctionsDv * 1000, 0)} m/s · ${k.reply.model === 'bare' ? 'planner\'s model (fallback)' : 'full model'}` });
     } else if (k.state === 'flying' || (k.state !== 'idle' && k.forVersion !== store.version)) out.push({ key: 'kernel', level: 'off', text: 'flying it…' });
     return out;
+    // oxlint-disable-next-line react-hooks/exhaustive-deps -- the store's version stands for j and sol
   }, [store.version, store.kernel, store.budget, profilesFresh, store.profiles]);
   const [cursor, setCursor] = useState(() => sol.startMs);
   const [station, setStation] = useState<'map' | 'plot' | 'stack' | 'go'>('plot');
   const STATIONS: ['map' | 'plot' | 'stack' | 'go', string, string][] = [['map', 'Map', 'The delta-v map: what each step between orbits costs'], ['plot', 'Plot', 'The journey, its windows and burn nodes'], ['stack', 'Stack', 'The rocket it needs, and real launchers beside it'], ['go', 'Go', 'The go/no-go poll, and committing to the orrery']];
+  // oxlint-disable-next-line react-hooks/exhaustive-deps -- the cursor is put back into the journey when its span changes, not as the cursor moves
   useEffect(() => { if (!(cursor >= sol.startMs && cursor <= sol.endMs)) setCursor(sol.startMs); }, [sol.startMs, sol.endMs]);
 
   // Escape closes the table (back to the sky).
@@ -96,6 +98,7 @@ export function PlotTable({ store, clock, mission, onFlown }: { store: JourneySt
     if (!j.waypoints.length || !sol.ok || (store.profilesFor === store.version && store.kernel.forVersion === store.version)) return undefined;
     const t = setTimeout(() => store.check(), 400);
     return () => clearTimeout(t);
+    // oxlint-disable-next-line react-hooks/exhaustive-deps -- a check for each new version of the journey (j, sol and the kernel's state read for it), not again as the kernel's answer comes in
   }, [store.version]);
 
   return (
@@ -162,6 +165,7 @@ function Scope({ store, cursor }: { store: JourneyStore; cursor: number }) {
     if (!sol.ok || !sol.legs.length) return null;
     const k = Math.max(0, sol.legs.findIndex((L) => cursor >= L.depMs && cursor <= L.arrMs));
     try { return legPhase(sol as never, k) as PhaseView | null; } catch { return null; }
+    // oxlint-disable-next-line react-hooks/exhaustive-deps -- the store's version stands for store.solution
   }, [store.version, cursor]);
   // Every arc in the frame, with its points' times.
   const arcs = useMemo(() => (v?.arcs ?? []).map((a) => ({ ...a, pts: a.pts.map((p, i) => frameAt(a.central, p, a.t1 + ((a.t2 - a.t1) * i) / Math.max(1, a.pts.length - 1))) })), [v, frameAt]);

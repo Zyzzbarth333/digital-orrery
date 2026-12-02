@@ -26,6 +26,7 @@ export function useStack(store: JourneyStore) {
   const budget = launchBudget({ journeyDv: sol.totalDv * 1000, h: j.start.altKm * 1000, lat: j.start.latDeg ?? 28.5, az: 90 });
   const dv = climb ? budget.total : sol.totalDv * 1000;
   const B = { isp: v.isp1 ?? STAGE_TECH[v.booster].isp, eps: v.eps1 }, U = { isp: v.isp2 ?? STAGE_TECH[v.upper].isp, eps: v.eps2 };
+  // oxlint-disable-next-line react-hooks/exhaustive-deps -- B and U are new objects each render: keyed on their isp and eps, all that sizeLauncher reads of them
   const sized = useMemo(() => sizeLauncher({ dv, payload: v.payload, booster: B, upper: U, maxStages: 4 }) as { options: Option[]; pick: Option | null }, [dv, v.payload, B.isp, B.eps, U.isp, U.eps]);
   const n = v.n ?? sized.pick?.n ?? null;
   const chosen = sized.options.find((o) => o.n === n && o.feasible) ?? null;

@@ -89,6 +89,7 @@ export function SourceTag({ src, info, detail, derived = false }: { src: string;
     window.addEventListener('scroll', soon, true);
     window.addEventListener('resize', soon);
     return () => { cancelAnimationFrame(raf); window.removeEventListener('scroll', soon, true); window.removeEventListener('resize', soon); };
+    // oxlint-disable-next-line react-hooks/exhaustive-deps -- hide reads only the tag's id and refs, the same in every render: placed again only as it opens
   }, [open]);
 
   const eqs = entry ? entry.tex.map((l) => tex(l)) : [];
