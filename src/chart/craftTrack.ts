@@ -6,6 +6,7 @@
 import { bodyAxesEqj } from '@digital-orrery/physics/orientation.js';
 import { subPoint } from '@digital-orrery/physics/passes.js';
 import { propagate } from '@digital-orrery/physics/orbital.js';
+import { cross, dot, norm } from '@digital-orrery/physics/vec.js';
 import type { CraftOrbit } from '../app/mission';
 
 const D = Math.PI / 180;
@@ -24,9 +25,8 @@ const D = Math.PI / 180;
 // tracks are; the rest are planetocentric.
 export function craftTrackOf(o: CraftOrbit, key: string, radiusKm: number): { line: [number, number][]; impact: [number, number] | null } {
   const [r, v] = [o.r, o.v];
-  const dot = (a: number[], b: number[]) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
-  const h = Math.hypot(r[1] * v[2] - r[2] * v[1], r[2] * v[0] - r[0] * v[2], r[0] * v[1] - r[1] * v[0]);
-  const energy = dot(v, v) / 2 - o.mu / Math.hypot(r[0], r[1], r[2]);
+  const h = norm(cross(r, v));
+  const energy = dot(v, v) / 2 - o.mu / norm(r);
   const period = energy < 0 ? 2 * Math.PI * Math.sqrt((-o.mu / (2 * energy)) ** 3 / o.mu) : Infinity;
   const span = Math.min(1.5 * period, 2 * 86400);
   const A = bodyAxesEqj(key, new Date(o.timeMs)) as number[][], B = bodyAxesEqj(key, new Date(o.timeMs + 3600e3)) as number[][];
@@ -41,12 +41,12 @@ export function craftTrackOf(o: CraftOrbit, key: string, radiusKm: number): { li
   let dt = 0, p = r;
   if (!(h > 1e-6)) return { line, impact: null };
   while (dt < span && line.length < 2000) {
-    const rn = Math.hypot(p[0], p[1], p[2]);
+    const rn = norm(p);
     dt = Math.min(span, dt + Math.min(600, Math.max(1, (D * rn * rn) / h)));
     const s = propagate(r, v, dt, o.mu) as { r: number[] } | null;
     if (!s) break;
     p = s.r;
-    const n = Math.hypot(p[0], p[1], p[2]);
+    const n = norm(p);
     if (n > o.rMax) break;
     const g = ground(p, dt);
     line.push(g);

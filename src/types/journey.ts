@@ -5,7 +5,7 @@
 // views and implements the handlers. Kept here so src/scene depends on no
 // file in src/app (ADR-0001).
 
-type V3 = [number, number, number];
+import type { V3 } from '@digital-orrery/physics/vec.js';
 
 export interface JourneyArcView { central: string; pts: V3[]; leg: number; t1: number; t2: number }
 export interface JourneyMarkView { central: string; at: V3; label: string; dv: number; kind: string; ms: number; id?: string; frame?: { T: V3; N: V3; R: V3 }; b?: [number, number] }

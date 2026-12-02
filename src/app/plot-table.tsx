@@ -33,10 +33,11 @@ import { MapStation } from './plot-map';
 import { SourceTag } from './source-tag';
 import { stateOf, bodyInfo, applyOption, legPhase } from '@digital-orrery/physics/journey.js';
 import { assess } from '@digital-orrery/physics/feasibility.js';
+import { AU_KM as AU } from '@digital-orrery/physics/constants.js';
+import type { V3 } from '@digital-orrery/physics/vec.js';
 
-type V3 = [number, number, number];
 type P2 = [number, number];
-const DAY_MS = 86400e3, AU = 149597870.7;
+const DAY_MS = 86400e3;
 const iso = (ms: number) => new Date(ms).toISOString().slice(0, 10);
 const fmt = (n: number, d = 2) => n.toLocaleString('en-AU', { minimumFractionDigits: d, maximumFractionDigits: d });
 const nameOf = (k: string) => { try { return bodyInfo(k).name as string; } catch { return k; } };

@@ -13,8 +13,8 @@ import { bodyState } from '../scene/OrreryScene';
 import { jdOf, sizeOf, ASSUMED_ALBEDO, ASSUMED_COMET_KM, type Named } from '../scene/smallBodies';
 import { smallBodyFacts, SB_CLASS_NAMES, SB_GROUPS } from '@digital-orrery/physics/smallBodies.js';
 import { keepDesignation } from './find';
+import { AU_KM } from '@digital-orrery/physics/constants.js';
 
-const AU_KM = 149597870.7;
 const C_KM_S = 299792.458;
 const DEG = 180 / Math.PI;
 

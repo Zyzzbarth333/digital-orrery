@@ -29,6 +29,7 @@ import { bodyAxesEqj } from '@digital-orrery/physics/orientation.js';
 import { stateTeme } from '@digital-orrery/physics/satellites.js';
 import { temeToItrf, subPoint } from '@digital-orrery/physics/passes.js';
 import { LANDING_SITES, siteBody } from '@digital-orrery/physics/landingSites.js';
+import { dot, norm } from '@digital-orrery/physics/vec.js';
 import { ChartRenderer, RAMPS, LAND_TOP_M, SEA_DEEP_M, type Viewport } from '../chart/ChartRenderer';
 import { LAYER } from '../chart/chartMaterial';
 import { Elevation, type ElevationEntry } from '../chart/elevation';
@@ -108,11 +109,10 @@ const LAYER_KEYS: { key: LayerKey; label: string; title: string }[] = [
 // The Sun's direction in the body's own frame (x to 0° longitude, z north), or null.
 function sunFixed(key: BodyKey, ms: number): [number, number, number] | null {
   try {
-    const d = new Date(ms), r = bodyState(key, d).r, n = Math.hypot(r[0], r[1], r[2]);
+    const d = new Date(ms), r = bodyState(key, d).r, n = norm(r);
     if (!n) return null;
     const s = eclToEqj([-r[0] / n, -r[1] / n, -r[2] / n]) as number[], A = bodyAxesEqj(key, d) as number[][];
-    const dot = (a: number[]) => a[0] * s[0] + a[1] * s[1] + a[2] * s[2];
-    return [dot(A[0]), dot(A[1]), dot(A[2])];
+    return [dot(A[0], s), dot(A[1], s), dot(A[2], s)];
   } catch { return null; }
 }
 

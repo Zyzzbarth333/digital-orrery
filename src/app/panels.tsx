@@ -40,9 +40,9 @@ import type { FlowFrame, FlowPlane } from '../scene/gravityFlow';
 import type { MagneticKey } from '../scene/magnetic';
 import { PhoneContext } from './phone';
 import { usePeek, byLabel } from './peek';
-import { norm } from '@digital-orrery/physics/vec.js';
+import { norm, sub } from '@digital-orrery/physics/vec.js';
+import { AU_KM } from '@digital-orrery/physics/constants.js';
 
-const AU_KM = 149597870.7;
 const C_KM_S = 299792.458;
 
 export const RATES: { label: string; rate: number }[] = [
@@ -56,7 +56,6 @@ export const RATES: { label: string; rate: number }[] = [
   { label: '1 yr/s', rate: 365.25 * 86400 },
 ];
 
-const sub3 = (a: number[], b: number[]) => [a[0] - b[0], a[1] - b[1], a[2] - b[2]];
 // A craft by id: one flying in the kernel, or one still climbing from the
 // pad (an ascent, not yet in mission.crafts).
 export function craftById(mission: Mission, id: number | null): { name: string; climbing: boolean; craft: Mission['crafts'][number] } | null {
@@ -521,7 +520,7 @@ export function BodyRail({ clock, focus, onSelect, frame = 'sun', onFrame, find,
     const date = new Date(s.timeMs);
     const o = frame === 'ssb' ? baryState('ssb', date).r : [0, 0, 0];
     return BODIES.map((b) => ((b.key === 'sun' && frame === 'sun') || isPlanetMoon(b.key) ? ''
-      : (norm(sub3(bodyState(b.key, date).r, o)) / AU_KM).toFixed(3))).join(',');
+      : (norm(sub(bodyState(b.key, date).r, o)) / AU_KM).toFixed(3))).join(',');
   }).split(',');
   // A planet's moons are listed under it, two to a row, while it, one of
   // them or its barycentre is in view; the chosen row is scrolled into view.
@@ -813,7 +812,7 @@ function DataPlate({ clock, focus, frame = 'sun' }: { clock: SimClock; focus: Bo
   const st = bodyState(focus, date);
   const earth = bodyState('earth', date);
   const rSun = norm(st.r);
-  const fromEarth = norm([st.r[0] - earth.r[0], st.r[1] - earth.r[1], st.r[2] - earth.r[2]]);
+  const fromEarth = norm(sub(st.r, earth.r));
   const ownGm = b.planetGm ?? b.gm;
   const clouds = useSyncExternalStore(dailyEarthInfo.subscribe, dailyEarthInfo.get);
   const dust = useSyncExternalStore(marsDustInfo.subscribe, marsDustInfo.get);
@@ -834,7 +833,7 @@ function DataPlate({ clock, focus, frame = 'sun' }: { clock: SimClock; focus: Bo
       ? moonRow(focus as MoonKey, date, pm.elements)
       : { label: 'Motion', value: 'Ephemeris', alt: 'on rails, not integrated', src: eph, info: 'ephemeris' });
   if (ssb) {
-    const r = norm(sub3(st.r, ssb.r)), v = norm(sub3(st.v, ssb.v));
+    const r = norm(sub(st.r, ssb.r)), v = norm(sub(st.v, ssb.v));
     rows.push({ label: 'From the SSB', value: (r / AU_KM).toFixed(6), unit: 'AU', alt: `${fmtGroup(r)} km`, src: eph, info: 'ssb-distance' });
     rows.push({ label: 'Speed', value: v.toFixed(focus === 'sun' ? 4 : 3), unit: 'km/s', alt: 'barycentric', src: eph, info: 'ssb-speed' });
   } else if (focus !== 'sun') {
@@ -906,8 +905,8 @@ function DataPlate({ clock, focus, frame = 'sun' }: { clock: SimClock; focus: Bo
     const host = b.parent !== 'sun' && b.parent ? BODY_BY_KEY[b.parent] : null;
     const about = host ? bodyState(host.key, date) : { r: [0, 0, 0], v: [0, 0, 0] };
     const o = !host && b.planetGm ? (helioStateEcl(focus, date) as { r: number[]; v: number[] }) : st;
-    const rr = norm([o.r[0] - about.r[0], o.r[1] - about.r[1], o.r[2] - about.r[2]]);
-    const vv = norm([o.v[0] - about.v[0], o.v[1] - about.v[1], o.v[2] - about.v[2]]);
+    const rr = norm(sub(o.r, about.r));
+    const vv = norm(sub(o.v, about.v));
     const mu = (host ? (host.planetGm ?? host.gm!) : MU_SUN) + (b.gm ?? 0);
     const a = 1 / (2 / rr - (vv * vv) / mu);
     const T = 2 * Math.PI * Math.sqrt(a ** 3 / mu) / 86400;
@@ -975,7 +974,7 @@ function DataPlate({ clock, focus, frame = 'sun' }: { clock: SimClock; focus: Bo
   let fromParent: Row | undefined;
   if (pm && parent) {
     const src = moonSource(focus as MoonKey, date);
-    fromParent = { label: `From ${parent.name}`, value: fmtGroup(norm(sub3(st.r, bodyState(parent.key, date).r))), unit: 'km', src: src === 'table' ? 'JPL' : src === 'theory' ? 'AE' : 'JPL', info: 'moon-orbit' };
+    fromParent = { label: `From ${parent.name}`, value: fmtGroup(norm(sub(st.r, bodyState(parent.key, date).r))), unit: 'km', src: src === 'table' ? 'JPL' : src === 'theory' ? 'AE' : 'JPL', info: 'moon-orbit' };
   }
   usePeek(fromParent ? [fromParent, row('Orbital period')]
     : focus === 'moon' ? byLabel(rows, 'From Earth', 'Orbital period')
@@ -1012,15 +1011,15 @@ function BaryPlate({ clock, bary, frame = 'sun' }: { clock: SimClock; bary: Bary
   rows.push({ label: 'Motion', value: 'Barycentre', alt: `the centre of mass of ${b.members}`, src: eph, info: 'bary-what' });
   const ssb = frame === 'ssb' && bary !== 'ssb' ? baryState('ssb', date) : null;
   const o = ssb ? ssb : { r: [0, 0, 0], v: [0, 0, 0] };
-  const r = norm(sub3(st.r, o.r)), v = norm(sub3(st.v, o.v));
+  const r = norm(sub(st.r, o.r)), v = norm(sub(st.v, o.v));
   rows.push({ label: ssb ? 'From the SSB' : 'From the Sun', value: (r / AU_KM).toFixed(6), unit: 'AU', alt: `${fmtGroup(r)} km`, src: eph, info: ssb ? 'ssb-distance' : 'sun-distance' });
   rows.push({ label: 'Speed', value: v.toFixed(bary === 'ssb' ? 4 : 3), unit: 'km/s', alt: ssb ? 'barycentric' : 'heliocentric', src: eph, info: ssb ? 'ssb-speed' : 'sun-speed' });
-  const fromEarth = norm(sub3(st.r, earth.r));
+  const fromEarth = norm(sub(st.r, earth.r));
   rows.push({ label: 'From Earth', value: fmtGroup(fromEarth), unit: 'km', src: eph, info: 'earth-distance' });
   rows.push({ label: 'GM within', value: sig10(baryGm(bary)), unit: 'km³/s²', alt: b.members, src: 'DE442', info: 'bary-gm' });
   // How far the body it is listed with sits from it.
   const body = BODY_BY_KEY[b.of];
-  const off = norm(sub3(bodyState(b.of, date).r, st.r));
+  const off = norm(sub(bodyState(b.of, date).r, st.r));
   rows.push({
     label: `${body.name}'s centre`, value: fmtGroup(off, off < 100 ? 3 : 0), unit: 'km', alt: `${(off / body.radiusKm).toFixed(3)} ${body.name} radii from it${off > body.radiusKm ? ', outside the body' : ''}`,
     src: bary === 'ssb' ? eph : bary === 'emb' ? 'DE442' : 'JPL', derived: true, info: bary === 'ssb' ? 'ssb-offset' : 'bary-offset',

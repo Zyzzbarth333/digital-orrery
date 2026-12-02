@@ -11,7 +11,8 @@ import { Readout, fmtGroup, type Row } from './readout';
 import { usePeek, byLabel } from './peek';
 import { bodyState } from '../scene/OrreryScene';
 import { eclToEqj } from '@digital-orrery/physics/ephemeris.js';
-import { stateTeme, temeToEqj, apply, groundSpeeds, meanOrbit, sunFraction, type satrecOf } from '@digital-orrery/physics/satellites.js';
+import { matVec, norm, sub, unit } from '@digital-orrery/physics/vec.js';
+import { stateTeme, temeToEqj, groundSpeeds, meanOrbit, sunFraction, type satrecOf } from '@digital-orrery/physics/satellites.js';
 import { sunlightRow } from './sunlight';
 import { orbitClass, SAT_GROUPS, type NamedSat, type SatLayerKey, type SatSource, type SatCloudView } from '../scene/satellites';
 import type { GroundTrack } from '../scene/groundTrack';
@@ -35,7 +36,7 @@ export function SatellitePlate({ clock, sat, source, track = null }: { clock: Si
   // turns with the Earth's pole of date) for the speed over the ground.
   const teme = stateTeme(sat.rec, s.timeMs);
   const M = teme ? temeToEqj(s.timeMs) : null;
-  const st = teme && M ? { r: apply(M, teme.r), v: apply(M, teme.v) } : null;
+  const st = teme && M ? { r: matVec(M, teme.r), v: matVec(M, teme.v) } : null;
   const o = meanOrbit(sat.rec);
   const sinceEpoch = s.timeMs - sat.rec.epochMs;
   const group = SAT_GROUPS.find((g) => g.key === sat.named.group)?.label;
@@ -45,18 +46,17 @@ export function SatellitePlate({ clock, sat, source, track = null }: { clock: Si
   ];
   const g = teme ? groundSpeeds(teme) : null;
   if (st) {
-    const d = Math.hypot(...st.r), sinLat = st.r[2] / d;
+    const d = norm(st.r), sinLat = st.r[2] / d;
     const h = d - (WGS84_A * WGS84_B) / Math.hypot(WGS84_B * Math.sqrt(1 - sinLat * sinLat), WGS84_A * sinLat);
     const date = new Date(s.timeMs), earthR = bodyState('earth', date).r, moonR = bodyState('moon', date).r;
     const sun = eclToEqj(earthR.map((x: number) => -x)) as number[];
-    const sn = Math.hypot(sun[0], sun[1], sun[2]);
-    const moon = eclToEqj(moonR.map((x: number, i: number) => x - earthR[i])) as number[];
-    const light = sunFraction(st.r, [sun[0] / sn, sun[1] / sn, sun[2] / sn], moon);
+    const moon = eclToEqj(sub(moonR, earthR)) as number[];
+    const light = sunFraction(st.r, unit(sun), moon);
     rows.push(
       { label: 'Motion', value: 'SGP4', alt: `from its element set, ${sat.rec.rec.method === 'd' ? 'deep-space (SDP4)' : 'near-Earth'}`, src: 'SGP4', derived: true, info: 'sat-position' },
       { label: 'Height', value: fmtGroup(h, 1), unit: 'km', alt: 'above the WGS-84 ellipsoid', src: 'SGP4', derived: true, info: 'sat-height' },
       { label: 'From Earth', value: fmtGroup(d, 1), unit: 'km', alt: 'from its centre', src: 'SGP4', derived: true, info: 'sat-position' },
-      { label: 'Speed', value: Math.hypot(...st.v).toFixed(3), unit: 'km/s', alt: 'inertial, about the Earth\'s centre', src: 'SGP4', derived: true, info: 'sat-position', hint: 'Speed relative to the centre of the Earth, not to the turning ground; live as the clock runs' },
+      { label: 'Speed', value: norm(st.v).toFixed(3), unit: 'km/s', alt: 'inertial, about the Earth\'s centre', src: 'SGP4', derived: true, info: 'sat-position', hint: 'Speed relative to the centre of the Earth, not to the turning ground; live as the clock runs' },
       { label: 'Ground speed', value: g!.relative.toFixed(3), unit: 'km/s', alt: `over the turning Earth; its track ${g!.track.toFixed(3)} km/s`, src: 'SGP4', derived: true, info: 'sat-ground-speed', hint: 'Speed seen from the ground as the Earth turns under it, and how fast the point beneath it moves across the map' },
       sunlightRow(light, 'sat-shadow'),
     );
