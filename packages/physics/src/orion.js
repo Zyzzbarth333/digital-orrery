@@ -26,7 +26,7 @@
 
 const FT = 0.3048;
 
-export const ORION_CAPSULE = {
+const ORION_CAPSULE = {
   mass: 9239,                                 // kg
   area: Math.PI * (5.03 / 2) ** 2,            // m^2, 19.87
   cd: 1.3,                                    // hypersonic, for the step limits

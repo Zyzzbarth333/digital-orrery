@@ -112,7 +112,6 @@ function fillArcs(t: THREE.DataTexture, jd: number, baseTau: number, baseDust: n
 
 class FlatSystem {
   readonly mesh: THREE.Mesh;
-  private axes: { X: THREE.Vector3; Y: THREE.Vector3; n: THREE.Vector3 }[] = [];
   constructor(mesh: THREE.Mesh, private readonly narrow: (jd: number) => Narrow[], private readonly retrograde: boolean,
               private readonly unitKm: number, private readonly onDate: (jd: number) => void = () => {}) {
     this.mesh = mesh;

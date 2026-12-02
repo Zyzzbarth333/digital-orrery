@@ -176,7 +176,7 @@ export function optimalCapture(vinf, mu, e) {
 // of the B vector (Curtis 8.71, Examples 8.5 and 8.6).
 export const aimingRadius = (rp, vinf, mu) => rp * Math.sqrt(1 + 2 * mu / (rp * vinf * vinf));
 // Its inverse: the periapsis for an aiming radius B.
-export const periapsisFromAim = (B, vinf, mu) => (mu / (vinf * vinf)) * (Math.sqrt(1 + (B * vinf * vinf / mu) ** 2) - 1);
+const periapsisFromAim = (B, vinf, mu) => (mu / (vinf * vinf)) * (Math.sqrt(1 + (B * vinf * vinf / mu) ** 2) - 1);
 
 // The turn of the excess velocity in a flyby (Curtis 8.75, Example 8.6).
 export const turnAngle = (rp, vinf, mu) => 2 * Math.asin(1 / hyperbolaEccentricity(rp, vinf, mu));
@@ -359,7 +359,7 @@ export function moonRoots({ rm, vm, vinf, mu, arrive = false, rPlanet = 0, rSwin
 // the periapsis's height in planet radii, so it starts flat (its slope is
 // zero at 2R) and grows without bound at the surface; at or under it,
 // Infinity. V = 0.1 km/s: 0.81 at a tenth of a radius up, 0.05 at half.
-export const SWINGBY_MARGIN = 0.1;
+const SWINGBY_MARGIN = 0.1;
 export function swingbyMargin(rp, R) {
   if (!(R > 0) || rp >= 2 * R) return 0;
   const u = rp / R - 1;

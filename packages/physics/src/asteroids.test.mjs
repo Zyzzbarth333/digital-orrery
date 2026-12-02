@@ -15,7 +15,6 @@ import { PERTURBERS } from './asteroids.js';
 import { positionAu, keplerAu, naifIdOf, exactOrbit, decodeSmallBodies, SB_EPOCH_JD, smallBodyFacts } from './smallBodies.js';
 import { solarSystemBodies } from './bodies.js';
 import { advance, createState } from './nbody.js';
-import { ttSeconds } from './ephemeris.js';
 import { tdbFromTt } from './timescale.js';
 
 let failures = 0;
@@ -23,7 +22,6 @@ const check = (name, ok) => { console.log(`  ${ok ? 'PASS' : 'FAIL'}  ${name}`);
 const header = (s) => { console.log('='.repeat(60)); console.log(s); console.log('='.repeat(60)); };
 const AU = 149597870.7, DAY = 86400;
 const dist = (p, q) => Math.hypot(p[0] - q[0], p[1] - q[1], p[2] - q[2]);
-const sub = (p, q) => [p[0] - q[0], p[1] - q[1], p[2] - q[2]];
 const fixture = (f) => JSON.parse(fs.readFileSync(new URL(`./fixtures/${f}`, import.meta.url)));
 const meta = JSON.parse(fs.readFileSync(new URL('../../../public/data/smallbodies.json', import.meta.url)));
 const TNO = (n) => n >= 50000 && n !== 65803 && n !== 99942 && n !== 101955 && n !== 162173;

@@ -78,7 +78,7 @@ import { makeEnvironment } from './environment.js';
 // Kernel time zero: 2000-01-01 12:00 UTC. Only a reference; every time is a
 // difference from it.
 export const KERNEL_EPOCH_MS = Date.UTC(2000, 0, 1, 12, 0, 0);
-export const DEFAULT_MAX_STEPS = 20000;
+const DEFAULT_MAX_STEPS = 20000;
 
 // A direction given as [prograde, in-plane, normal] in the orbital frame of
 // relative position r and velocity v, as an EQJ unit vector.
@@ -126,7 +126,7 @@ function edgeSegments(list) {
 // The Sun as a burn's body: the origin, still.
 export const SUN_AT_ORIGIN = Object.freeze({
   key: 'sun', r: [0, 0, 0],
-  eph: { position: (/** @type {number} */ t, out = [0, 0, 0]) => { out[0] = out[1] = out[2] = 0; return out; }, velocity: (/** @type {number} */ t, out = [0, 0, 0]) => { out[0] = out[1] = out[2] = 0; return out; } },
+  eph: { position: (/** @type {number} */ _t, out = [0, 0, 0]) => { out[0] = out[1] = out[2] = 0; return out; }, velocity: (/** @type {number} */ _t, out = [0, 0, 0]) => { out[0] = out[1] = out[2] = 0; return out; } },
 });
 
 // deadline: a performance.now() time (ms) to stop by (nbody.js advance).

@@ -24,7 +24,7 @@ import { makeBodyMaterial } from './bodyMaterial';
 
 type Vec3 = [number, number, number];
 export type IrregularPlanet = 'jupiter' | 'saturn' | 'neptune';
-export const IRREGULAR_PLANETS: IrregularPlanet[] = ['jupiter', 'saturn', 'neptune'];
+const IRREGULAR_PLANETS: IrregularPlanet[] = ['jupiter', 'saturn', 'neptune'];
 export interface IrregularMoon {
   key: string; name: string; planet: IrregularPlanet; naif: number; kernel: string; a: number; e: number; i: number; P: number;
   retrograde: boolean; radiusKm: number; radiusNote?: string; gm: number | null; geometricAlbedo: number | null;

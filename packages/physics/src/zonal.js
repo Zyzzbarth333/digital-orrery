@@ -42,7 +42,7 @@
 // 4e-5 and J12 2e-6 (flyby.test.mjs case 3b).
 
 export const ZONAL_CUTOFF = 100;
-export const ZN_FLOOR = 1e-13;
+const ZN_FLOOR = 1e-13;
 
 // The terms beyond J2 as addJ2 takes them, from { n: Jn } at radius R.
 export function zonalTerms(jn, R) {

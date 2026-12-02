@@ -121,7 +121,7 @@ export function satrecOf(omm) {
 }
 
 // Minutes from its epoch to a UTC instant.
-export const minutesSince = (sat, utcMs) => (utcMs - sat.epochMs) / 60000;
+const minutesSince = (sat, utcMs) => (utcMs - sat.epochMs) / 60000;
 
 // SGP4's state in TEME, or null where it fails (decayed, or eccentricity
 // out of range: satellite.js sets rec.error).
@@ -172,7 +172,7 @@ export function stateEqj(sat, utcMs, M = temeToEqj(utcMs)) {
 // velocity's size, km/s, the speed through still air; `track`: the
 // sub-satellite point's speed over a sphere of the Earth's mean radius,
 // the horizontal part scaled down to the ground, km/s.
-export const EARTH_RATE = 7.292115e-5;   // rad/s, WGS-84 (NIMA TR8350.2)
+const EARTH_RATE = 7.292115e-5;   // rad/s, WGS-84 (NIMA TR8350.2)
 const R_MEAN_KM = 6371.0088;
 export function groundSpeeds(s) {
   const [x, y, z] = s.r;

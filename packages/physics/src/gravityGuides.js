@@ -136,7 +136,7 @@ export function fieldMap({ gm, radius, C, S, degree, normal = {}, kind = 'anomal
 // forward recursions (Holmes and Featherstone 2002, eqs. 11-13, unscaled:
 // fine to degree 100 or so). Returns a function of (t, u) giving a flat
 // array indexed n(n + 1)/2 + m.
-export function legendreTable(N) {
+function legendreTable(N) {
   const size = ((N + 1) * (N + 2)) / 2;
   const a = new Float64Array(size), b = new Float64Array(size);
   for (let n = 2; n <= N; n++) {

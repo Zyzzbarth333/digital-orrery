@@ -241,7 +241,7 @@ function legendreSlopeAtZero(n) {
 // The field whose gradient at the orbit's normal forces its eccentricity:
 // the odd degrees from 3 weighed by (n - 1) P_n'(0) / (n (n + 1)) (R/a)^n.
 const eFields = new Map();
-export function eccentricField(a, degree, F = GRAIL) {
+function eccentricField(a, degree, F = GRAIL) {
   const key = `${a.toFixed(3)}:${degree}`;
   let f = F === GRAIL ? eFields.get(key) : null;
   if (f) return f;

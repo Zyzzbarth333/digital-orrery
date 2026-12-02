@@ -18,7 +18,7 @@ export function installSpaceWeather(json) {
 export const spaceWeatherInstalled = () => table !== null;
 
 // Moderate activity, for dates outside the table.
-export const MEAN_ACTIVITY = { f107: 150, f107bar: 150, ap: 15 };
+const MEAN_ACTIVITY = { f107: 150, f107bar: 150, ap: 15 };
 
 // The activity for the upper atmosphere at ms (UTC): the previous day's
 // F10.7 (as MET takes it), the 81-day mean centred on the day, and the

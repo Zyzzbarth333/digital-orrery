@@ -64,4 +64,18 @@ ok('every tag equation parses, and every entry says what and where from', () => 
   }
 });
 
+// A single backslash in a JS string literal eats the command: '\text'
+// becomes a tab and 'ext', '\Delta' plain 'Delta'. Both still parse, as
+// text, so look for what they leave: control characters, and command names
+// with no backslash before them.
+ok('no tag equation lost a backslash to its string literal', () => {
+  const bare = /(?:^|[^\\A-Za-z])(Delta|delta|sqrt|frac|text|mu|varepsilon|left|right|cdot|quad|pi|ln)(?![A-Za-z])/;
+  for (const [k, e] of Object.entries(TAG_INFO)) {
+    for (const line of e.tex) {
+      assert.ok(![...line].some((ch) => ch.charCodeAt(0) < 0x20), `${k}: a control character (a lost backslash) in ${JSON.stringify(line)}`);
+      assert.doesNotMatch(line, bare, `${k}: a command without its backslash in ${JSON.stringify(line)}`);
+    }
+  }
+});
+
 console.log(`tex: ${n} passed`);

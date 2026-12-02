@@ -39,7 +39,6 @@
 //   craft      the app's craft: dryMass, fuel (kg at the start), area (m^2,
 //              sunlit), cr, isp (s, for the mass falling at the burns)
 
-const FT = 0.3048, MILE = 1.609344;
 
 // MESSENGER's cruise burns, from APL's Mission Design page (its DSM and TCM
 // tables and each burn's details): [name, start (UTC), seconds, engine,
@@ -312,4 +311,3 @@ export const MISSIONS = {
     checks: { burnPct: 1, burnMms: 10, burnDeg: 2, startS: 60, arcGain: 10, crFitPct: 30, piecesKm: 10, crAPct: 75, tiltDeg: 30, orbitPct: 5, flybyKm: 3, flybyKernelM: 20, flybyEndKm: 1, appEndKm: 15, appWorstKm: 500, appFlybyKm: 5, appAimedMps: 5 },
   },
 };
-export const FEET = FT, MILES = MILE;

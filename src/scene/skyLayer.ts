@@ -26,8 +26,8 @@ import { ScreenLines } from './screenLines';
 import { queued, readCounting } from '../browser/loadQueue.js';
 import { choose, decodeInfo, drawn, nameOf, searchNames, starTitle, type Candidate, type Constellation, type NameRow, type StarInfo, type StarNames } from './skyCatalogue';
 
-export const PICK_PX = 8;            // CSS px; a touch gets TOUCH_PX
-export const TOUCH_PX = 14;
+const PICK_PX = 8;            // CSS px; a touch gets TOUCH_PX
+const TOUCH_PX = 14;
 const GAP_PX = 5;                    // where a line stops short of its star
 const LINE_HALF_PX = 0.6;
 const LINE_ALPHA = 0.55;

@@ -14,9 +14,9 @@ import dns from 'node:dns';
 
 dns.setDefaultResultOrder('ipv4first');
 const API = 'https://ssd.jpl.nasa.gov/api/horizons.api';
-export const CHECK_NUMBERS = [1, 2, 3, 4, 7, 10, 15, 16, 31, 52, 65, 87, 88, 107, 511, 704, 21, 433, 50000, 90377, 90482, 136108, 136199, 136472, 225088];
+const CHECK_NUMBERS = [1, 2, 3, 4, 7, 10, 15, 16, 31, 52, 65, 87, 88, 107, 511, 704, 21, 433, 50000, 90377, 90482, 136108, 136199, 136472, 225088];
 // The same dates as c/sb_cheb.c's SPK reference (fixtures/asteroids_sb441.json).
-export const CHECK_DATES = [...Array.from({ length: 10 }, (_, k) => `${2000 + 5 * k}-01-01 12:00`), '2049-12-31 12:00'];
+const CHECK_DATES = [...Array.from({ length: 10 }, (_, k) => `${2000 + 5 * k}-01-01 12:00`), '2049-12-31 12:00'];
 
 const out = { source: 'JPL Horizons API, heliocentric (500@10) J2000 equatorial (FRAME) vectors, km, TDB', fetched: new Date().toISOString().slice(0, 10), bodies: {} };
 for (const n of CHECK_NUMBERS) {

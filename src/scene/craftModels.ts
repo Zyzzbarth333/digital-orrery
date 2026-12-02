@@ -46,7 +46,7 @@ type V3 = [number, number, number];
 const AU_KM = 1.495978707e8;
 const UNIT_KM = 1000;
 
-export interface StackPart { name: string; length: number; diameter: number; top?: number; finish: Finish; stage?: number; engine?: { length: number; exit: number; count: number; spread?: number }; skirt?: Finish; legs?: boolean; gridFins?: boolean }
+interface StackPart { name: string; length: number; diameter: number; top?: number; finish: Finish; stage?: number; engine?: { length: number; exit: number; count: number; spread?: number }; skirt?: Finish; legs?: boolean; gridFins?: boolean }
 export interface StackShape { key: string | null; published: boolean; total: number; span: number; parts: StackPart[]; est: string[] }
 
 export type CraftModelSpec =
@@ -80,9 +80,9 @@ const ORION = {
 };
 const CM_CONE_H = 2.6, CM_TOP_D = 2.0, TUNNEL_D = 1.4;
 
-export const ORION_NOTE = 'Drawn close up by NASA/JPL-Caltech\'s Artemis II model from NASA\'s Eyes on the Solar System: the crew module, the European Service Module and its four wings as flown, at the model\'s own size (the crew module 5.08 m across and 3.36 m high; NASA gives 5 m and 3.35 m). Its wings stay as modelled, about 20.9 m tip to tip where NASA gives 18.9 m, and do not turn to the Sun. Until the model has loaded, and if it cannot, a simple model at NASA\'s published sizes stands in.';
-export const CAPSULE_NOTE = 'Drawn close up as the crew module alone, from NASA/JPL-Caltech\'s Artemis II model (Eyes on the Solar System), heat shield first.';
-export const BOX_NOTE = 'Drawn close up as the box its attitude is sized for: 2 by 2 by 3 m, long along the thrust axis, with an engine bell aft.';
+const ORION_NOTE = 'Drawn close up by NASA/JPL-Caltech\'s Artemis II model from NASA\'s Eyes on the Solar System: the crew module, the European Service Module and its four wings as flown, at the model\'s own size (the crew module 5.08 m across and 3.36 m high; NASA gives 5 m and 3.35 m). Its wings stay as modelled, about 20.9 m tip to tip where NASA gives 18.9 m, and do not turn to the Sun. Until the model has loaded, and if it cannot, a simple model at NASA\'s published sizes stands in.';
+const CAPSULE_NOTE = 'Drawn close up as the crew module alone, from NASA/JPL-Caltech\'s Artemis II model (Eyes on the Solar System), heat shield first.';
+const BOX_NOTE = 'Drawn close up as the box its attitude is sized for: 2 by 2 by 3 m, long along the thrust axis, with an engine bell aft.';
 export const ATTITUDE_NOTE = {
   carried: 'Turned by its attitude, the engine aft.',
   orion: 'The app does not carry Orion\'s attitude: it is drawn nose along its velocity, and along the burn while one fires.',
@@ -90,11 +90,11 @@ export const ATTITUDE_NOTE = {
 };
 
 const SPAN: Record<'orion' | 'capsule' | 'box', number> = { orion: ORION.wingSpan, capsule: ORION.cmD, box: 3 };
-export function modelSpan(spec: CraftModelSpec): number {
+function modelSpan(spec: CraftModelSpec): number {
   return spec.kind === 'stack' ? spec.shape.span : spec.kind === 'probe' ? PROBE_MODELS[spec.key].span : spec.kind === 'cubesat' ? LICIACUBE.size[0] : SPAN[spec.kind];
 }
 // What the plate says of a stack's model.
-export function stackNote(shape: StackShape): string {
+function stackNote(shape: StackShape): string {
   if (shape.key === 'saturn-v') return 'Drawn close up by NASA\'s Saturn V model (NASA 3D Resources), stretched to the published 363 ft long and 33 ft across (it is 7 % longer for its width than the real one) and cut at the stages\' joints, each stage dropped as it separates. Until the model has loaded, a simple model at the published sizes stands in.';
   const est = shape.est.length ? ` Not published, and worked out: ${shape.est.join('; ')}.` : '';
   return `Drawn close up as cylinders and cones at ${shape.published ? 'the published sizes' : 'sizes worked out from its stages'}, ${shape.total.toFixed(1)} m from its base to its nose, each stage dropped as it separates.${est} Fins, fairings' seams and the pad's tower are left out.`;
@@ -309,7 +309,7 @@ const parallel = (a: number[], b: number[]) => Math.abs(dot(a, b)) / (Math.hypot
 // A probe's axes: its Sun (or Earth) axis to the Sun (or Earth), its up
 // toward the ecliptic's north; while a burn fires on a model whose engine
 // is known, its thrust along the burn and its Sun axis as near the Sun.
-export function probeAxes(key: string, rEcl: V3, sunEcl: V3, earthEcl: V3, burn?: V3): [V3, V3, V3] {
+function probeAxes(key: string, rEcl: V3, sunEcl: V3, earthEcl: V3, burn?: V3): [V3, V3, V3] {
   const P = PROBE_MODELS[key], at = P.earth ? earthEcl : sunEcl;
   const T = [at[0] - rEcl[0], at[1] - rEcl[1], at[2] - rEcl[2]], N = [0, 0, 1];
   if (burn && P.thrust) {

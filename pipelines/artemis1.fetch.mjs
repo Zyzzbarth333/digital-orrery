@@ -30,7 +30,7 @@ import fs from 'node:fs';
 import dns from 'node:dns';
 import { createState, advance } from '@digital-orrery/physics/nbody.js';
 import { solarSystemBodies } from '@digital-orrery/physics/bodies.js';
-import { KERNEL_EPOCH_MS, kernelSeconds, kernelMs } from '@digital-orrery/physics/kernelHost.js';
+import { KERNEL_EPOCH_MS, kernelSeconds } from '@digital-orrery/physics/kernelHost.js';
 import { helioStateEqj } from '@digital-orrery/physics/ephemeris.js';
 import { norm } from '@digital-orrery/physics/vec.js';
 
@@ -43,7 +43,7 @@ fs.mkdirSync(CACHE, { recursive: true });
 // sampled every 5 s: the outbound correction (16 Nov), the outbound powered
 // flyby (21 Nov), DRO insertion (25 Nov), the DRO maintenance burn
 // (30 Nov), DRO departure (1 Dec) and the return powered flyby (5 Dec).
-export const BURN_WINDOWS = [
+const BURN_WINDOWS = [
   ['2022-11-16 14:25', '2022-11-16 14:45'], ['2022-11-21 12:30', '2022-11-21 13:00'],
   ['2022-11-25 21:45', '2022-11-25 22:05'], ['2022-11-30 21:45', '2022-11-30 22:05'],
   ['2022-12-01 21:45', '2022-12-01 22:05'], ['2022-12-05 16:30', '2022-12-05 17:00'],

@@ -149,7 +149,7 @@ export function impactWhy(sol, flight) {
 // than 50 km off the plan; 'corrections', past 250 m/s or a tenth of the
 // plan's delta-v, where the plan and the n-body flight disagree too much
 // to trust the plan's delta-v; else 'go'. { state, body, worst, corr }.
-export const MISS_KM = 50;
+const MISS_KM = 50;
 export function flightVerdict(sol, flight) {
   const arrivals = flight?.arrivals ?? [];
   const worst = Math.max(0, ...arrivals.map((a) => a.missKm));

@@ -71,7 +71,7 @@ export class LandingSiteLayer {
   private tmp = new THREE.Vector3();
   onPick: (key: string) => void = () => {};
 
-  constructor(private overlay: HTMLElement) {
+  constructor(overlay: HTMLElement) {
     for (const s of DRAWN) {
       const el = document.createElement('div');
       el.className = `body-marker site ${s.kind}`;
@@ -152,7 +152,7 @@ export class LandingSiteLayer {
 }
 
 // What a marker's title calls each kind.
-export const KIND_TITLE: Record<LandingSite['kind'], string> = {
+const KIND_TITLE: Record<LandingSite['kind'], string> = {
   crewed: 'crewed landing', lander: 'lander', rover: 'where its rover stopped', crash: 'where it crashed',
   estimate: 'estimated place (not found)', impact: 'where it struck, on purpose', entry: 'where it entered the atmosphere',
   touch: 'where it touched the surface',

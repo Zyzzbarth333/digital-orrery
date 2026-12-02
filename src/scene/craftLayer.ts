@@ -67,7 +67,7 @@ export interface CraftView {
 interface Drawn { conic: THREE.Line; trail: THREE.Line; near: THREE.Line; nearTrail: THREE.Line; flown: THREE.Line | null; marker: HTMLDivElement; att: SVGSVGElement | null; version: number }
 
 // Within this distance of the camera a craft's attitude is drawn.
-export const ATTITUDE_RANGE_KM = 50000;
+const ATTITUDE_RANGE_KM = 50000;
 // The close-up lines are drawn within this share of the craft's distance
 // from its primary. There the uniform conic's chords (sag up to 7.5e-5 of
 // that distance) would be about a pixel off the craft.

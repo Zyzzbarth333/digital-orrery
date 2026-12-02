@@ -51,7 +51,7 @@ function publish(next: MarsDustInfo | null): void {
 // not at those regions' (1.68 times it), so the disc keeps its albedo.
 export const DUST_COLOUR: [number, number, number] = [1.3975, 0.8961, 0.8587];
 
-export const MAX_SOLS_PER_S = 10;
+const MAX_SOLS_PER_S = 10;
 const SOL_MS = 88775.244147e3;
 const KEEP = 32;
 

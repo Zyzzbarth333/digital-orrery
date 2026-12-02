@@ -1,0 +1,51 @@
+{
+  "$schema": "https://unpkg.com/knip@6.45.1/schema.json",
+  "workspaces": {
+    ".": {
+      "entry": [
+        "src/app/main.tsx",
+        "src/**/*.worker.{js,ts}",
+        "src/**/*.test.mjs",
+        "scripts/*.{mjs,js,tsx}",
+        "scripts/lib/*.test.mjs",
+        "pipelines/*.mjs",
+        "validation/*.mjs",
+        "validation/browser/*.mjs",
+        "validation/browser/shims/*.mjs"
+      ],
+      "project": [
+        "src/**/*.{js,mjs,ts,tsx}",
+        "scripts/**/*.{js,mjs,tsx}",
+        "pipelines/**/*.mjs",
+        "validation/**/*.mjs"
+      ]
+    },
+    "packages/physics": {
+      "entry": [
+        "src/**/*.test.mjs",
+        "src/**/*bench.mjs"
+      ],
+      "project": [
+        "src/**/*.{js,mjs}"
+      ]
+    }
+  },
+  "ignore": [
+    "src/app/remember.d.ts",
+    "validation/browser/shims/**"
+  ],
+  "ignoreBinaries": [
+    "cmake",
+    "java",
+    "javac",
+    "nvidia-smi",
+    "ffmpeg",
+    "flock",
+    "openssl"
+  ],
+  "includeEntryExports": true,
+  "rules": {
+    "exports": "warn",
+    "types": "warn"
+  }
+}

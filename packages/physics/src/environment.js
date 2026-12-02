@@ -57,9 +57,9 @@ import { makeEntryGuidance, liftDirection, chuteArea, chuteHeights, heightAbove,
 
 export const AU = 149597870.7;                 // km
 export const EARTH_ROTATION = 7.2921158553e-5;  // rad/s, sidereal (IERS)
-export const MOON_ROTATION = 2 * Math.PI / (27.321661 * 86400);   // rad/s, sidereal month
+const MOON_ROTATION = 2 * Math.PI / (27.321661 * 86400);   // rad/s, sidereal month
 export const SOLAR_PRESSURE = 1361 / 299792458; // N/m^2 at 1 AU (IAU 2015 B3 nominal irradiance)
-export const SUN_RADIUS = 695700;              // km (IAU 2015 B3)
+const SUN_RADIUS = 695700;              // km (IAU 2015 B3)
 
 // sunVisible: the fraction of the Sun's disc seen past one sphere (discs.js).
 import { sunVisible } from './discs.js';
@@ -127,7 +127,7 @@ export function earthFixedAt(epochMs, opts = {}) {
 //                     Pbar_nm(sin lat_j) exp(-i m lon_j)
 // k_nm: the anelastic nominal values of IERS Table 6.3 (complex for n = 2,
 // m > 0) and its elastic values for n = 3 (0.093, and 0.094 for m = 3). Returns { C, S } as [n][m] arrays.
-export const LOVE = { 2: [[0.30190, 0], [0.29830, -0.00144], [0.30102, -0.00130]], 3: [[0.093, 0], [0.093, 0], [0.093, 0], [0.094, 0]] };
+const LOVE = { 2: [[0.30190, 0], [0.29830, -0.00144], [0.30102, -0.00130]], 3: [[0.093, 0], [0.093, 0], [0.093, 0], [0.094, 0]] };
 const TIDE_NORM = [null, null, [0, 1, 2].map((m) => normFactor(2, m)), [0, 1, 2, 3].map((m) => normFactor(3, m))];
 export function solidTide(ps, ratios, R) {
   const C = [[], [], [0, 0, 0], [0, 0, 0, 0]], S = [[], [], [0, 0, 0], [0, 0, 0, 0]];
@@ -158,12 +158,12 @@ export function solidTide(ps, ratios, R) {
 
 // The Earth's spin angular momentum per unit mass, for the Lense-Thirring
 // term: 9.8e8 m^2/s (IERS Conventions 2010, section 10.3), in km^2/s.
-export const EARTH_SPIN_J = 980;
+const EARTH_SPIN_J = 980;
 
 // Schwarzschild: a = mu / (c^2 r^3) [ (4 mu / r - v^2) r + 4 (r.v) v ] for r
 // and v relative to the body (IERS 2010 eq. 10.12, beta = gamma = 1). Adds
 // into out.
-export function schwarzschild(mu, x, y, z, vx, vy, vz, out) {
+function schwarzschild(mu, x, y, z, vx, vy, vz, out) {
   const r2 = x * x + y * y + z * z, r = Math.sqrt(r2), c2 = LIGHT * LIGHT;
   const k = mu / (c2 * r2 * r), a = 4 * mu / r - (vx * vx + vy * vy + vz * vz), b = 4 * (x * vx + y * vy + z * vz);
   out[0] += k * (a * x + b * vx); out[1] += k * (a * y + b * vy); out[2] += k * (a * z + b * vz);
@@ -171,7 +171,7 @@ export function schwarzschild(mu, x, y, z, vx, vy, vz, out) {
 
 // Mercury's and Venus's fields, and the degree each is flown to by default.
 const PLANET_FIELD = { mercury: { field: JGMESS160A, frame: MERCURY_FRAME }, venus: { field: MGNP180U, frame: VENUS_FRAME } };
-export const PLANET_DEGREE = { mercury: 20, venus: 20 };
+const PLANET_DEGREE = { mercury: 20, venus: 20 };
 
 // A body-fixed frame from its pole (RA a0, Dec d0) and prime meridian W, as
 // the IAU defines them (Archinal et al. 2018): X toward W along the

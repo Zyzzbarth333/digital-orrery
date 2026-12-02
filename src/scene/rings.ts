@@ -357,7 +357,7 @@ const HALO_TOTAL = 2 * haloK(HALO_ZMAX);
 // (python/textures/lorri.py; setMainShape); until that file loads, and
 // without it, the shape is the bright outer annulus as a step, twice as
 // deep over the outer 800 km, keeping the mean the table's.
-export const MAIN_SHELLS = 14;
+const MAIN_SHELLS = 14;
 const MAIN_STEP = (J.main.outer - J.main.inner) / MAIN_SHELLS;
 const MAIN_INNER = (J.main.outer - J.main.inner) / (J.main.outer - J.main.inner + J.main.annulus);
 function stepShape(): number[] {

@@ -91,7 +91,11 @@ export function PlotTable({ store, clock, mission, onFlown }: { store: JourneySt
       if (back?.isConnected) back.focus();
     };
   }, []);
-  useEffect(() => { if (j.waypoints.length && sol.ok && (store.profilesFor !== store.version || store.kernel.forVersion !== store.version)) { const t = setTimeout(() => store.check(), 400); return () => clearTimeout(t); } }, [store.version]);
+  useEffect(() => {
+    if (!j.waypoints.length || !sol.ok || (store.profilesFor === store.version && store.kernel.forVersion === store.version)) return undefined;
+    const t = setTimeout(() => store.check(), 400);
+    return () => clearTimeout(t);
+  }, [store.version]);
 
   return (
     <div className="plot-table" role="dialog" aria-modal="true" aria-labelledby="plot-title" ref={dialog} tabIndex={-1}>
@@ -112,7 +116,7 @@ export function PlotTable({ store, clock, mission, onFlown }: { store: JourneySt
       {station === 'plot' && <>
         <div className="plot-body" id="station-plot" role="tabpanel" aria-labelledby="station-tab-plot">
           <aside className="plot-left">
-            <JourneyPanel store={store} clock={clock} mission={mission} onFlown={(id) => { store.setPlotOpen(false); onFlown(id); }} inTable />
+            <JourneyPanel store={store} clock={clock} mission={mission} onFlown={(id) => { store.setPlotOpen(false); onFlown(id); }} />
             <details className="porkchop-details" open={!!store.autoPlan}>
               <summary>One leg from Earth: the porkchop and NASA's list</summary>
               <PorkchopPanel clock={clock} mission={mission} onFlown={(id) => { store.setPlotOpen(false); onFlown(id); }} autoPlan={store.autoPlan} />
@@ -279,7 +283,7 @@ function Scope({ store, cursor }: { store: JourneyStore; cursor: number }) {
       g.strokeStyle = m.kind === 'capture' || m.kind === 'land' ? KEY : PH; g.lineWidth = sel ? 2.5 : 1.5;
       g.strokeRect(q[0] - 7, q[1] - 7, 14, 14);
       if (m.kind === 'node') { g.save(); g.translate(q[0], q[1]); g.rotate(Math.PI / 4); g.strokeRect(-3.5, -3.5, 7, 7); g.restore(); }
-      if (sel && m.frame) drawTabs(g, m, q, P, frameAt, DIM, KEY);
+      if (sel && m.frame) drawTabs(g, m, q, P, frameAt, KEY);
     }
     // Where the tabs are, for tests and tools that drive the scope.
     c.dataset.tabs = JSON.stringify(tabs.current.map((t) => ({ label: t.label, x: Math.round(t.at[0]), y: Math.round(t.at[1]) })));
@@ -287,7 +291,7 @@ function Scope({ store, cursor }: { store: JourneyStore; cursor: number }) {
 
   // The tabs on the selected node: P and R along their directions on the
   // scope, N to the side (the scope looks down on the plane).
-  function drawTabs(g: CanvasRenderingContext2D, m: JourneyMarkView, q: P2, P: (p: number[]) => P2, at: typeof frameAt, DIM: string, KEY: string) {
+  function drawTabs(g: CanvasRenderingContext2D, m: JourneyMarkView, q: P2, P: (p: number[]) => P2, at: typeof frameAt, KEY: string) {
     const base = at(m.central, m.at, m.ms), F = m.frame!;
     const dirOf = (d: number[]): P2 => { const e = 1e-3 * Math.max(1e5, Math.hypot(base[0], base[1])); const b = P([base[0] + d[0] * e, base[1] + d[1] * e, base[2]]); const n = Math.hypot(b[0] - q[0], b[1] - q[1]) || 1; return [(b[0] - q[0]) / n, (b[1] - q[1]) / n]; };
     const T = dirOf(F.T), R = dirOf(F.R), side: P2 = [-T[1], T[0]];

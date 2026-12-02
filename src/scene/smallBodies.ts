@@ -71,7 +71,7 @@ export interface SearchHit { j: number; des: string; label: string; kind: string
 
 // How a body found by search is named: "433 Eros", "1P/Halley",
 // "PANSTARRS (C/2026 P4)", or its designation alone.
-export function displayName(des: string, name: string): string {
+function displayName(des: string, name: string): string {
   if (!name) return des;
   if (/^\d+$/.test(des)) return `${des} ${name}`;
   if (/^\d+[A-Z]$/.test(des)) return `${des}/${name}`;

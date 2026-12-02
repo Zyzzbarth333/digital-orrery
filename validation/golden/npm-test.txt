@@ -10,7 +10,8 @@ ok 1 plain text of common forms
 ok 2 MathML structure
 ok 3 unknown commands and bad groups throw
 ok 4 every tag equation parses, and every entry says what and where from
-tex: 4 passed
+ok 5 no tag equation lost a backslash to its string literal
+tex: 5 passed
 
 >>> node src/scene/ktx2.test.mjs
    22 ETC1S, 17 UASTC

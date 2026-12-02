@@ -2,26 +2,34 @@
   "name": "digital-orrery",
   "private": true,
   "version": "0.2.0",
-  "engines": { "node": ">=22.12.0" },
+  "engines": {
+    "node": ">=22.12.0"
+  },
   "type": "module",
-  "workspaces": ["packages/*"],
+  "workspaces": [
+    "packages/*"
+  ],
   "scripts": {
     "dev": "vite",
     "build": "vite build",
     "preview": "vite preview",
     "test": "node scripts/test.mjs",
     "typecheck": "tsc -p tsconfig.json",
+    "knip": "knip",
+    "lint": "oxlint",
     "data": "node scripts/data.mjs",
     "data:manifest": "node pipelines/manifest.build.mjs",
     "data:publish": "node scripts/data-publish.mjs",
     "golden": "node validation/golden.mjs",
     "golden:record": "node validation/golden.mjs --record",
+    "golden:browser": "node validation/browser/gate.mjs",
     "bench": "node packages/physics/src/bench.mjs",
     "bench:attitude": "node packages/physics/src/attitude.bench.mjs",
     "bench:frames": "node --experimental-websocket scripts/bench-frames.mjs",
     "bench:textures": "node --experimental-websocket scripts/bench-textures.mjs",
     "bench:soak": "node --experimental-websocket scripts/bench-soak.mjs",
     "bench:load": "node --experimental-websocket scripts/bench-load.mjs",
+    "check:remedy": "node scripts/check-remedy.mjs",
     "validate:artemis2": "node validation/artemis2.validate.mjs && node validation/artemis1.validate.mjs",
     "validate:missions": "node validation/missions.validate.mjs",
     "build:missions": "node pipelines/missions.build.mjs",
@@ -54,6 +62,8 @@
     "@types/react-dom": "^19.3.0",
     "@types/three": "^0.187.0",
     "@vitejs/plugin-react": "^6.3.0",
+    "knip": "6.45.1",
+    "oxlint": "1.94.0",
     "typescript": "^7.0.2",
     "vite": "^8.4.0"
   },
@@ -63,10 +73,8 @@
     "@fontsource/b612-mono": "^5.3.0",
     "@fontsource/michroma": "^5.3.0",
     "astronomy-engine": "^2.1.19",
-    "lucide-react": "^1.83.0",
     "react": "^19.3.1",
     "react-dom": "^19.3.1",
-    "satellite.js": "7.2.0",
     "three": "^0.187.0"
   }
 }

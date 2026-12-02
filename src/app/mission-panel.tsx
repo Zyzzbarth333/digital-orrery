@@ -140,6 +140,9 @@ export function MissionPanel({ clock, mission, onFocusCraft }: { clock: SimClock
     // The player's fuel against the mass now (a real mission's own burns
     // have drawn the dry mass down).
     const dvLeft = c.ve * Math.log(c.mass / (c.mass - c.fuel));
+    // The rows are [label, value, tag] tuples, rendered once below with a key
+    // each, so the elements inside them need none.
+    /* oxlint-disable react/jsx-key */
     const rows: [string, React.ReactNode, React.ReactNode][] = [
       ['Motion', 'Integrated', <SourceTag src="kernel" info="kernel-motion" detail="not on a fixed track like the planets" />],
       ['About', P ? P.name : 'Sun', <SourceTag src="kernel" info="soi" />],

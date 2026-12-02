@@ -71,7 +71,7 @@ const E = [71 / 57600, 0, -71 / 16695, 71 / 1920, -17253 / 339200, 22 / 525, -1 
 export const DP45 = { C, A, E };
 
 export const ENCKE_IN = 1e-5;
-export const ENCKE_OUT = 3e-5;
+const ENCKE_OUT = 3e-5;
 const RECTIFY = 1e-4;
 // Math.hypot is several times slower than this in V8, and runs per stage.
 const len3 = (x, y, z) => Math.sqrt(x * x + y * y + z * z);

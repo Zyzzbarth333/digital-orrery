@@ -356,7 +356,7 @@ function lerp(pts) {
 
 // A stable rocket's axis follows its velocity through the air with a lag:
 // 0.1 s, as the airbrakes project's point-mass truth model takes it.
-export const TURN_LAG = 0.1;
+const TURN_LAG = 0.1;
 
 // Flies a vehicle from vehicleFromOrk with ascent(): from its pad, up its
 // launch rod, then along its velocity through the air, into the

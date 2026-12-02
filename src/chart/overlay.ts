@@ -15,14 +15,14 @@ import type { Viewport } from './ChartRenderer';
 import type { Sheet } from './sheets';
 
 const D = Math.PI / 180;
-export const INK = '#1d1b16', HALO = 'rgba(233, 227, 214, 0.88)', ENGRAVE = '#70220d', PAPER = '#e9e3d6';
+const INK = '#1d1b16', HALO = 'rgba(233, 227, 214, 0.88)', ENGRAVE = '#70220d', PAPER = '#e9e3d6';
 // The tracks as the 3D view draws them: a satellite's pale amber, its pass
 // and place bright amber; the console's craft amber, as its conic is.
 const AMBER = '#ffb22e', PALE = '#ecd9b0', TRACK_EDGE = '#121110';
 
 export interface Feature { name: string; type: string; lat: number; lon: number; diamKm: number; id: number }   // lat, lon rad
-export interface SiteMark { key: string; name: string; lat: number; lon: number; kind: string }
-export interface PadMark { key: string; name: string; pad: string; lat: number; lon: number }
+interface SiteMark { key: string; name: string; lat: number; lon: number; kind: string }
+interface PadMark { key: string; name: string; pad: string; lat: number; lon: number }
 // A ground track (lat, lon rad): solid to nowIndex, dashed ahead. impact:
 // where a craft's two-body orbit meets the ground.
 export interface Track { kind: 'sat' | 'craft'; line: [number, number][]; nowIndex: number; pass: [number, number][] | null; place: [number, number] | null; name: string; impact: [number, number] | null }

@@ -27,14 +27,14 @@
 import * as THREE from 'three';
 
 // Linear sRGB of the Sun's chromaticity, luminance 1.
-export const SUN_RGB: [number, number, number] = [1.097, 0.977, 0.943];
-export const SUN_DISC_RADIANCE = 46000;          // mean, relative to white lit at 1 AU
+const SUN_RGB: [number, number, number] = [1.097, 0.977, 0.943];
+const SUN_DISC_RADIANCE = 46000;          // mean, relative to white lit at 1 AU
 const LIMB_MEAN = 0.3 + 0.93 * (2 / 3) - 0.23 * 0.5;   // disc average of the law above
 // The glare's point-spread function (header): white out to about 0.4 deg
 // at the exposure for the camera's own sunlight, 10 % of white at 1.2 deg,
 // 1 % at 4 deg. In all, about 0.1 % of the Sun's light is scattered.
-export const GLARE_A = 0.15;                     // deg^2
-export const GLARE_B = 0.005;                    // deg
+const GLARE_A = 0.15;                     // deg^2
+const GLARE_B = 0.005;                    // deg
 
 const discVertex = /* glsl */ `
 #include <common>

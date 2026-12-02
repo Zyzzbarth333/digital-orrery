@@ -40,12 +40,12 @@ export const MAX_OCCLUDERS = 4;
 
 // visibleFraction(a, b, c), the overlap of the Sun's disc and a body's (shadowGlsl.ts).
 export { VISIBLE_FRACTION };
-export const UMBRA_N = 24;           // heights in the refracted light's table
+const UMBRA_N = 24;           // heights in the refracted light's table
 // The refracted light in a planet's shadow is about 1/3000 of sunlight at
 // the centre of the Earth's at the Moon (umbra.js), which a view exposed
 // for sunlit bodies would draw black; it is drawn this many times brighter,
 // a display level like the city lights', so its colour shows.
-export const UMBRA_GAIN = 200;
+const UMBRA_GAIN = 200;
 
 // Sunlight refracted into an occluder's shadow (physics/umbra.js): at a
 // point L radii behind the planet and rho off the axis, rays from the near
@@ -53,7 +53,7 @@ export const UMBRA_GAIN = 200;
 // T(h) H / (rho L delta) of direct sunlight, T from the table by the
 // tangent height h whose bend is delta. Worked in the occluder's unit
 // sphere frame, as ELLIPSOID_SHADOW is. Needs the umbra uniforms.
-export const UMBRA_LIGHT = /* glsl */ `
+const UMBRA_LIGHT = /* glsl */ `
 #define UMBRA_N ${UMBRA_N}
 #define UMBRA_D0 ${DEFLECTION_GROUND_RAD.toFixed(7)}
 #define UMBRA_HKM ${REFRACTIVITY_SCALE_KM.toFixed(1)}

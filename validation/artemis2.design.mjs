@@ -46,7 +46,7 @@ import { ORION_ENGINE } from '@digital-orrery/physics/orion.js';
 import { bodyAxesEqj } from '@digital-orrery/physics/orientation.js';
 import { lambert, propagate } from '@digital-orrery/physics/orbital.js';
 import {
-  rows, fineRows, nearRows, sys, kt, sub, add, norm, dot, cross, unit, helioOf, geocentric, closest, vnb,
+  rows, fineRows, nearRows, sys, kt, sub, norm, dot, cross, unit, helioOf, geocentric, closest, vnb,
 } from './artemis2.lib.mjs';
 
 const FT = 0.3048, MI = 1.609344, G0 = 9.80665;
@@ -55,7 +55,7 @@ export const TARGETS = {
   eiAltKm: 121.92, eiMs: Date.parse('2026-04-10T23:53:00Z'),
   planDvKms: 1274 * FT / 1000, planSeconds: 349, planIgnitionMs: Date.parse('2026-04-02T23:49:00Z'),
 };
-export const ENGINE = ORION_ENGINE;
+const ENGINE = ORION_ENGINE;
 const VE = ENGINE.isp * G0 / 1000, MDOT = ENGINE.thrustN / (ENGINE.isp * G0);
 export const MASS0 = MDOT * TARGETS.planSeconds / (1 - Math.exp(-TARGETS.planDvKms / VE));
 const R_MOON = 1737.4, MU_M = 4902.80, MU_E = 398600.4355, END = Date.parse('2026-04-11T03:00:00Z');
@@ -72,7 +72,7 @@ const moonGeo = (ms) => { const m = helioStateEqj('moon', new Date(ms)), e = hel
 // The injection burn as the kernel flies it: dv [prograde, in-plane,
 // normal] km/s, held in the orbital frame about Earth, at full thrust on the
 // rocket equation from ignition until it is delivered.
-export function burnOptions(dv, ignitionMs) {
+function burnOptions(dv, ignitionMs) {
   const mag = norm(dv), dir = dv.map((x) => x / mag), seconds = (MASS0 / MDOT) * (1 - Math.exp(-mag / VE));
   const t0 = kt(ignitionMs), t1 = t0 + seconds, vb = [0, 0, 0];
   const E = sys.bodiesAt(t0).find((b) => b.key === 'earth');
@@ -162,7 +162,7 @@ function newton3(x, f, tol, maxIt = 40) {
 // entry: which member of the free-return family to take: { by: 'time' }
 // (entry interface at NASA's time) or { by: 'fpa', deg } (at a published
 // flight-path angle; the entry time is then a result to compare).
-export function designFor(ignitionMs, seed = null, entry = { by: 'time' }) {
+function designFor(ignitionMs, seed = null, entry = { by: 'time' }) {
   let x = seed?.dv;
   if (!x) {
     const tMid = ignitionMs + TARGETS.planSeconds * 500;
@@ -236,7 +236,7 @@ export function surface(ms, r, v) {
 }
 
 // How the design compares with the flown trajectory.
-export function compareWithFlown(d) {
+function compareWithFlown(d) {
   const merged = new Map();
   for (const p of [...rows, ...nearRows, ...fineRows]) merged.set(p.ms, p);
   const flown = [...merged.values()].sort((a, b) => a.ms - b.ms);
@@ -267,7 +267,7 @@ export function compareWithFlown(d) {
   };
 }
 
-export const FLOWN_ENTRY_FPA = -5.919;    // deg, the BET carried down to 121.92 km
+const FLOWN_ENTRY_FPA = -5.919;    // deg, the BET carried down to 121.92 km
 
 if (import.meta.url === `file://${process.argv[1]}` && process.argv.includes('--flown-entry-angle')) {
   const { best, tried } = design({ by: 'fpa', deg: FLOWN_ENTRY_FPA });

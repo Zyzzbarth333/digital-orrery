@@ -124,7 +124,7 @@ export function exactOrbit(pdes, jd) {
 
 // Elliptic elements of heliocentric r (au), v (au/day) at jd, M carried back
 // to SB_EPOCH_JD.
-export function elementsOf(r, v, jd) {
+function elementsOf(r, v, jd) {
   const mu = K * K;
   const rn = Math.hypot(...r), v2 = v[0] ** 2 + v[1] ** 2 + v[2] ** 2, rv = r[0] * v[0] + r[1] * v[1] + r[2] * v[2];
   const h = [r[1] * v[2] - r[2] * v[1], r[2] * v[0] - r[0] * v[2], r[0] * v[1] - r[1] * v[0]], hn = Math.hypot(...h);

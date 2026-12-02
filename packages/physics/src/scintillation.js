@@ -38,8 +38,6 @@ export function hv57(h) {
 // The integral of Cn^2(h) (h - h0)^p dh from the observer at h0 up, by
 // Simpson's rule: 1 m steps over the first 2 km (where the ground layer
 // lives), then 10 m steps to 30 km.
-export function turbulenceMoment(h0, p) { return simpson(h0, p); }
-
 function simpson(h0, p) {
   const spans = [[h0, Math.min(TOP, h0 + 2000), 2000], [Math.min(TOP, h0 + 2000), TOP, 2800]];
   let total = 0;
@@ -81,7 +79,7 @@ export function scintillationIndex(sR2) {
 
 // The effective distance (m) to the turbulence that makes the twinkling:
 // the mean of (h - h0) weighted as the Rytov integral weights it.
-export function turbulenceDistance(h0) {
+function turbulenceDistance(h0) {
   const m = simpson(h0, 5 / 6);
   return m > 0 ? simpson(h0, 11 / 6) / m : 0;
 }
@@ -104,7 +102,7 @@ export function edlenRefractivity(lambdaUm) {
 //          turbulence over a Fresnel zone, (n_b - n_r) L / r_F (x sqrt(sec)
 //          tan): past 1 their twinkling no longer matches, and bright stars
 //          low in the sky flicker in colour (Dravins et al. 1997, part II).
-export const EYE_T = 0.1;
+const EYE_T = 0.1;
 export function twinkleAt(h0) {
   if (h0 >= TOP) return { R0: 0, tau: 0, disp: 0 };
   const L = turbulenceDistance(h0), rF = Math.sqrt(LAMBDA * L);

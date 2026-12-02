@@ -48,7 +48,7 @@ const J2_SOURCE: Partial<Record<BodyKey, string>> = {
   jupiter: 'Juno (Durante et al. 2020)', saturn: 'Cassini Grand Finale (Iess et al. 2019)',
   uranus: 'Jacobson 2014', neptune: 'Jacobson 2009',
 };
-export const FIELD_BODIES: BodyKey[] = ['earth', 'moon', ...(Object.keys(J2_SOURCE) as BodyKey[])];
+const FIELD_BODIES: BodyKey[] = ['earth', 'moon', ...(Object.keys(J2_SOURCE) as BodyKey[])];
 
 const vertex = /* glsl */ `
 #include <common>

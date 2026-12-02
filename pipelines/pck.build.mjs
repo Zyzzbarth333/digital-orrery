@@ -26,7 +26,7 @@ import { MOON_DATA } from '@digital-orrery/physics/moons.data.js';
 const SRC = process.argv[2] ?? new URL('../python/data/kernels/pck/pck00011_n0066.tpc', import.meta.url).pathname;
 const OUT = new URL('../packages/physics/src/pck.data.js', import.meta.url);
 
-export function parseTextKernel(text) {
+function parseTextKernel(text) {
   const pool = {};
   let data = false;
   let body = '';

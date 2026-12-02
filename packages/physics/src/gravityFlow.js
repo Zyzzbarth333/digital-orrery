@@ -93,7 +93,7 @@ export function effectiveAccel(p, F, out = [0, 0, 0]) {
   return out;
 }
 
-export function effectivePotential(p, F) {
+function effectivePotential(p, F) {
   const q = radial(p, F);
   return fieldPotential(p, [F.P, F.S]) - 0.5 * F.n2 * (q[0] * q[0] + q[1] * q[1] + q[2] * q[2]);
 }
@@ -102,7 +102,7 @@ export function effectivePotential(p, F) {
 // (G(M + m) = d = 1): C = -2 Phi d / G(M + m). Bounded orbits of energy C
 // stay where C(p) > C; the curves C(p) = C(L1), C(L2), C(L3) are the
 // zero-velocity curves that open the necks at each point.
-export const jacobi = (p, F) => (-2 * effectivePotential(p, F) * F.sep) / F.gm;
+const jacobi = (p, F) => (-2 * effectivePotential(p, F) * F.sep) / F.gm;
 
 // The five points of the pair (gravityGuides.js) and the Jacobi constant
 // at each: C1 > C2 > C3 > C4 = C5 for a small mass ratio.

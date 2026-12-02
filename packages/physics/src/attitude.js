@@ -79,16 +79,16 @@ import { quatMul, quatConj, quatNormalize, quatToMatrix, matrixToQuat, matVec, m
 import { dot, cross, norm, unit } from './vec.js';
 
 export const CONTROL_PERIOD = 0.1;     // s, the controller's sample time
-export const POSITION_TIME = 0.4;      // s, T_p: the final approach's time constant (critically damped with the 0.1 s sampling)
-export const BRAKE = 0.8;              // braking at 80 % of the torque limit's acceleration
-export const LOCK_ANGLE = 1e-4;        // rad (0.006 deg)
-export const LOCK_RATE = 2e-4;         // rad/s
-export const MAX_STEPS = 20000;        // a frame's attitude steps at most
+const POSITION_TIME = 0.4;      // s, T_p: the final approach's time constant (critically damped with the 0.1 s sampling)
+const BRAKE = 0.8;              // braking at 80 % of the torque limit's acceleration
+const LOCK_ANGLE = 1e-4;        // rad (0.006 deg)
+const LOCK_RATE = 2e-4;         // rad/s
+const MAX_STEPS = 20000;        // a frame's attitude steps at most
 
-export const MODES = ['off', 'inertial', 'prograde', 'retrograde', 'normal', 'antinormal', 'radial', 'antiradial', 'node'];
+const MODES = ['off', 'inertial', 'prograde', 'retrograde', 'normal', 'antinormal', 'radial', 'antiradial', 'node'];
 // Each pointing mode's direction as [prograde, in-plane, normal]
 // (vnbDirection's frame; in-plane is velocity x normal, outward).
-export const MODE_VNB = { prograde: [1, 0, 0], retrograde: [-1, 0, 0], radial: [0, 1, 0], antiradial: [0, -1, 0], normal: [0, 0, 1], antinormal: [0, 0, -1] };
+const MODE_VNB = { prograde: [1, 0, 0], retrograde: [-1, 0, 0], radial: [0, 1, 0], antiradial: [0, -1, 0], normal: [0, 0, 1], antinormal: [0, 0, -1] };
 
 
 // The orbital frame of relative r, v: V along the velocity, N the orbit
@@ -142,7 +142,7 @@ export function minSlewTime(theta, alpha, rateMax = Infinity) {
 
 // The controller's commanded turning rate (rad/s) at theta (rad) from the
 // target, braking at b (rad/s^2).
-export const brakeRate = (theta, b, rateMax) => Math.min(rateMax, Math.sqrt(2 * b * theta + (b * POSITION_TIME) ** 2) - b * POSITION_TIME);
+const brakeRate = (theta, b, rateMax) => Math.min(rateMax, Math.sqrt(2 * b * theta + (b * POSITION_TIME) ** 2) - b * POSITION_TIME);
 
 // The controller's own time (s) for a rest-to-rest turn of theta (rad)
 // about the body axis e, to within thetaEnd (rad) of the target: full

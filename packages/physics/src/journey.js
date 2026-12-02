@@ -57,7 +57,7 @@ const Z = [0, 0, 1];
 
 // ---------------- bodies ----------------
 
-export const PLANET_KEYS = ['mercury', 'venus', 'earth', 'mars', 'jupiter', 'saturn', 'uranus', 'neptune'];
+const PLANET_KEYS = ['mercury', 'venus', 'earth', 'mars', 'jupiter', 'saturn', 'uranus', 'neptune'];
 // An atmosphere deep enough to land through (entry, then parachutes or
 // aerobraking, at no propulsive cost here) or to stop a landing on a giant.
 const ATMOSPHERE = new Set(['venus', 'earth', 'mars', 'jupiter', 'saturn', 'uranus', 'neptune', 'titan']);
@@ -231,13 +231,13 @@ const excessOut = (L) => (L?.ok ? (L.moonDep?.vinf ?? L.vinfDep) : null);
 // capture so that the turned plane holds the way out on the day (no extra
 // here), and beyond that, where the plane goes round many times, the
 // departure waits for the plane (up to 30 days) or burns out of it.
-export const PLANE_AIMED_DAYS = 30;
+const PLANE_AIMED_DAYS = 30;
 const PLANE_WAIT_DAYS = 30;
 // At the Moon the plane is priced for a stay of up to 120 days: beyond, the
 // eccentricity the field's odd degrees raise (which lunarPlane.js leaves
 // out) has grown to several hundredths, and many low orbits have fallen.
 // (It also bounds the window strip's work: a trial plane per date.)
-export const MOON_PLANE_MAX_DAYS = 120;
+const MOON_PLANE_MAX_DAYS = 120;
 // The Moon's field to degree 30 for the plane (lunarPlane.js): within 0.1
 // degree of the kernel's over 90 days where the eccentricity stays small;
 // degree 20, 0.25 degrees.
@@ -383,7 +383,7 @@ function moonPlaneContext(P, L, inLeg) {
 // stay), and where it falls or comes low, the lowest orbit 50 km higher
 // at a time (up to 400 km more) that holds the stay with MOON_LOW_KM to
 // spare (null if none does).
-export const MOON_STAY_MAX_DAYS = 365;
+const MOON_STAY_MAX_DAYS = 365;
 // The model's mean e is within 0.007 of the kernel's 100 km up (13 km of
 // periapsis), so a stay whose mean periapsis comes within 20 km of the
 // ground is flagged.

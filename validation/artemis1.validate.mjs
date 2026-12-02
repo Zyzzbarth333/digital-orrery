@@ -29,7 +29,7 @@ const fx = JSON.parse(fs.readFileSync(new URL('../packages/physics/src/fixtures/
 const row = (s) => ({ ms: Date.parse(s[0]), r: s.slice(1, 4), v: s.slice(4, 7) });
 const sub = (a, b) => [a[0] - b[0], a[1] - b[1], a[2] - b[2]];
 const hhmm = (ms) => new Date(ms).toISOString().slice(5, 19).replace('T', ' ');
-const FT = 0.3048, MILE = 1.609344, RE = 6378.137;
+const MILE = 1.609344, RE = 6378.137;
 const opts = { bodiesAt: sys.bodiesAt, muSun: sys.muSun, maxSteps: 1e7 };
 
 // Gravity alone from state a to time ms; geocentric result.

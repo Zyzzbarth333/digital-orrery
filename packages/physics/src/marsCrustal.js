@@ -15,9 +15,8 @@
 // A_m = sum_n (n + 1) (a/r)^(n+2) P_n^m g_nm and B_m likewise with h_nm,
 // then Br = sum_m A_m cos m phi + B_m sin m phi along the row.
 
-export const MARS_A = 3393.5;
 // The map's scale: asinh(Br / B0) / asinh(BMAX / B0) in 127 steps each way.
-export const BR_B0 = 50, BR_MAX = 12000;
+const BR_B0 = 50, BR_MAX = 12000;
 const SCALE = 127 / Math.asinh(BR_MAX / BR_B0);
 export const encodeBr = (nT) => Math.max(-127, Math.min(127, Math.round(Math.asinh(nT / BR_B0) * SCALE)));
 export const decodeBr = (v) => BR_B0 * Math.sinh(v / SCALE);

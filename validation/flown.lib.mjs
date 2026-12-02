@@ -23,16 +23,16 @@ export { dot, cross, norm, unit };
 
 dns.setDefaultResultOrder('ipv4first');
 const API = 'https://ssd.jpl.nasa.gov/api/horizons.api';
-export const CACHE_ROOT = `${process.env.HOME}/.cache/digital-orrery/missions`;
+const CACHE_ROOT = `${process.env.HOME}/.cache/digital-orrery/missions`;
 
 export const sys = solarSystemBodies({ epochMs: KERNEL_EPOCH_MS });
 export const kt = (ms) => kernelSeconds(new Date(ms));
 export const sub = (a, b) => [a[0] - b[0], a[1] - b[1], a[2] - b[2]];
 export const add = (a, b) => [a[0] + b[0], a[1] + b[1], a[2] + b[2]];
-export const opts = { bodiesAt: sys.bodiesAt, muSun: sys.muSun, maxSteps: 1e7 };
+const opts = { bodiesAt: sys.bodiesAt, muSun: sys.muSun, maxSteps: 1e7 };
 
 // Horizons' code for a centre the app knows.
-export const HORIZONS_CENTRE = { sun: '500@10', earth: '500@399', moon: '500@301', mercury: '500@199', venus: '500@299', mars: '500@499', jupiter: '500@599' };
+const HORIZONS_CENTRE = { sun: '500@10', earth: '500@399', moon: '500@301', mercury: '500@199', venus: '500@299', mars: '500@499', jupiter: '500@599' };
 
 // A body's heliocentric state in the app (the Sun is the origin: the
 // ephemeris's own 'sun' is the barycentre's offset, not this).
@@ -41,7 +41,7 @@ export function bodyState(key, ms) {
   return helioStateEqj(key, new Date(ms));
 }
 // A kernel state from a row about centre, and back.
-export function helioOf(p, centre) {
+function helioOf(p, centre) {
   const c = bodyState(centre, p.ms);
   return createState(add(p.r, c.r), add(p.v, c.v), kt(p.ms));
 }
@@ -59,14 +59,14 @@ export function coast(p, ms, centre, env = null, toCentre = centre) {
 
 // The local orbital frame about a body: prograde, in-plane (prograde x
 // normal) and the orbit normal, as realMission.js and craft.js steer.
-export function vnb(r, v) {
+function vnb(r, v) {
   const V = unit(v), N = unit(cross(r, v));
   return [V, cross(V, N), N];
 }
 
 // The rows of a Horizons vector table (CSV, JDUT first): [ISO UTC, x, y, z,
 // vx, vy, vz], km and km/s.
-export function parseHorizons(text) {
+function parseHorizons(text) {
   const i0 = text.indexOf('$$SOE'), i1 = text.indexOf('$$EOE');
   if (i0 < 0 || i1 < 0) throw new Error('not a Horizons vector table');
   return text.slice(i0 + 5, i1).trim().split('\n').map((line) => {
@@ -260,12 +260,12 @@ export function burnFromSamples(rows, centre, aboutKey, env = null, eqj = false,
 }
 
 // The state halfway between two samples h seconds apart, by cubic Hermite.
-export const hermiteMid = (a, b, h) => ({
+const hermiteMid = (a, b, h) => ({
   r: [0, 1, 2].map((k) => (a.r[k] + b.r[k]) / 2 + (a.v[k] - b.v[k]) * h / 8),
   v: [0, 1, 2].map((k) => 1.5 * (b.r[k] - a.r[k]) / h - (a.v[k] + b.v[k]) / 4),
 });
 // The orbital frame about body key, at a state about centre.
-export function frameAbout(key, p, ms, centre) {
+function frameAbout(key, p, ms, centre) {
   const B = bodyState(key, ms), C = bodyState(centre, ms);
   return vnb(sub(add(p.r, C.r), B.r), sub(add(p.v, C.v), B.v));
 }

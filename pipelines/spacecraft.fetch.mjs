@@ -37,12 +37,12 @@ const OUT = join(ROOT, 'public', 'data', 'spacecraft');
 const API = 'https://ssd.jpl.nasa.gov/api/horizons.api';
 const START = Date.UTC(2026, 0, 1), END = Date.UTC(2028, 0, 1);
 const DAY = 86400e3;
-export const TOL_KM = 2;
+const TOL_KM = 2;
 const FLYBY_KM = 2e6;
 
 // The centres: Horizons' code and GM (the planet's own where its moons are
 // separate, as bodies.js gives them).
-export const CENTRES = {
+const CENTRES = {
   sun: { naif: 10, mu: MU_SUN },
   mercury: { naif: 199, mu: bodyConstants('mercury').mu },
   venus: { naif: 299, mu: bodyConstants('venus').mu },

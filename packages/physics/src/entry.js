@@ -68,7 +68,7 @@ export function aeroAt(aero, mach) {
 // atmosphere to 86 km; above, upper(alt) if given (the kernel's own MET
 // densities for the date, environment.js), else an exponential of 6.5 km
 // scale height from 86 km.
-export function predictDensity(altKm, upper = null) {
+function predictDensity(altKm, upper = null) {
   if (altKm < 0) return standardAtmosphere(0).rho;
   if (altKm <= 86) return standardAtmosphere(altKm).rho;
   return upper ? upper(altKm) : 6.958e-6 * Math.exp(-(altKm - 86) / 6.5);

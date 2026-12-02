@@ -14,7 +14,7 @@ import { bodyConstants, MU_SUN, PLANET_GM as KERNEL_PLANET_GM } from '@digital-o
 import { MOON_DATA } from '@digital-orrery/physics/moons.data.js';
 import { RADII } from '@digital-orrery/physics/pck.data.js';
 
-export type PlanetKey =
+type PlanetKey =
   | 'sun' | 'mercury' | 'venus' | 'earth' | 'moon' | 'mars'
   | 'jupiter' | 'saturn' | 'uranus' | 'neptune' | 'pluto';
 // The moons of Mars to Pluto that JPL's satellite ephemerides carry, in

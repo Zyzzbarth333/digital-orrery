@@ -47,7 +47,7 @@ const DAY_MS = 86400e3;
 const sub = (a, b) => [a[0] - b[0], a[1] - b[1], a[2] - b[2]];
 
 export const injectionDv = (vinf, mu, rPark) => Math.sqrt(vinf * vinf + 2 * mu / rPark) - Math.sqrt(mu / rPark);
-export const captureToEscapeDv = (vinf, mu, rPeri) => Math.sqrt(vinf * vinf + 2 * mu / rPeri) - Math.sqrt(2 * mu / rPeri);
+const captureToEscapeDv = (vinf, mu, rPeri) => Math.sqrt(vinf * vinf + 2 * mu / rPeri) - Math.sqrt(2 * mu / rPeri);
 
 // One transfer: launch at depMs, arrive tofDays later. null if Lambert has
 // no solution.

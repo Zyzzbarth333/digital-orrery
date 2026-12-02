@@ -55,7 +55,7 @@ console.log('JourneyStore: a worker reply for an older version is dropped');
   s.edit(0, { stayDays: 5 });
   const v2 = s.version;
   s.check();
-  const [p2, w2] = workers.slice(-2);
+  const [, w2] = workers.slice(-2);
   check('an edit while the flight is under way stops that worker and asks a new one', v2 > v1 && w1.terminated && p1.terminated && w2 !== w1 && w2.posted.at(-1).forVersion === v2);
 
   w2.reply(flight(v2));

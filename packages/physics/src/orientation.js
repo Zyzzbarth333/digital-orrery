@@ -72,7 +72,7 @@ function axesFrom(a0, d0, W) {
 }
 
 // A pck00011 rotation model at d days TDB from J2000 -> [a0, d0, W] degrees.
-export function iauAngles(m, d) {
+function iauAngles(m, d) {
   const T = d / 36525;
   // pck00011 leaves out terms it does not need (Prometheus has no T^2).
   let a0 = m.ra[0] + m.ra[1] * T + (m.ra[2] ?? 0) * T * T;

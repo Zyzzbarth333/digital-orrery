@@ -54,7 +54,7 @@ const MODEL_OF: Record<number, ModelKind> = { 25544: 'iss', 48274: 'tiangong', 2
 export const modelOf = (id: number): ModelKind => MODEL_OF[id] ?? 'generic';
 // Each model's largest size, metres: the ISS's array wingspan, Tiangong's
 // lab wings tip to tip, Hubble's length, the stand-in's span.
-export const MODEL_SPAN_M: Record<ModelKind, number> = { iss: 109, tiangong: 56, hubble: 13.2, generic: 12 };
+const MODEL_SPAN_M: Record<ModelKind, number> = { iss: 109, tiangong: 56, hubble: 13.2, generic: 12 };
 export const MODEL_NOTE: Record<ModelKind, string> = {
   iss: 'Drawn close up by NASA/JPL-Caltech\'s ISS model from NASA\'s Eyes on the Earth, scaled to the 109 m across its arrays NASA gives (112 m as modelled). It shows the station of about 2020: Pirs where Nauka has been since July 2021, and none of Nauka, Prichal, the Bishop airlock or the roll-out arrays added since; its outside payloads come and go with the date, as Eyes shows them. Flown in its local vertical, local horizontal attitude (+XVV), each pair of wings turned on its alpha joint and each wing on its beta gimbal to face the Sun, as Eyes turns them; the radiators and the Russian segment\'s arrays stay as modelled. Until the model has loaded, a simple model at NASA\'s sizes stands in.',
   tiangong: 'No free model of Tiangong is published, so it is built in code at its designers\' published sizes (CAST): the 16.6 m Tianhe core along the flight direction and the 17.9 m Wentian and Mengtian labs at its two side ports, all 4.2 m across, in a T; each lab\'s two 27 m wings (over 110 m² each) at its far end, turned to the Sun. Tianhe\'s own smaller wings, moved to the labs, are left out. Its flight attitude is not published: it is drawn in the local vertical, local horizontal frame.',
@@ -204,7 +204,7 @@ function build(kind: ModelKind): Built {
 
 
 // The LVLH axes of a state (J2000 km, km/s): x ram, y = z x x, z nadir.
-export function lvlhAxes(r: V3, v: V3): [V3, V3, V3] {
+function lvlhAxes(r: V3, v: V3): [V3, V3, V3] {
   const z = unit([-r[0], -r[1], -r[2]]);
   const h = unit(cross(r, v));                 // the orbit's pole
   const y: V3 = [-h[0], -h[1], -h[2]];
@@ -216,7 +216,7 @@ export function lvlhAxes(r: V3, v: V3): [V3, V3, V3] {
 // Primer): V1 along or against its flight direction, whichever is farther
 // from the Sun (so it never points within 90 deg of it; Hubble keeps over
 // 62.5 deg), V2 square to V1 and the Sun.
-export function hubbleAxes(r: V3, v: V3, sun: V3): [V3, V3, V3] {
+function hubbleAxes(r: V3, v: V3, sun: V3): [V3, V3, V3] {
   let x = unit(v);
   if (dot(x, sun) > 0) x = [-x[0], -x[1], -x[2]];
   let y = cross(sun, x);

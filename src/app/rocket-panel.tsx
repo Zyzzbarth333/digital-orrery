@@ -109,7 +109,7 @@ export function RocketPanel({ clock, mission, journey, onFlown }: { clock: SimCl
   const [flight, setFlight] = useState<ReturnType<typeof flyAscent> | null>(null);
   const [note, setNote] = useState<string | null>(null);
 
-  const usePreset = (i: number) => {
+  const applyPreset = (i: number) => {
     const p = presets[i];
     setPreset(i); setCustom(false); setStages(p.stages); setPayload(p.payload); setDiameter(p.diameter); setCd(p.cd); setFlight(null); setLosses(null); setNote(null);
     if (p.job) { setPad(p.job.pad); setInc(p.job.inc); setAlt(p.job.alt); setJob(p.fromJourney ? 'journey' : 'orbit'); }
@@ -253,28 +253,28 @@ export function RocketPanel({ clock, mission, journey, onFlown }: { clock: SimCl
         <summary className="strip"><span>Vehicle</span><span className="sum-note" title={vehicleNote}>{vehicleNote}</span></summary>
         <div className="form-grid">
           <label className="num wide"><span className="engraved">Start from</span>
-            <select className="input" value={preset} onChange={(e) => usePreset(Number(e.target.value))}>
+            <select className="input" value={preset} onChange={(e) => applyPreset(Number(e.target.value))}>
               {presets.map((p, i) => <option key={p.label} value={i}>{custom && i === preset ? `Custom, from ${p.label}` : p.label}</option>)}
             </select>
           </label>
           {journeyPreset && !P0.fromJourney && (
             <p className="hint wide preset-src">
               The journey in the plotting table flies its own stack, sized in STACK: {stack.chosen?.n} stages, {((stack.chosen?.liftoff ?? 0) / 1000).toLocaleString('en-AU', { maximumFractionDigits: 1 })} t at liftoff. This tab shows {P0.label} instead.
-              <button className="key small" onClick={() => usePreset(presets.length - 1)}>Fly the journey's stack</button>
+              <button className="key small" onClick={() => applyPreset(presets.length - 1)}>Fly the journey's stack</button>
             </p>
           )}
           {P0.fromJourney && (
             <p className="hint wide preset-src">
               {published
                 ? <>Sized in the plotting table's STACK station for the journey: its masses and vacuum Isp. Its thrust, the first stage's sea-level Isp, the diameter and the drag are estimates (dashed), the medians of the real launchers above. Change any to make the design your own.</>
-                : <>Custom: changed from the journey's stack. <button className="key small" onClick={() => usePreset(preset)}>Back to the journey's stack</button></>}
+                : <>Custom: changed from the journey's stack. <button className="key small" onClick={() => applyPreset(preset)}>Back to the journey's stack</button></>}
             </p>
           )}
           {P0.source && (
             <p className="hint wide preset-src">
               {published
                 ? <>Published figures, greyed: <a href={P0.source.url} target="_blank" rel="noreferrer">{P0.source.text}</a>. Change any to make the design your own.</>
-                : <>Custom: changed from {P0.label}'s published figures. <button className="key small" onClick={() => usePreset(preset)}>Back to published</button></>}
+                : <>Custom: changed from {P0.label}'s published figures. <button className="key small" onClick={() => applyPreset(preset)}>Back to published</button></>}
             </p>
           )}
           <label className="num"><span className="engraved">Payload</span>
