@@ -41,7 +41,7 @@ import { solarSystemBodies, KERNEL_BODIES } from './bodies.js';
 import { MAJOR_MOONS_OF } from './moons.js';
 import { accelHeliocentric } from './nbody.js';
 import { makeEnvironment } from './environment.js';
-import { parkedAt } from './parkingPlane.js';
+import { parkedAt, perpBasis } from './parkingPlane.js';
 import { bodyAxesEqj } from './orientation.js';
 import { deorbitDv, designBraking, designTerminal, designAscent, planCapture, DESCENT_PERIAPSIS_KM, TOUCHDOWN_SPEED } from './landing.js';
 import { dot, cross, norm, unit, add, sub, scale, clampUnit, wrapPi } from './vec.js';
@@ -159,8 +159,8 @@ function periapsisOffset(sol, k, info = {}) {
   // from its capture's plane, so the trims put the capture in that plane.
   if (info.wayOut && pl?.priced && !pl.aimed && pl.normal && pl.model === 'moon') info.planeHold = unit(eclToEqj(pl.normal));
   else if (info.wayOut && pl?.priced && !pl.aimed && pl.normal && Math.abs(dot(unit(pl.normal), unit(pl.pole))) < 0.98) {
-    const pole = unit(eclToEqj(pl.pole)), f1 = unit(cross(pole, Math.abs(pole[2]) < 0.9 ? Z : [1, 0, 0]));
-    info.planeTurn = { n0: unit(eclToEqj(pl.normal)), pole, f1, f2: cross(pole, f1), rate: pl.rate, stayS: (outLeg.depMs - pl.arrMs) / 1000 };
+    const pole = unit(eclToEqj(pl.pole)), [f1, f2] = perpBasis(pole);
+    info.planeTurn = { n0: unit(eclToEqj(pl.normal)), pole, f1, f2, rate: pl.rate, stayS: (outLeg.depMs - pl.arrMs) / 1000 };
   }
   if (fb && wayOut) uout = unit(wayOut);
   else {

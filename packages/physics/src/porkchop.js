@@ -20,15 +20,10 @@
 // exactly 180 deg) holds NaN.
 
 import { lambert } from './orbital.js';
+import { departureDv, captureDv } from './transfers.js';
 import { norm, sub } from './vec.js';
 
 const DAY = 86400.0;
-
-// Burn from a circular orbit of radius r about a body with parameter mu onto a
-// hyperbola with excess speed vinf (the Oberth-assisted departure/capture).
-export function hyperbolicBurn(vinf, mu, r) {
-  return Math.sqrt(vinf * vinf + 2.0 * mu / r) - Math.sqrt(mu / r);
-}
 
 // Solve one transfer. dep/arr states are { r: [km], v: [km/s] } heliocentric,
 // in an ecliptic frame (so "prograde" means +z angular momentum).
@@ -39,8 +34,10 @@ export function transferBetween(depState, arrState, tofSec, muSun, departure, ar
   const vinfArrVec = sub(sol.v2, arrState.v);
   const vinfDep = norm(vinfDepVec);
   const vinfArr = norm(vinfArrVec);
-  const dvDep = hyperbolicBurn(vinfDep, departure.mu, departure.rPark);
-  const dvArr = arrival.capture === false ? 0.0 : hyperbolicBurn(vinfArr, arrival.mu, arrival.rPark);
+  // The burns between a circular orbit and the hyperbola (transfers.js,
+  // Curtis eqs. (8.40) and (8.58) with e = 0).
+  const dvDep = departureDv(vinfDep, departure.mu, departure.rPark);
+  const dvArr = arrival.capture === false ? 0.0 : captureDv(vinfArr, arrival.mu, arrival.rPark);
   const r1 = depState.r, r2 = arrState.r;
   const crossZ = r1[0] * r2[1] - r1[1] * r2[0];
   return {

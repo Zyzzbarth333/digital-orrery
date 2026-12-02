@@ -42,7 +42,7 @@ import { MOON_KEYS, moonStateEqj } from './moons.js';
 import { MOON_DATA } from './moons.data.js';
 import { bodyConstants, MU_SUN, ZONAL } from './bodies.js';
 import { bodyAxesEqj } from './orientation.js';
-import { nodeRate, flownNodeRate, turnPlane, leaveCircularDv, planeAngle, flownParking, parkedAt } from './parkingPlane.js';
+import { nodeRate, flownNodeRate, turnPlane, leaveCircularDv, planeAngle, flownParking, parkedAt, perpBasis } from './parkingPlane.js';
 import { moonPlaneTrack, moonEccentricityTrack } from './lunarPlane.js';
 import { PLANETS, AU_KM } from './constants.js';
 import { nelderMead } from './trajsearch.js';
@@ -242,6 +242,19 @@ const MOON_PLANE_DEGREE = 30;
 // J2 is taken to rule where every other body's tide on the orbit is under
 // 5 % of J2's pull.
 const PLANE_TIDE_MAX = 0.05;
+// A body's pole at ms, as an ecliptic unit vector.
+const poleEcl = (key, ms) => unit(eqjToEcl(bodyAxesEqj(key, new Date(ms))[2]));
+// The parking orbit as fly (parkingPlane.js flownParking, flownNodeRate)
+// flies it in the body's zonal field, started circular at the periapsis
+// point (d, a unit vector; rp) going round n0. Started there its mean
+// semi-major axis is not rp but off by J2's terms within a turn, so the
+// start is moved by that and the orbit flown again, twice at most.
+function atMeanRadius(fly, B, z, pole, n0, d, rp) {
+  const at = (r0) => fly({ mu: B.mu, j2: z.j2, jn: z.jn ?? null, R: z.rJ2, pole, r: scale(d, r0), v: scale(unit(cross(n0, d)), Math.sqrt(B.mu / r0)) });
+  let r0 = rp, o = at(r0);
+  for (let it = 0; it < 2 && o && Math.abs(o.aMean - rp) > 1e-3; it++) { r0 -= o.aMean - rp; o = at(r0); }
+  return o;
+}
 
 // The parking orbit at stop k that leg k leaves for the planet's own moon,
 // as the flight captures into it: the hyperbola from the way in, in the
@@ -264,13 +277,8 @@ function parkedContext(S, legs, k) {
   const uin = unit(vin), zp = sub([0, 0, 1], scale(uin, uin[2]));
   const n0 = norm(zp) > 1e-9 ? unit(zp) : [1, 0, 0];
   const uout = X.rotate(uin, n0, X.turnAngle(rp, norm(vin), B.mu)), d = unit(sub(uin, uout));
-  const pole = unit(eqjToEcl(bodyAxesEqj(P.body, new Date(P.arrMs))[2]));
-  // Started circular at the periapsis point, its mean semi-major axis is
-  // not rp (J2's terms within a turn), so the start is moved by that and
-  // the orbit flown again (as planeContext).
-  const fly = (r0) => flownParking({ mu: B.mu, j2: z.j2, jn: z.jn ?? null, R: z.rJ2, pole, r: scale(d, r0), v: scale(unit(cross(n0, d)), Math.sqrt(B.mu / r0)) });
-  let r0 = rp, orbit = fly(r0);
-  for (let it = 0; it < 2 && Math.abs(orbit.aMean - rp) > 1e-3; it++) { r0 -= orbit.aMean - rp; orbit = fly(r0); }
+  // (At its mean radius, as planeContext's.)
+  const orbit = atMeanRadius(flownParking, B, z, poleEcl(P.body, P.arrMs), n0, d, rp);
   const ctx = { t0: P.arrMs, rc: rp, orbit };
   if (parkedCache.size > 500) parkedCache.clear();
   parkedCache.set(key, ctx);
@@ -306,7 +314,7 @@ function planeContext(S, legs, k) {
   for (const m of MOON_KEYS) if (MOON_DATA[m]?.planet === P.body) others.push({ name: MOON_DATA[m].name, mu: MOON_DATA[m].gm, d: MOON_DATA[m].a });
   for (const q of others) {
     const share = rp < q.d ? (q.mu * rp) / q.d ** 3 / j2Acc : (0.5 * (q.mu / B.mu) * (q.d / z.rJ2) ** 2) / z.j2;
-    if (share > PLANE_TIDE_MAX) return { why: `${Math.round(P.altKm).toLocaleString('en-AU')} km over ${B.name}, ${q.name}'s pull turns the plane as well as J2` };
+    if (share > PLANE_TIDE_MAX) return { why: `${km(P.altKm)} km over ${B.name}, ${q.name}'s pull turns the plane as well as J2` };
   }
   const vin = inLeg.vinfArr, w = L.vinfDep, h = cross(vin, w);
   if (norm(h) < 1e-9 * norm(vin) * norm(w)) return null;
@@ -314,7 +322,7 @@ function planeContext(S, legs, k) {
   // the plane holding the way out, into the circular orbit at its periapsis.
   const n0 = unit(h), uin = unit(vin), uout = X.rotate(uin, n0, X.turnAngle(rp, norm(vin), B.mu));
   const d = unit(sub(uin, uout));
-  const pole = unit(eqjToEcl(bodyAxesEqj(P.body, new Date(P.arrMs))[2]));
+  const pole = poleEcl(P.body, P.arrMs);
   // The flight leaves the capture circular at the planned *mean* radius
   // (journeyFlight.js: the osculating semi-major axis averaged over a turn),
   // so the trial orbit is too: started circular at the periapsis point, its
@@ -322,9 +330,7 @@ function planeContext(S, legs, k) {
   // where it starts, 0.2 % of the node's rate 400 km over Mars), so the
   // starting radius is moved by that and the orbit flown again. The factor
   // is the flown rate over eq. (4.52)'s at rp.
-  const fly = (r0) => flownNodeRate({ mu: B.mu, j2: z.j2, jn: z.jn ?? null, R: z.rJ2, pole, r: scale(d, r0), v: scale(unit(cross(n0, d)), Math.sqrt(B.mu / r0)) });
-  let r0 = rp, flown = fly(r0);
-  for (let it = 0; it < 2 && flown && Math.abs(flown.aMean - rp) > 1e-3; it++) { r0 -= flown.aMean - rp; flown = fly(r0); }
+  const flown = atMeanRadius(flownNodeRate, B, z, pole, n0, d, rp);
   const first = nodeRate(B.mu, z.j2, z.rJ2, rp, 0, Math.acos(clampUnit(dot(n0, pole))));
   return { body: P.body, B, z, rp, vin, pole, arrMs: P.arrMs, n0, factor: flown ? flown.rate / first : 1, aMean: flown?.aMean };
 }
@@ -345,7 +351,7 @@ function moonPlaneContext(P, L, inLeg) {
   const h = cross(vin, w);
   if (norm(h) < 1e-9 * norm(vin) * norm(w)) return null;
   const B = bodyInfo('moon'), rp = B.radius + P.altKm;
-  const pole = unit(eqjToEcl(bodyAxesEqj('moon', new Date(P.arrMs))[2]));
+  const pole = poleEcl('moon', P.arrMs);
   const tracks = new Map();
   // The plane at ms from the capture's (n, ecliptic): its track from the
   // arrival, kept for the next ask. quick: the field's quadrupole and the
@@ -417,7 +423,7 @@ function moonStay(ctx, depMs) {
 // The node of the plane n about the pole, rad, and its mean rate over a
 // track from its start to ms (rad/s): the turns at each step summed.
 function moonNodeRate(ctx, track, ms) {
-  const p = ctx.pole, f1 = unit(cross(p, Math.abs(p[2]) < 0.9 ? Z : [1, 0, 0])), f2 = cross(p, f1);
+  const p = ctx.pole, [f1, f2] = perpBasis(p);
   const nodeOf = (n) => { const q = cross(p, n); return Math.atan2(dot(q, f2), dot(q, f1)); };
   const end = Math.min(track.normals.length - 1, Math.max(1, Math.round((ms - ctx.arrMs) / track.dt)));
   let total = 0, prev = nodeOf(eqjToEcl(track.normals[0]));
@@ -581,7 +587,7 @@ function bestRing(f) {
 // Returns { geometry, central, depMs, arrMs, arcs: [{ r1, v1, t1, t2, mu }],
 // vinfDep, vinfArr (vectors about the end bodies, or null at a central
 // end), depDv, arrDv, midDv, ok }.
-const isResonant = (P, Q) => P.body === Q.body && (P.kind === 'flyby' || Q.kind === 'flyby');
+export const isResonant = (P, Q) => P.body === Q.body && (P.kind === 'flyby' || Q.kind === 'flyby');
 // vinfIn: the excess speed arriving at P when P is a flyby; arcs whose
 // departure excess speed differs from it cost that much more (the powered
 // flyby's burn, roughly), so a chain of flybys picks matching arcs.
@@ -999,6 +1005,9 @@ const stops = (j) => {
 // ---------------- what each burn pays for, and what is free ----------------
 
 const kms = (x) => `${x.toFixed(2)} km/s`, ms0 = (x) => `${Math.round(x * 1000).toLocaleString('en-AU')} m/s`;
+// A distance in whole km, grouped as en-AU writes it (remedies.js and
+// feasibility.js take it too).
+export const km = (x) => Math.round(x).toLocaleString('en-AU');
 // A landing on an airless body: the capture (or the orbit change) into the
 // orbit before, then a powered descent of that orbit's circular speed,
 // ideal (arriveCost, solveLocal).
@@ -1049,7 +1058,7 @@ function assistNote(fb) {
 function poweredNote(fb, Q) {
   const out = [];
   if (fb.periapsisDv > 5e-4) out.push(`v∞ ${kms(fb.vinf)} in, ${fb.vinfOut ? kms(fb.vinfOut) : 'another'} out; the pull turns the path but cannot change that speed, so ${ms0(fb.periapsisDv)} at periapsis makes up the difference`);
-  if (fb.steerDv > 5e-4) out.push(`a pass above ${Math.round(Q.altKm ?? 300).toLocaleString('en-AU')} km cannot turn it far enough, so ${ms0(fb.steerDv)} steers the rest`);
+  if (fb.steerDv > 5e-4) out.push(`a pass above ${km(Q.altKm ?? 300)} km cannot turn it far enough, so ${ms0(fb.steerDv)} steers the rest`);
   return out.join('; ');
 }
 
@@ -1637,7 +1646,7 @@ export function applyOption(journey, k, o) {
 // A first guess at the arrival date of a waypoint added after stop P: its
 // departure plus the Hohmann time between the two orbits.
 export function defaultArrival(P, body, altKm = 300, kind = 'orbit') {
-  const g = legGeometry(P.body, body, P.body === body && (kind === 'flyby' || P.kind === 'flyby')), mu = bodyInfo(g.central).mu;
+  const g = legGeometry(P.body, body, isResonant(P, { body, kind })), mu = bodyInfo(g.central).mu;
   if (g.resonant) return P.depMs + X.orbitPeriod(mu, g.A.a) * 1000;
   const Q = { body, altKm, kind: 'orbit' };
   const [r1, r2] = g.kind === 'local' ? [g.A.radius + P.altKm, g.A.radius + altKm] : legRadii(g, P, Q);

@@ -22,7 +22,7 @@
 // { label, total, budget } (the budget to set). total: the journey's
 // delta-v with it (km/s); delta: the change from now.
 
-import { solveJourney, legOptions, applyOption, defaultArrival, bodyInfo, relState, aimNode, sphereOfInfluence } from './journey.js';
+import { solveJourney, legOptions, applyOption, defaultArrival, bodyInfo, relState, aimNode, sphereOfInfluence, km } from './journey.js';
 import { propagate } from './orbital.js';
 import { KERNEL_EPOCH_MS } from './kernelHost.js';
 import { arrivalMissed } from './journeyFlight.js';
@@ -32,7 +32,6 @@ const DAY_MS = 86400e3;
 const GIANTS = new Set(['jupiter', 'saturn', 'uranus', 'neptune']);
 const name = (k) => bodyInfo(k).name;
 const iso = (ms) => new Date(ms).toISOString().slice(0, 10);
-const km = (x) => Math.round(x).toLocaleString('en-AU');
 // Where the craft meets a body: a giant's cloud tops, anything else's ground.
 const top = (k) => (GIANTS.has(k) ? 'cloud tops' : 'surface');
 const copy = (j) => ({ ...j, start: { ...j.start }, waypoints: j.waypoints.map((w) => ({ ...w })) });
