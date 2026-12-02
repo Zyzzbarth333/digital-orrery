@@ -22,7 +22,8 @@ import { spawnSync } from 'node:child_process';
 import { mkdirSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
-import { gpuLock, launch, pageApi, serve } from './lib/chromium.mjs';
+import { pageApi, withBrowser } from './lib/chromium.mjs';
+import { makeArgs } from './lib/cli.mjs';
 
 const OUT = resolve('docs/clips');
 const VIEW = { width: 1200, height: 750 }; // CSS px, captured at DPR 1
@@ -303,9 +304,7 @@ function encode(rec, dir, name, clip, gif) {
 // ---- Main -----------------------------------------------------------------
 
 async function main() {
-  const argv = process.argv.slice(2);
-  const opt = (k) => { const i = argv.indexOf(k); return i < 0 ? null : argv.splice(i, 2)[1]; };
-  const flag = (k) => { const i = argv.indexOf(k); return i < 0 ? false : (argv.splice(i, 1), true); };
+  const { argv, opt, flag } = makeArgs();
   const url = opt('--url');
   const shot = opt('--shot');
   const keep = flag('--keep');
@@ -316,45 +315,39 @@ async function main() {
   mkdirSync(OUT, { recursive: true });
 
   const work = join(tmpdir(), `docs-clips-${process.pid}`);
-  let server = null, browser = null;
-  const lock = await gpuLock({ force });
   try {
-    server = url ? null : await serve('dist');
-    const base = (url ?? server.url).replace(/\/$/, '');
-    browser = await launch({ gpu: process.env.DOCS_CLIPS_GPU, ...VIEW });
-    const { cdp } = browser;
-    const p = clipPage(cdp);
-    await cdp.send('Page.enable');
-    await cdp.send('Emulation.setDeviceMetricsOverride', { ...VIEW, deviceScaleFactor: 1, mobile: false });
-    await cdp.send('Emulation.setEmulatedMedia', { features: [{ name: 'prefers-reduced-motion', value: 'no-preference' }] });
-    if (shot) { // probe: one still of a query, for writing a clip's script
-      await cdp.send('Page.navigate', { url: `${base}/${shot}` });
-      await p.waitFor(`!!document.querySelector('canvas')`);
-      await p.wait(Number(opt('--settle') ?? 6000));
-      await p.shot(argv[0] ?? join(work, 'shot.png'));
-      console.log(`still: ${argv[0] ?? join(work, 'shot.png')}`);
-      return;
-    }
-    for (const name of names) {
-      const clip = CLIPS[name];
-      const dir = join(work, name);
-      // ?debug exposes window.orrery (for zoomTo); scale=fixed keeps the
-      // render scale from dropping while frames are taken.
-      await p.open(`${base}/${clip.query}`);
-      await p.wait(clip.settle ?? 5000);
-      if (clip.setup) await clip.setup(p);
-      const rec = await record(cdp, dir, () => clip.play(p));
-      if (rec.frames.length < 10) throw new Error(`${name}: only ${rec.frames.length} frames`);
-      const gif = allGifs || !!clip.gif;
-      encode(rec, dir, name, clip, gif);
-      const kb = (f) => `${(statSync(join(OUT, f)).size / 1024).toFixed(0)} kB`;
-      const fps = rec.frames.length / (rec.t1 - rec.t0);
-      console.log(`${name}: ${rec.frames.length} frames over ${(rec.t1 - rec.t0).toFixed(1)} s (${fps.toFixed(0)} a second drawn); webp ${kb(`${name}.webp`)}${gif ? `, gif ${kb(`${name}.gif`)}` : ''}`);
-    }
+    await withBrowser({ url, force, gpu: process.env.DOCS_CLIPS_GPU, ...VIEW }, async ({ base, browser }) => {
+      const { cdp } = browser;
+      const p = clipPage(cdp);
+      await cdp.send('Page.enable');
+      await cdp.send('Emulation.setDeviceMetricsOverride', { ...VIEW, deviceScaleFactor: 1, mobile: false });
+      await cdp.send('Emulation.setEmulatedMedia', { features: [{ name: 'prefers-reduced-motion', value: 'no-preference' }] });
+      if (shot) { // probe: one still of a query, for writing a clip's script
+        await cdp.send('Page.navigate', { url: `${base}/${shot}` });
+        await p.waitFor(`!!document.querySelector('canvas')`);
+        await p.wait(Number(opt('--settle') ?? 6000));
+        await p.shot(argv[0] ?? join(work, 'shot.png'));
+        console.log(`still: ${argv[0] ?? join(work, 'shot.png')}`);
+        return;
+      }
+      for (const name of names) {
+        const clip = CLIPS[name];
+        const dir = join(work, name);
+        // ?debug exposes window.orrery (for zoomTo); scale=fixed keeps the
+        // render scale from dropping while frames are taken.
+        await p.open(`${base}/${clip.query}`);
+        await p.wait(clip.settle ?? 5000);
+        if (clip.setup) await clip.setup(p);
+        const rec = await record(cdp, dir, () => clip.play(p));
+        if (rec.frames.length < 10) throw new Error(`${name}: only ${rec.frames.length} frames`);
+        const gif = allGifs || !!clip.gif;
+        encode(rec, dir, name, clip, gif);
+        const kb = (f) => `${(statSync(join(OUT, f)).size / 1024).toFixed(0)} kB`;
+        const fps = rec.frames.length / (rec.t1 - rec.t0);
+        console.log(`${name}: ${rec.frames.length} frames over ${(rec.t1 - rec.t0).toFixed(1)} s (${fps.toFixed(0)} a second drawn); webp ${kb(`${name}.webp`)}${gif ? `, gif ${kb(`${name}.gif`)}` : ''}`);
+      }
+    });
   } finally {
-    await browser?.close();
-    await server?.stop();
-    await lock.release();
     if (!keep) rmSync(work, { recursive: true, force: true });
     else console.log(`frames kept in ${work}`);
   }

@@ -32,6 +32,8 @@
 
 import { writeFileSync } from 'node:fs';
 import { GPUS, gpuLock, launch, pageApi } from './lib/chromium.mjs';
+import { GPU_NAME, makeArgs, median, viewOf } from './lib/cli.mjs';
+import { skyWatch } from './lib/page-hooks.mjs';
 import { PROFILES, shaper, staticServer } from './lib/netshape.mjs';
 
 const DATE = 't=2026-11-10T15:00Z';
@@ -39,7 +41,6 @@ const SCENARIOS = {
   start: { label: 'Start (the Sun and the sky)', query: `?${DATE}` },
   earth: { label: 'Earth, then a flight to Mars', query: `?focus=earth&${DATE}` },
 };
-const GPU_NAME = { intel: 'Intel', nvidia: 'NVIDIA' };
 
 // Installed before the app's scripts. Each frame: when the scene first
 // drew, the sky first showed and its full map was up, and when each body's
@@ -74,9 +75,7 @@ const WATCH = `(() => {
     const now = performance.now(), o = window.orrery;
     if (o && !patched && o.surfaces && o.uploader) patch(o);
     if (o && t.frame === null) t.frame = now;
-    const s = o && o.stars, m = o && o.manifest;
-    if (s && t.sky === null) t.sky = now;
-    if (s && m && m.stars && t.full === null && !o.surfaces.cache.has(m.stars.preview) && o.surfaces.cache.has(m.stars.map)) t.full = now;
+    ${skyWatch('t', 'now')}
     if (o && o.materials) for (const [key, mat] of o.materials) {
       const u = mat.uniforms;
       for (const kind of ['day', 'normal', 'night']) {
@@ -224,14 +223,11 @@ async function run(o, t, scName, gpu, proxyPort) {
   }
 }
 
-const median = (a) => { const s = a.filter((x) => x != null && Number.isFinite(x)).sort((x, y) => x - y); const m = s.length >> 1; return !s.length ? NaN : s.length % 2 ? s[m] : (s[m - 1] + s[m]) / 2; };
 const sec = (ms) => (Number.isFinite(ms) ? (ms / 1000).toFixed(1) : '–');
 const mb = (b) => (Number.isFinite(b) ? (b / 1e6).toFixed(1) : '–');
 
 function args() {
-  const argv = process.argv.slice(2);
-  const opt = (k, d = null) => { const i = argv.indexOf(k); return i < 0 ? d : argv.splice(i, 2)[1]; };
-  const flag = (k) => { const i = argv.indexOf(k); return i < 0 ? false : (argv.splice(i, 1), true); };
+  const { argv, opt, flag } = makeArgs();
   const o = {
     force: flag('--force'),
     url: opt('--url'), dist: opt('--dist', 'dist'), baseUrl: opt('--base-url'), baseDist: opt('--base-dist'),
@@ -240,8 +236,7 @@ function args() {
   };
   for (const g of o.gpus) if (!GPUS.includes(g)) throw new Error(`--gpu ${g}: one of ${GPUS.join(', ')}`);
   for (const n of o.nets) if (!(n in PROFILES)) throw new Error(`--net ${n}: one of ${Object.keys(PROFILES).join(', ')}`);
-  const [w, h] = o.size.split('x').map(Number);
-  o.view = { width: w, height: h };
+  o.view = viewOf(o.size);
   o.names = argv.length && !argv.includes('all') ? argv : Object.keys(SCENARIOS);
   for (const n of o.names) if (!SCENARIOS[n]) throw new Error(`No scenario "${n}": ${Object.keys(SCENARIOS).join(', ')}`);
   return o;

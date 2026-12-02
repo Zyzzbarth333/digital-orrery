@@ -30,7 +30,9 @@
 
 import { execFileSync } from 'node:child_process';
 import { readdirSync, readFileSync, writeFileSync } from 'node:fs';
-import { GPUS, gpuLock, launch, pageApi, serve } from './lib/chromium.mjs';
+import { GPUS, launch, pageApi, withServer } from './lib/chromium.mjs';
+import { GPU_NAME, makeArgs, median, viewOf } from './lib/cli.mjs';
+import { skyWatch } from './lib/page-hooks.mjs';
 
 const DATE = 't=2026-11-10T15:00Z';
 const SCENARIOS = {
@@ -39,16 +41,13 @@ const SCENARIOS = {
   mars: { label: 'Mars, 12,000 km', query: `?focus=mars&${DATE}`, km: 12000, body: 'mars' },
 };
 const VARIANTS = [{ label: 'KTX2', q: '' }, { label: 'WebP', q: '&webp' }];
-const GPU_NAME = { intel: 'Intel', nvidia: 'NVIDIA' };
 
 // Installed before the app's scripts: notes, each frame, when the sky first
 // shows and when its full map is up (the preview is dropped then).
 const WATCH = `(() => {
   const t = window.__tex = { sky: null, full: null };
   const tick = () => {
-    const o = window.orrery, s = o && o.stars, m = o && o.manifest;
-    if (s && t.sky === null) t.sky = performance.now();
-    if (s && m && m.stars && t.full === null && !o.surfaces.cache.has(m.stars.preview) && o.surfaces.cache.has(m.stars.map)) t.full = performance.now();
+    ${skyWatch('t', 'performance.now()')}
     requestAnimationFrame(tick);
   };
   requestAnimationFrame(tick);
@@ -143,22 +142,18 @@ async function measure(p, browser, gpu, base, sc, v, got) {
   return s;
 }
 
-const median = (a) => { const s = a.filter((x) => x != null).sort((x, y) => x - y); const m = s.length >> 1; return !s.length ? NaN : s.length % 2 ? s[m] : (s[m - 1] + s[m]) / 2; };
 const mb = (b) => (b / 1e6).toFixed(1);
 const mib = (b) => (b / 2 ** 20).toFixed(0);
 
 function args() {
-  const argv = process.argv.slice(2);
-  const opt = (k, d = null) => { const i = argv.indexOf(k); return i < 0 ? d : argv.splice(i, 2)[1]; };
-  const flag = (k) => { const i = argv.indexOf(k); return i < 0 ? false : (argv.splice(i, 1), true); };
+  const { argv, opt, flag } = makeArgs();
   const o = {
     force: flag('--force'),
     url: opt('--url'), dist: opt('--dist', 'dist'), gpus: opt('--gpu', 'intel').split(','),
     rounds: Number(opt('--rounds', 3)), dpr: Number(opt('--dpr', 1)), size: opt('--size', '1920x1080'), json: opt('--json'),
   };
   for (const g of o.gpus) if (!GPUS.includes(g)) throw new Error(`--gpu ${g}: one of ${GPUS.join(', ')}`);
-  const [w, h] = o.size.split('x').map(Number);
-  o.view = { width: w, height: h };
+  o.view = viewOf(o.size);
   o.names = argv.length && !argv.includes('all') ? argv : Object.keys(SCENARIOS);
   for (const n of o.names) if (!SCENARIOS[n]) throw new Error(`No scenario "${n}": ${Object.keys(SCENARIOS).join(', ')}`);
   return o;
@@ -168,11 +163,7 @@ async function main() {
   const o = args();
   const results = {};
   // One GPU run at a time, shared with bench:frames and docs:clips.
-  const lock = await gpuLock({ force: o.force });
-  let server = null;
-  try {
-    server = o.url ? null : await serve(o.dist);
-    const base = o.url ?? server.url;
+  await withServer({ dist: o.dist, url: o.url, force: o.force }, async (base) => {
     for (const gpu of o.gpus) {
       results[gpu] = {};
       for (let r = 0; r < o.rounds; r++) {
@@ -200,10 +191,7 @@ async function main() {
         }
       }
     }
-  } finally {
-    await server?.stop();
-    await lock.release();
-  }
+  });
   const cols = ['Download, MB', 'Maps in video memory, MiB', 'GPU process (driver), MiB', 'First sky, ms', 'Full sky, ms'];
   console.log(`| Scenario | GPU | ${cols.map((c) => `${c}`).join(' | ')} |`);
   console.log(`| --- | --- | ${cols.map(() => '---:').join(' | ')} |`);

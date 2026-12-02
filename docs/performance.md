@@ -63,8 +63,11 @@ npm run bench:frames -- --gpu intel,nvidia --base-dist /tmp/orrery-main/dist
   backend: on the integrated GPU by default, on the NVIDIA with
   `--gpu nvidia` (PRIME render offload). The renderer's name is printed,
   and an NVIDIA run that lands on another GPU stops with an error. The
-  launch and the page's helpers are shared with `npm run docs:clips`
-  (`scripts/lib/chromium.mjs`).
+  benchmarks, `npm run docs:clips` and `npm run check:remedy` share the
+  launch, the GPU lock and the page's helpers (`scripts/lib/chromium.mjs`),
+  the option parsing, the median and the GPUs' names
+  (`scripts/lib/cli.mjs`), and the page code that times frames or watches
+  for the sky (`scripts/lib/page-hooks.mjs`).
 - **Scenarios.** A URL query and a camera distance each: `earth` (20,000
   km), `belt` (the Sun at 9 × 10⁸ km), and a craft launched with
   `?craft=orbit,400,51.6` and followed at 0.4 km and 3,000 km, with an
