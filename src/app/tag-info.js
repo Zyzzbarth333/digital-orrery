@@ -781,7 +781,7 @@ export const TAG_INFO = {
     where: '𝐯₂: the Lambert arc\'s velocity at arrival',
     source: 'Curtis, 4th ed., §8.11 · docs/physics/burns-and-launch.md',
   },
-  // porkchop.js hyperbolicBurn, dvDep + dvArr
+  // transfers.js departureDv and captureDv, porkchop.js dvDep + dvArr
   'dv-total': {
     what: 'The departure burn from a 200 km parking orbit, plus the capture burn into a 400 km circular orbit.',
     tex: ['\\Delta v = \\sqrt{v_\\infty^2 + \\frac{2\\mu}{r}} - \\sqrt{\\frac{\\mu}{r}}'],
@@ -790,7 +790,7 @@ export const TAG_INFO = {
   },
 
   // ---------------- the journey planner (journey-panel.tsx) ----------------
-  // journey.js solveLeg, departCost, arriveCost
+  // journeyLeg.js solveLeg, departCost, arriveCost
   'journey-leg': {
     what: 'One leg of the journey by patched conics: the Lambert arc between the two stops about the body they share, and the burns at each end onto and off it.',
     tex: ['\\Delta v_\\text{dep} = \\sqrt{v_\\infty^2 + \\frac{2\\mu}{r_p}} - \\sqrt{\\frac{\\mu}{r_p}}', '\\Delta v_\\text{cap} = \\sqrt{v_\\infty^2 + \\frac{2\\mu}{r_p}} - \\sqrt{\\frac{\\mu(1+e)}{r_p}}'],
@@ -808,16 +808,16 @@ export const TAG_INFO = {
     what: 'The leg flown free by two-body motion from its departure (or from a flyby aimed by hand), each burn node adding its prograde, normal and radial delta-v; how far from the waypoint it ends at the arrival date.',
     tex: ['\\Delta\\mathbf v = \\Delta v_P\\,\\hat{\\mathbf T} + \\Delta v_N\\,\\hat{\\mathbf N} + \\Delta v_R\\,\\hat{\\mathbf R}', '\\hat{\\mathbf T} = \\frac{\\mathbf v}{v},\\quad \\hat{\\mathbf N} = \\frac{\\mathbf r \\times \\mathbf v}{|\\mathbf r \\times \\mathbf v|},\\quad \\hat{\\mathbf R} = \\hat{\\mathbf T} \\times \\hat{\\mathbf N}'],
     where: 'about the leg\'s central body, at the node\'s place; the miss counts as reached inside the target\'s sphere of influence',
-    source: 'journey.js shapeLeg · docs/physics/journey.md#shaping-it-by-hand',
+    source: 'journeySolve.js shapeLeg · docs/physics/journey.md#shaping-it-by-hand',
   },
-  // journey.js planeAt, parkingPlane.js nodeRate, flownNodeRate, leaveCircularDv
+  // journeyPlane.js planeAt, parkingPlane.js nodeRate, flownNodeRate, leaveCircularDv
   'journey-plane': {
     what: 'A stay in a planet\'s orbit turns the orbit\'s plane: the planet\'s J2 regresses its node about the pole, so after the stay the plane may no longer hold the way out, and the departure burns out of it. Up to 30 days the capture is aimed for it; beyond, the plane is priced on the day, and the best day near it suggested.',
     tex: ['\\dot\\Omega = -\\frac{3}{2}\\,\\frac{\\sqrt{\\mu}\\,J_2 R^2}{(1-e^2)^2\\,a^{7/2}}\\cos i'],
     where: 'i: the orbit\'s inclination to the planet\'s equator; the rate scaled by the orbit flown ten turns in the J2 field (0.15 to 0.6 % faster at 400 km over Mars); the burn the cheapest single one from the circular orbit onto the way out',
     source: 'Curtis, 4th ed., §4.7, eq. 4.52 (Example 4.8) · docs/physics/journey.md#the-parking-orbits-plane',
   },
-  // journey.js planeAt at the Moon, lunarPlane.js moonPlaneTrack
+  // journeyPlane.js planeAt at the Moon, lunarPlane.js moonPlaneTrack
   'journey-plane-moon': {
     what: 'About the Moon J2 alone does not turn a low orbit\'s plane: the Moon\'s lumpy field and the Earth\'s pull do too. So the circular orbit\'s plane is flown through the stay, averaged over each turn: the field\'s even degrees at the orbit\'s pole, and the tides of the Earth and the Sun. Up to 30 days the capture is aimed for it; beyond, the plane is priced on the day, and the best day near it suggested.',
     tex: ['\\frac{d\\hat{\\mathbf n}}{dt} = \\frac{1}{\\omega a^2}\\,\\hat{\\mathbf n}\\times\\nabla_{\\hat{\\mathbf n}}\\bar{U}', '\\bar{U}(\\hat{\\mathbf n}) = \\frac{\\mu}{a}\\sum_{n} P_n(0)\\left(\\frac{R}{a}\\right)^{n} \\sum_m \\bar{P}_{nm}(\\sin\\phi)\\,(C_{nm}\\cos m\\lambda + S_{nm}\\sin m\\lambda) - \\sum_{3} \\frac{\\mu_3 a^2}{4 d^3}\\left(3(\\hat{\\mathbf d}\\cdot\\hat{\\mathbf n})^2 - 1\\right)'],
