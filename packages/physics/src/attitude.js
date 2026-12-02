@@ -309,7 +309,7 @@ export function controlTorque(A, q, omega, ref) {
 
 // The torques on the body beyond control (gravity gradient, drag), body
 // axes, N m, at the translation's state at t.
-export function disturbance(A, t, env) {
+function disturbance(A, t, env) {
   const s = env.at(t), tau = A.gravityGradient ? gravityGradientTorque(env.mu, s.r, A.q, A.spec.inertia) : [0, 0, 0];
   const air = env.air;
   if (air && A.spec.cdA > 0) {

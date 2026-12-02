@@ -293,9 +293,9 @@ The ring photometry, transparency and shadow on Saturn are in
 Jupiter's, Uranus's and Neptune's rings come from published ring tables
 and occultations, not maps: their sources, what is measured and what is
 modelled, and how they are drawn are in [rings](rings.md). Two files are built
-for them: `uranus/rings_pps.json`, from 20 Voyager PPS profiles (0.8 MB)
+for them: `public/textures/uranus/rings_pps.json`, from 20 Voyager PPS profiles (0.8 MB)
 that `python/textures/fetch_rings.py` downloads into the source folder, and
-`jupiter/rings_lorri.json`, Jupiter's main ring measured in 18 New Horizons
+`public/textures/jupiter/rings_lorri.json`, Jupiter's main ring measured in 18 New Horizons
 LORRI images (about 190 MB) that `python/textures/fetch_jupiter_rings.py`
 downloads.
 
@@ -308,8 +308,8 @@ reference):
 
 | Layer | Source | Download | Shipped |
 | --- | --- | --- | --- |
-| The light between the stars | NASA SVS Deep Star Maps 2020 ([SVS 4851](https://svs.gsfc.nasa.gov/4851/) [20]), Milky Way layer `milkyway_2020_8k.exr` and `milkyway_2020_16k.exr` (the full star map with the Hipparcos and Tycho stars taken out); `_4k.exr` for the white | 137.3 MB, 434.0 MB (4k: 36.4 MB) | `stars/milky-way-8k.webp`, 8192 × 4096 8-bit sRGB, 14.9 MB; `stars/milky-way-16k/`, 128 tiles of 1024 × 1024 (1028 with their edges), 58 MB in all |
-| The stars | The Hipparcos main catalogue (ESA 1997) [21], 118,218 stars, from NASA HEASARC (`heasarc_hipparcos.tdat.gz`) | 14.8 MB | `stars/hipparcos.bin`, the 83,392 stars to V 9.0, 0.83 MB |
+| The light between the stars | NASA SVS Deep Star Maps 2020 ([SVS 4851](https://svs.gsfc.nasa.gov/4851/) [20]), Milky Way layer `milkyway_2020_8k.exr` and `milkyway_2020_16k.exr` (the full star map with the Hipparcos and Tycho stars taken out); `_4k.exr` for the white | 137.3 MB, 434.0 MB (4k: 36.4 MB) | `public/textures/stars/milky-way-8k.webp`, 8192 × 4096 8-bit sRGB, 14.9 MB; `public/textures/stars/milky-way-16k/`, 128 tiles of 1024 × 1024 (1028 with their edges), 58 MB in all |
+| The stars | The Hipparcos main catalogue (ESA 1997) [21], 118,218 stars, from NASA HEASARC (`heasarc_hipparcos.tdat.gz`) | 14.8 MB | `public/textures/stars/hipparcos.bin`, the 83,392 stars to V 9.0, 0.83 MB |
 
 **The Milky Way map** is plate carrée in ICRF (J2000 equatorial), centred on
 RA 0h with RA increasing to the left, in linear half-float light. Its

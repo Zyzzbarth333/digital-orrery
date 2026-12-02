@@ -111,7 +111,8 @@ export function galateaLongitude(jd) {
   const lon = 259.58 + GALATEA_N * (jd - GALATEA_EPOCH_JD);
   return ((lon % 360) + 360) % 360;
 }
-export const ADAMS_ARC_TAU = 0.1, ADAMS_ARC_DUST = 0.5;
+const ADAMS_ARC_TAU = 0.1;
+export const ADAMS_ARC_DUST = 0.5;
 
 // The arcs, at Voyager 2 (1989): leading offsets of each arc's centre from
 // Fraternite's and their lengths (deg). Fraternite is 9.6 deg long (de Pater

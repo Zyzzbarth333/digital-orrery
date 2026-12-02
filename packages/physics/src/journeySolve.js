@@ -237,7 +237,7 @@ export function nodeFrame(r, v) {
 // is kept, and the arrival is costed with the velocity it has. Returns the
 // new leg, and the aimed flyby (its turn, periapsis and aim) when there is
 // one.
-export function shapeLeg(leg, Q, nodes, from = null) {
+function shapeLeg(leg, Q, nodes, from = null) {
   const mu = bodyInfo(leg.central).mu;
   const out = { ...leg, arcs: [], nodes: [] };
   let r = leg.arcs[0].r1, v = leg.arcs[0].v1, t = leg.depMs, flyby = null;

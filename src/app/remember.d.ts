@@ -23,7 +23,6 @@ export interface Pins { rail: boolean; plate: boolean }
 export const DEFAULT_PINS: Readonly<Pins>;
 export function parsePins(text: string | null): Pins;
 export function parseType(text: string | null): 1 | 2 | 3;
-export const WIDE_TYPE_PX: number;
 export function defaultType(widthPx: number): 1 | 2;
 export const DEFAULT_LAYERS: Readonly<Layers>;
 export function readStore(storage: Storage | undefined, key: string): string | null;

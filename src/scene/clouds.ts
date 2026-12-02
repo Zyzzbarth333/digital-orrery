@@ -61,6 +61,7 @@ const REFRESH_MS = 3600e3;
 // The geostationary layers: GIBS's id, the satellite's longitude (deg
 // east; GOES-16 then GOES-19 at 75.2 W, GOES-17 then GOES-18 at 137.2 W).
 interface GeoLayer { id: string; name: string; lon: number }
+/** @public: clouds-row.test.mjs loads it through Vite's module runner. */
 export const GEO_LAYERS: GeoLayer[] = [
   { id: 'GOES-East_ABI_GeoColor', name: 'GOES-East', lon: -75.2 },
   { id: 'GOES-West_ABI_GeoColor', name: 'GOES-West', lon: -137.2 },
@@ -103,6 +104,7 @@ function daysFor(simMs: number, nowMs: number): string[] {
 // was given them). Without shares (no worker) only the newest day is drawn.
 // Null when no layer gave any (GIBS can answer with images that have no
 // data), so that nothing is said to be drawn.
+/** @public: clouds-row.test.mjs loads it through Vite's module runner. */
 export function drawnInfo(layer: string, geo: GeoLayer[], frameIso: string | null, days: string[], shares?: number[]): DailyEarthInfo | null {
   const geoParts = shares ? geo.map((g, i) => ({ name: g.name, share: shares[i] })).filter((g) => g.share > 0) : [];
   const dayShares = shares?.slice(geo.length);
@@ -112,6 +114,7 @@ export function drawnInfo(layer: string, geo: GeoLayer[], frameIso: string | nul
 }
 
 // The credit line for what was drawn.
+/** @public: clouds-row.test.mjs loads it through Vite's module runner. */
 export function gibsCredit(info: DailyEarthInfo): string {
   const geo = info.geo;
   const parts = [

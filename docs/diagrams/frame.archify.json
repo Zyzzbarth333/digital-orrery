@@ -10,7 +10,7 @@
       "url": "https://github.com/Zyzzbarth333/digital-orrery.git",
       "provider": "github",
       "link_mode": "web",
-      "revision": "f5c0c63114924d8533b15d9ceeb6264994ee89ba"
+      "revision": "c9c24a80beff93c2b81d9a6ec936a396ce168664"
     },
     "legend": {
       "entries": {
@@ -21,20 +21,20 @@
     }
   },
   "participants": [
-    { "id": "plates", "type": "frontend", "label": "Plates", "sublabel": "panels.tsx",
-      "sources": [{ "path": "src/app/panels.tsx", "line": 616, "end_line": 653 }] },
+    { "id": "plates", "type": "frontend", "label": "Plates", "sublabel": "body-plate.tsx",
+      "sources": [{ "path": "src/app/body-plate.tsx", "line": 47, "end_line": 85 }] },
     { "id": "clock", "type": "frontend", "label": "SimClock", "sublabel": "clock.ts",
-      "sources": [{ "path": "src/app/clock.ts", "line": 31, "end_line": 42 }, { "path": "src/app/clock.ts", "line": 89, "end_line": 98 }] },
+      "sources": [{ "path": "src/app/clock.ts", "line": 26, "end_line": 37 }, { "path": "src/app/clock.ts", "line": 86, "end_line": 95 }] },
     { "id": "scene", "type": "cloud", "label": "OrreryScene", "sublabel": "rAF frame()",
-      "sources": [{ "path": "src/scene/OrreryScene.ts", "line": 1203, "end_line": 1240 }, { "path": "src/scene/OrreryScene.ts", "line": 1335, "end_line": 1384 }, { "path": "src/app/App.tsx", "line": 349, "end_line": 353 }] },
+      "sources": [{ "path": "src/scene/OrreryScene.ts", "line": 1085, "end_line": 1115 }, { "path": "src/scene/OrreryScene.ts", "line": 1239, "end_line": 1298 }, { "path": "src/app/App.tsx", "line": 462, "end_line": 466 }] },
     { "id": "mission", "type": "frontend", "label": "Mission", "sublabel": "mission.ts",
-      "sources": [{ "path": "src/app/mission.ts", "line": 127, "end_line": 154 }, { "path": "src/app/mission.ts", "line": 402, "end_line": 407 }, { "path": "src/physics/craft.js", "line": 555, "end_line": 568 }] },
+      "sources": [{ "path": "src/app/mission.ts", "line": 182, "end_line": 208 }, { "path": "src/app/mission.ts", "line": 495, "end_line": 500 }, { "path": "packages/physics/src/craft.js", "line": 652, "end_line": 666 }] },
     { "id": "kclient", "type": "backend", "label": "KernelClient", "sublabel": "kernelClient.js",
-      "sources": [{ "path": "src/physics/kernelClient.js", "line": 86, "end_line": 125 }, { "path": "src/physics/kernelClient.js", "line": 127, "end_line": 145 }] },
+      "sources": [{ "path": "src/browser/kernelClient.js", "line": 122, "end_line": 168 }, { "path": "src/browser/kernelClient.js", "line": 171, "end_line": 189 }] },
     { "id": "kworker", "type": "backend", "label": "Kernel worker", "sublabel": "kernelHost.js",
-      "sources": [{ "path": "src/physics/kernel.worker.js", "line": 20, "end_line": 29 }, { "path": "src/physics/kernelHost.js", "line": 302, "end_line": 324 }, { "path": "src/physics/kernelHost.js", "line": 218, "end_line": 224 }] },
+      "sources": [{ "path": "src/browser/kernel.worker.js", "line": 21, "end_line": 30 }, { "path": "packages/physics/src/kernelHost.js", "line": 339, "end_line": 364 }, { "path": "packages/physics/src/kernelHost.js", "line": 253, "end_line": 259 }] },
     { "id": "ephem", "type": "backend", "label": "Ephemeris", "sublabel": "one copy per thread",
-      "sources": [{ "path": "src/scene/OrreryScene.ts", "line": 161, "end_line": 182 }, { "path": "src/physics/bodies.js", "line": 37, "end_line": 46 }, { "path": "src/physics/ephemeris.js", "line": 19, "end_line": 21 }] }
+      "sources": [{ "path": "src/scene/bodyState.ts", "line": 32, "end_line": 53 }, { "path": "packages/physics/src/bodies.js", "line": 37, "end_line": 46 }, { "path": "packages/physics/src/ephemeris.js", "line": 19, "end_line": 21 }] }
   ],
   "segments": [
     { "from": 150, "to": 520, "label": "Main thread, one animation frame" },

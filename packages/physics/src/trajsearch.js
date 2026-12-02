@@ -48,7 +48,7 @@ const DAY_MS = 86400e3;
 // transfers.js departureDv and captureDv (e = 1) written again: the module
 // imports nothing but orbital.js and vec.js, as the portfolio reuses it
 // (trajsearch.test.mjs CASE 2).
-export const injectionDv = (vinf, mu, rPark) => Math.sqrt(vinf * vinf + 2 * mu / rPark) - Math.sqrt(mu / rPark);
+const injectionDv = (vinf, mu, rPark) => Math.sqrt(vinf * vinf + 2 * mu / rPark) - Math.sqrt(mu / rPark);
 const captureToEscapeDv = (vinf, mu, rPeri) => Math.sqrt(vinf * vinf + 2 * mu / rPeri) - Math.sqrt(2 * mu / rPeri);
 
 // One transfer: launch at depMs, arrive tofDays later. null if Lambert has

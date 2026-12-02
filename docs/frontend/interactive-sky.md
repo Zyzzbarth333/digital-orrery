@@ -6,7 +6,7 @@ for stars and constellations (section 5). The later steps (section 3) are not
 started.
 
 Today the sky is the Hipparcos point layer (83,392 stars to V 9.0,
-`stars/hipparcos.bin`) over the NASA SVS Milky Way map (`src/scene/stars.ts`,
+`public/textures/stars/hipparcos.bin`) over the NASA SVS Milky Way map (`src/scene/stars.ts`,
 [textures.md](textures.md#credits)). None of it can be pointed at. This note
 covers the data an interactive sky needs and the licence of each source, read
 at the source. It then plans the first slice: picking a star, its plate, and
@@ -67,7 +67,7 @@ first slice does not need it.
 ### What the build makes
 
 These are small files in a new **`sky` data set** (`public/sky/`), so the
-311 MB `textures` set is not republished. `stars/hipparcos.bin` stays as it
+311 MB `textures` set is not republished. `public/textures/stars/hipparcos.bin` stays as it
 is, so the drawing and `bench:frames` do not change.
 
 - `sky/stars-info.bin`: for each star, in the same order as `hipparcos.bin`:

@@ -19,9 +19,11 @@ export interface ElevationEntry {
   minM: number; maxM: number; p1M: number; p50M: number; p99M: number; noDataShare: number;
 }
 
+/** @public: chart.test.mjs loads it through Vite's module runner. */
 export const NODATA = -32768;
 
 // Undo the predictor and the zigzag: bytes (w*h low, then w*h high) -> heights.
+/** @public: chart.test.mjs loads it through Vite's module runner. */
 export function unpredict(bytes: Uint8Array, w: number, h: number): Int16Array {
   const n = w * h;
   if (bytes.length !== 2 * n) throw new Error(`elevation grid: ${bytes.length} bytes for ${w} x ${h}`);
@@ -39,6 +41,7 @@ export function unpredict(bytes: Uint8Array, w: number, h: number): Int16Array {
 
 // A server that sends the .gz with Content-Encoding: gzip has the browser
 // undo it already: then the bytes no longer start with gzip's magic number.
+/** @public: chart.test.mjs loads it through Vite's module runner. */
 export async function gunzip(buf: ArrayBuffer | Uint8Array): Promise<Uint8Array> {
   const b = buf instanceof Uint8Array ? buf : new Uint8Array(buf);
   if (b[0] !== 0x1f || b[1] !== 0x8b) return b;
@@ -46,6 +49,7 @@ export async function gunzip(buf: ArrayBuffer | Uint8Array): Promise<Uint8Array>
   return new Uint8Array(await new Response(s).arrayBuffer());
 }
 
+/** @public: chart.test.mjs loads it through Vite's module runner. */
 export async function decodeGrid(buf: ArrayBuffer | Uint8Array, w: number, h: number): Promise<Int16Array> {
   return unpredict(await gunzip(buf), w, h);
 }
@@ -53,6 +57,7 @@ export async function decodeGrid(buf: ArrayBuffer | Uint8Array, w: number, h: nu
 // One height from a grid of width w (whole turn of longitude) and w/2 rows,
 // top row at +90: bilinear between the four cell centres round lat, lon
 // (rad), or NaN where any is no data.
+/** @public: chart.test.mjs loads it through Vite's module runner. */
 export function sampleGrid(g: (x: number, y: number) => number, w: number, lat: number, lon: number): number {
   const h = w / 2;
   const fx = ((lon + Math.PI) / (2 * Math.PI)) * w - 0.5, fy = ((Math.PI / 2 - lat) / Math.PI) * h - 0.5;

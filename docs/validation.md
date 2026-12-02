@@ -77,7 +77,7 @@ used in any fit; the full tables, per moon, are in
 Ten sites' published coordinates on the 1,737.4 km sphere, turned into
 J2000 by the app's lunar orientation (`bodyAxesEqj('moon')`), against
 CSPICE turning the same points out of MOON_ME
-(`fixtures/landing_sites_spice.json`, from `c/landing_sites_ref.c`), at
+(`packages/physics/src/fixtures/landing_sites_spice.json`, from `c/landing_sites_ref.c`), at
 Apollo 11's landing, J2000, Chang'e 4's landing and 18 Nov 2026
 ([landing sites](frontend/landing-sites.md#how-right-they-are)).
 
@@ -164,7 +164,7 @@ Juno flew 1,046 km over Ganymede on 7 June 2021
 and Ganymede bent its path by about 0.28 km/s.
 
 - **Reference:** JPL Horizons vectors [1] (`pipelines/flyby.fetch.mjs`,
-  `fixtures/flyby_juno_ganymede.json`): Juno (-61) about the Jupiter system
+  `packages/physics/src/fixtures/flyby_juno_ganymede.json`): Juno (-61) about the Jupiter system
   barycentre, from JPL's reconstructed trajectory
   (`spk_rec_110805_*_260824`), every 10 minutes from 08:00 on 7 June to
   02:00 on 8 June TDB. That is nine hours either side of the pass, and six
@@ -226,7 +226,7 @@ Four hours later it passed 1.016 Jupiter radii from Jupiter's centre
 (12:40 TDB) at 59 km/s. The span flown tests both: Io's field, and
 Jupiter's.
 
-- **Reference:** Horizons vectors [1] (`fixtures/flyby_juno_io.json`), the
+- **Reference:** Horizons vectors [1] (`packages/physics/src/fixtures/flyby_juno_io.json`), the
   same reconstruction, from 02:30 to 14:40 TDB: six hours in to Io, then
   on through the perijove and two hours out.
 - **Method and runs:** as at Ganymede, with Io where Juno's track has it
@@ -291,7 +291,7 @@ On its T45 pass, on 31 July 2008, Cassini flew 1,613 km over Titan
 19 to 20 Saturn radii out. At that height Titan's atmosphere is far too
 thin to matter to the orbit.
 
-- **Reference:** Horizons vectors [1] (`fixtures/flyby_cassini_titan.json`):
+- **Reference:** Horizons vectors [1] (`packages/physics/src/fixtures/flyby_cassini_titan.json`):
   Cassini (-82) about the Saturn system barycentre, from the final
   post-mission reconstruction, from 17:10 on 30 July to 11:10 on 31 July
   TDB, nine hours either side; Saturn's centre about the barycentre; the
@@ -335,7 +335,7 @@ Europa's $J_2$ is the least certain of the moons' fields in the kernel
 ($437.6 \pm 77.5 \times10^{-6}$; [kernel](physics/nbody-kernel.md#the-moons-own-fields)),
 and at 1.23 Europa radii it is strongly felt.
 
-- **Reference:** Horizons vectors [1] (`fixtures/flyby_juno_europa.json`),
+- **Reference:** Horizons vectors [1] (`packages/physics/src/fixtures/flyby_juno_europa.json`),
   from 03:40 to 19:10 TDB. Horizons' Europa is 1.74 km from the one Juno's
   track has.
 
@@ -366,7 +366,7 @@ mean radius (295.1 km from the centre) across the north pole, at
 6.26 km/s. It was one of the three passes Iess et al. measured Enceladus's
 field on [8], and over the north pole it was far from the plumes.
 
-- **Reference:** Horizons vectors [1] (`fixtures/flyby_cassini_enceladus.json`),
+- **Reference:** Horizons vectors [1] (`packages/physics/src/fixtures/flyby_cassini_enceladus.json`),
   nine hours either side. Horizons' Enceladus is 0.64 km from the one
   Cassini's track has.
 - **E8 was tried first and dropped.** On that higher pass (1,594 km,
@@ -401,7 +401,7 @@ rings and Saturn, 63,623 km from its centre, at 33.83 km/s. It was one of
 the five Grand Finale orbits used for Saturn's gravity field [7]. This
 check has no moon to find; it tests Saturn's field.
 
-- **Reference:** Horizons vectors [1] (`fixtures/flyby_cassini_saturn.json`),
+- **Reference:** Horizons vectors [1] (`packages/physics/src/fixtures/flyby_cassini_saturn.json`),
   six hours either side, with Saturn's seven major moons.
 
 | Field in the kernel (Horizons' moons) | At periapsis | 6 h after |
@@ -430,7 +430,7 @@ The span runs from seven hours before Neptune to six hours after Triton.
 
 - **Reference:** NAIF's reconstruction of the encounter, `vgr2_nep097.bsp`
   [10] (R. Jacobson, JPL, 2022, with nep097's Neptune and Triton), sampled
-  by `c/flyby_ref` into `fixtures/flyby_voyager2_triton.json`. Horizons'
+  by `c/flyby_ref` into `packages/physics/src/fixtures/flyby_voyager2_triton.json`. Horizons'
   Voyager 2 is no use here: before 29 August 1989 it is a patched-conic
   design trajectory "providing a rough accuracy", as its own notes say,
   and it passes Triton 35 km from the reconstruction.
@@ -501,7 +501,7 @@ Uranus, to twelve hours after it.
 
 - **Reference:** NAIF's `vgr2.ura182.bsp` [14] (R. Jacobson, JPL, 2025,
   with URA182's Uranus and five major moons merged in by NAIF), sampled by
-  `c/flyby_ref` into `fixtures/flyby_voyager2_miranda.json`. The older
+  `c/flyby_ref` into `packages/physics/src/fixtures/flyby_voyager2_miranda.json`. The older
   `vgr2.ura111.bsp` is not used: it is labelled J2000, but its Voyager
   about Uranus's barycentre is turned about 78° from ura182's, at the same
   distances.
@@ -578,8 +578,8 @@ kernel ([small bodies](frontend/small-bodies.md#exact-positions-for-the-largest)
 | Model | Reference | Result |
 | --- | --- | --- |
 | the Chebyshev table, asteroid less Sun | SB441 (`c/sb_cheb.c`, `spkezr_c` every 0.37 days, 2000–2050) | within 0.94 km |
-| the JavaScript reader | SB441 (`fixtures/asteroids_sb441.json`: `spkezr_c`, 25 bodies, 11 dates) | within 0.49 km and 1.4 mm/s |
-| main belt and Eros, 2000–2050 | JPL Horizons, current orbit solutions (`fixtures/asteroids_horizons.json`) | within 340 km (Hygiea, 2050), within 200 km in 2025; Ceres 49 km, Vesta 73, Psyche 280, Eros 3 |
+| the JavaScript reader | SB441 (`packages/physics/src/fixtures/asteroids_sb441.json`: `spkezr_c`, 25 bodies, 11 dates) | within 0.49 km and 1.4 mm/s |
+| main belt and Eros, 2000–2050 | JPL Horizons, current orbit solutions (`packages/physics/src/fixtures/asteroids_horizons.json`) | within 340 km (Hygiea, 2050), within 200 km in 2025; Ceres 49 km, Vesta 73, Psyche 280, Eros 3 |
 | the trans-Neptunian objects | Horizons | 9,900 to 198,000 km (Orcus): their 2021 solutions; the 2026 ellipses are 9 to 10 million km off |
 | the 2026 ellipses the labels used before | Horizons | 2.4 million km (Eros) to 72 million (Hygiea) |
 | the points refreshed from the table every 5 days | the table | within 0.48′ as seen from the Sun; Sedna 3.7′, half a step of its packed M |
@@ -1124,7 +1124,11 @@ The validations above check the physics against outside references. The
 golden snapshot does something else: it records exactly what the physics
 gives today, so that a change meant to alter nothing (the move into
 `packages/physics` in [ADR-0001](adr/0001-data-physics-and-boundaries.md)
-phase C) can be shown to alter nothing. It has two fixtures:
+phase C) can be shown to alter nothing. That is regression testing as
+NASA's Software Engineering Handbook (NASA-HDBK-2203) describes it for NPR
+7150.2D's requirement 4.5.11 (SWE-191): a baseline of results already
+verified, run again after a change to show that the change has not
+introduced defects [15]. It has two fixtures:
 
 - **`validation/golden/npm-test.txt`:** every line `npm test` prints.
   Values that come from the wall clock are replaced by `<clock>` (CPU times, and
@@ -1196,3 +1200,5 @@ app; the script's header says how to install it beside the repository.
 [13] R. A. Jacobson and R. S. Park, "The orbits of Uranus, its satellites and rings, the gravity field of the Uranian system, and the orientation of the poles of Uranus and its satellites," *Astron. J.*, vol. 169, no. 2, Art. no. 65, 2025, doi: 10.3847/1538-3881/ad99d1. The URA182 solution; its GMs, $J_2$, $J_4$ and $J_6$ are the constants in the comments of NAIF's `ura184` and `vgr2.ura182.bsp`.
 
 [14] R. A. Jacobson, Voyager 2 Uranus encounter trajectory, NAIF SPK `vgr2.ura182.bsp`, JPL Solar System Dynamics, 2025; merged with URA182 and DE442 by NAIF, 6 Feb. 2025. [Online]. Available: https://naif.jpl.nasa.gov/pub/naif/VOYAGER/kernels/spk/
+
+[15] NASA, "SWE-191 - Software regression testing," in *NASA Software Engineering Handbook*, NASA-HDBK-2203, Ver. D (for NPR 7150.2D). Requirement 4.5.11, its rationale and guidance; read 3 Dec. 2026. [Online]. Available: https://swehb.nasa.gov/display/SWEHBVD/SWE-191+-+Software+Regression+Testing

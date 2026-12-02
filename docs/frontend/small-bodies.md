@@ -160,7 +160,7 @@ So they are drawn as a haze (`src/scene/beltHaze.ts`):
 1. **Binning** (`beltHaze.worker.ts`, off the main thread). Every body is
    placed on its orbit at the clock's time, by Kepler's equation.
 2. **The grid** (`packages/physics/src/beltGrid.js`). Its reflected sunlight, 10^(−0.4 H) / r², is shared
-   among the 8 nearest cells of a 3D grid (`beltGrid.ts`): 256 × 256 × 48
+   among the 8 nearest cells of a 3D grid (`beltGrid.js`): 256 × 256 × 48
    cells over ±5.6 au in x and y and ±1.6 au in z, heliocentric ecliptic.
    That takes about 0.7 s and is redone whenever the clock has moved
    2 days. The first time, a grid from every eighth body (each counted

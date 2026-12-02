@@ -18,7 +18,8 @@
 // Messages in:  { type: 'gp', set, csv } | { type: 'step', t, sets } | { type: 'orbits', t, ids, samples }
 // Messages out: { type: 'ready', set, count } | { type: 'step', t, sets, bufs } | { type: 'orbits', t, ids, buf, periods }
 
-import { parseGpCsv, satrecOf, stateTeme, temeToEqj, apply } from '@digital-orrery/physics/satellites.js';
+import { parseGpCsv, satrecOf, stateTeme, temeToEqj } from '@digital-orrery/physics/satellites.js';
+import { matVec } from '@digital-orrery/physics/vec.js';
 
 const MU = 398600.8;                 // km^3/s^2: WGS-72's, SGP4's own
 type Sat = ReturnType<typeof satrecOf>;
@@ -64,7 +65,7 @@ self.onmessage = (ev: MessageEvent) => {
       const sats = sets.get(name)!, buf = new Float32Array(sats.length * 10);
       for (let k = 0; k < sats.length; k++) {
         const s = stateTeme(sats[k], t);
-        if (s) ellipse(apply(M, s.r), apply(M, s.v), buf, k * 10);
+        if (s) ellipse(matVec(M, s.r), matVec(M, s.v), buf, k * 10);
       }
       bufs.push(buf);
     }
@@ -80,7 +81,7 @@ self.onmessage = (ev: MessageEvent) => {
       let last = [0, 0, 0];
       for (let k = 0; k < n; k++) {
         const st = stateTeme(s, t + (k / (n - 1) - 0.5) * T);
-        if (st) last = apply(M, st.r);
+        if (st) last = matVec(M, st.r);
         buf.set(last, (j * n + k) * 3);
       }
     });

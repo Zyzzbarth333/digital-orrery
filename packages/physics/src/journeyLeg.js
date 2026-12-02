@@ -229,7 +229,8 @@ const arcTilt = (a, v1) => Math.acos(clampUnit(dot(unit(cross(a.r, a.v)), unit(c
 // the craft is, pay hundreds of metres a second to follow it (a 2.3 degree
 // tilt at 183.4 degrees flies with 679 m/s of corrections, the broken plane
 // with 61 m/s of them planned; journey.test.mjs).
-export const BROKEN_BAND = 15 * Math.PI / 180, BROKEN_ALWAYS = 6 * Math.PI / 180;
+const BROKEN_BAND = 15 * Math.PI / 180;
+export const BROKEN_ALWAYS = 6 * Math.PI / 180;
 
 // A broken-plane transfer: the transfer the leg would be if the target
 // lay in the departure body's orbit plane (Lambert's arc there to the

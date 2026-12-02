@@ -491,13 +491,15 @@ function freePort() {
 }
 
 // A production build (a directory holding index.html) served with
-// `vite preview` on port, or a free port: { url, stop }.
+// `vite preview` on port, or a free port: { url, stop }. --bypass-lock
+// lets two run at once (bench:frames --base-dist): vite 8.4 otherwise
+// refuses a second preview of the same project.
 export async function serve(dir = 'dist', port = 0) {
   const out = resolve(dir);
   if (!existsSync(join(out, 'index.html'))) throw new Error(`No build in ${dir}: run \`npm run build\` first, or pass a URL`);
   port ||= await freePort();
   const vite = resolve('node_modules/vite/bin/vite.js');
-  const proc = spawn(process.execPath, [vite, 'preview', '--outDir', out, '--port', String(port), '--strictPort', '--host', '127.0.0.1'],
+  const proc = spawn(process.execPath, [vite, 'preview', '--outDir', out, '--port', String(port), '--strictPort', '--host', '127.0.0.1', '--bypass-lock'],
     { stdio: 'ignore', detached: true });
   let stopped = null;
   const stop = () => stopped ??= stopGroup(proc).then(() => untrack());

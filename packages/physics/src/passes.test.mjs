@@ -16,9 +16,10 @@
 
 import './deNode.js';
 import { readFileSync } from 'node:fs';
-import { ommFromTle, satrecOf, stateTeme, temeToEqj, apply } from './satellites.js';
+import { ommFromTle, satrecOf, stateTeme, temeToEqj } from './satellites.js';
 import { siteOf, subPoint, temeToItrf, lookAt, findPasses, sunElevation } from './passes.js';
 import { earthFixedAxes } from './orientation.js';
+import { matVec } from './vec.js';
 
 let failed = 0;
 function check(ok, what) {
@@ -51,7 +52,7 @@ console.log('TEME -> ITRF (W R3(GMST)) against the app\'s Earth orientation (J20
   for (let k = 0; k <= 10; k++) {
     const t = sat.epochMs + k * 86400e3;
     const s = stateTeme(sat, t);
-    const a = apply(temeToItrf(t), s.r), b = apply(earthFixedAxes(t).M, apply(temeToEqj(t), s.r));
+    const a = matVec(temeToItrf(t), s.r), b = matVec(earthFixedAxes(t).M, matVec(temeToEqj(t), s.r));
     worst = Math.max(worst, dist(a, b));
   }
   // The difference is the IERS corrections to the 1980 nutation, which

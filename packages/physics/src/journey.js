@@ -52,9 +52,9 @@
 /** @typedef {{ start: JourneyStart, waypoints: Waypoint[] }} Journey */
 
 export { registerSmallBodies, bodyInfo, journeyBodies, sphereOfInfluence, stateOf, relState, legGeometry, isResonant } from './journeyBodies.js';
-export { solveLeg, resonances, BROKEN_BAND, BROKEN_ALWAYS } from './journeyLeg.js';
+export { solveLeg, BROKEN_ALWAYS } from './journeyLeg.js';
 export { planePricer, MOON_LOW_KM } from './journeyPlane.js';
 export { assistFrame, ledgerLines, km } from './journeyLedger.js';
-export { solveJourney, legPhase, nodeFrame, shapeLeg } from './journeySolve.js';
+export { solveJourney, legPhase, nodeFrame } from './journeySolve.js';
 export { legOptions, phaseOption, planeOption, applyOption, defaultArrival, aimNode } from './journeyOptions.js';
 export { journeyPath } from './journeyPath.js';

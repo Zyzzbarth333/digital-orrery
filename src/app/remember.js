@@ -36,7 +36,7 @@ export function parseType(text) {
 
 /** The TYPE step for a reader who has not chosen one: 2 where the screen
  *  has room for the panels to widen (1680 CSS px and up), else 1. */
-export const WIDE_TYPE_PX = 1680;
+const WIDE_TYPE_PX = 1680;
 export function defaultType(widthPx) {
   return widthPx >= WIDE_TYPE_PX ? 2 : 1;
 }

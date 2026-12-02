@@ -15,12 +15,14 @@ import { bayerLabel, bvToKelvin, distanceOf, flamsteedLabel, GREEK, PC_LY, starT
 import { bvToRgb } from '../scene/stars';
 
 // "05h 55m 10.29s", "+07° 24′ 25.4″".
+/** @public: sky.test.mjs loads it through Vite's module runner. */
 export function fmtRa(deg: number): string {
   let s = (((deg % 360) + 360) % 360) / 15 * 3600;
   s = Math.round(s * 100) / 100;
   const h = Math.floor(s / 3600), m = Math.floor((s - 3600 * h) / 60), sec = s - 3600 * h - 60 * m;
   return `${String(h % 24).padStart(2, '0')}h ${String(m).padStart(2, '0')}m ${sec.toFixed(2).padStart(5, '0')}s`;
 }
+/** @public: sky.test.mjs loads it through Vite's module runner. */
 export function fmtDec(deg: number): string {
   const sign = deg < 0 ? '−' : '+';
   let s = Math.round(Math.abs(deg) * 36000) / 10;
@@ -32,6 +34,7 @@ export function fmtDec(deg: number): string {
 // A distance in light-years, to the figures it is known to.
 const ly = (pc: number) => pc * PC_LY;
 const fmtLy = (x: number) => (x < 100 ? fmtGroup(x, 1) : fmtGroup(Math.round(x / 10) * 10));
+/** @public: sky.test.mjs loads it through Vite's module runner. */
 export function distanceRow(d: Distance): Pick<Row, 'value' | 'unit' | 'alt'> {
   switch (d.kind) {
     case 'none': return { value: 'not measured', alt: 'no parallax' };

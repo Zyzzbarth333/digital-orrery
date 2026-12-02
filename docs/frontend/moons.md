@@ -632,7 +632,7 @@ npm run fetch:moons
 
 It downloads the elements page and the Horizons headers and vectors into
 `~/.cache/digital-orrery/moons` (delete the folder to fetch afresh), refits,
-and rewrites `moons.data.js` and `fixtures/moons_horizons.json`.
+and rewrites `moons.data.js` and `packages/physics/src/fixtures/moons_horizons.json`.
 
 The tables come from the kernels with `c/moon_cheb.c`
 ([c/README.md](../../c/README.md#the-moons-for-the-app)):
@@ -652,7 +652,7 @@ npm run fetch:irregular-moons
 
 It caches its downloads in the same folder (about 1,100 Horizons requests,
 four at a time, about 20 minutes the first time) and rewrites
-`irregularMoons.data.js` and `fixtures/irregular_moons_horizons.json`.
+`irregularMoons.data.js` and `packages/physics/src/fixtures/irregular_moons_horizons.json`.
 Their tables come with the others from `npm run build:moon-tables`, or alone
 with `MOON_PARTS=irregular` ([c/README.md](../../c/README.md#the-moons-for-the-app)).
 

@@ -184,7 +184,7 @@ const EXPAND = 1.25, COLLAPSE = 1.5;
 // times that): from 5 AU its pull is 2e-15 km/s^2, a kilometre in a year,
 // and the inner solar system never comes within 28 AU of it. Elsewhere it
 // would only add a tenth to every force sum.
-export const REACH = { pluto: 5 * AU_KM };
+const REACH = { pluto: 5 * AU_KM };
 // The asteroids likewise, within 1 AU (and out beyond 1.2 AU): from there
 // Ceres, the heaviest, pulls by 2.8e-15 km/s^2, 0.1 km in a hundred days.
 // From 2000 to 2050 only Iris comes within 1 AU of the Earth (to 0.85 AU,
@@ -192,7 +192,7 @@ export const REACH = { pluto: 5 * AU_KM };
 // the kernel about three times slower in low Earth orbit, for nothing; what
 // the reach leaves out of a cruise is 0.16 to 0.3 km a year
 // (asteroids.test.mjs).
-export const ASTEROID_REACH = AU_KM;
+const ASTEROID_REACH = AU_KM;
 // Faster than any of these planets moves about the Sun (Mars at perihelion,
 // 26.5 km/s), with room for its sphere of influence changing size.
 const VMAX = 30;                    // km/s

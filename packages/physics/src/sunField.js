@@ -24,12 +24,9 @@
 //   pfssField(gh, N, Rs) -> field(x, y, z, out)    nT, r in solar radii
 //   carringtonRotation(ms) -> rotation number (fractional)
 
-import { AU_KM, SUN_RADIUS_KM } from './constants.js';
+import { SUN_RADIUS_KM } from './constants.js';
 
 export const SOURCE_SURFACE = 2.5;
-// The Sun's radius and the AU (constants.js), which the scene's field
-// lines read from here.
-export { AU_KM, SUN_RADIUS_KM };
 
 // Flat array index in magnetic.js's order (g10 g11 h11 g20 ...).
 const at = (n, m, h) => n * n - 1 + (m === 0 ? 0 : 2 * m - 1 + (h ? 1 : 0));

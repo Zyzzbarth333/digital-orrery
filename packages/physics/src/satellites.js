@@ -150,9 +150,6 @@ export function temeToEqj(utcMs) {
   return transpose(matMul(R3(eqGeo), matMul(N, P)));
 }
 
-// M x (vec.js matVec), under the name the scene and the plates import.
-export const apply = matVec;
-
 // Geocentric J2000 equatorial state (km, km/s). The frame's own turn (the
 // precession and nutation rates, 1e-11 rad/s) is left out of v: 0.4 mm/s.
 // M: temeToEqj's matrix, when the caller has it for many satellites.
