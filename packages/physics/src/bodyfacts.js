@@ -10,8 +10,9 @@
 // astronomy-engine's RotationAxis, the model the app already turns the
 // bodies' surface maps with (orientation.js):
 //   W(d) = W0 + Ẇ d + (periodic terms),   d in days from J2000
-// The sidereal rotation period is 360° / |Ẇ|, with Ẇ the mean rate
-// (W over 1,000 days, so the Moon's and Mercury's librations average out).
+// The sidereal rotation period is 360° / |Ẇ|, with Ẇ the model's mean rate
+// W1 (spin.js, which the guide plate reads too), so the Moon's and
+// Mercury's librations are left out.
 // Its sense: the IAU puts a planet's north pole on the north side of the
 // invariable plane, so a planet turning backwards (Venus, Uranus) has
 // Ẇ < 0; a dwarf planet's pole is the positive one (right hand), so Ẇ > 0.
@@ -22,6 +23,7 @@ import * as Astronomy from 'astronomy-engine';
 import { eqjToEcl } from './ephemeris.js';
 import { dot, cross, unit, clampUnit } from './vec.js';
 import { AU_KM } from './constants.js';
+import { spinRate as iauSpin } from './spin.js';
 
 const BODY = {
   sun: Astronomy.Body.Sun, mercury: Astronomy.Body.Mercury, venus: Astronomy.Body.Venus,
@@ -31,25 +33,12 @@ const BODY = {
 };
 
 const DEG = Math.PI / 180;
-const J2000_MS = Date.UTC(2000, 0, 1, 12);
-const DAY_MS = 86400000;
 
 // G, CODATA 2018, in km^3 kg^-1 s^-2 (GM in km^3/s^2 over G is the mass).
 const G_KM = 6.67430e-20;
 
-const rates = new Map();
-/** Mean rate of the prime meridian, deg/day (IAU WGCCRE 2015). */
-export function spinRate(key) {
-  let r = rates.get(key);
-  if (r === undefined) {
-    const span = 1000;
-    const a = Astronomy.RotationAxis(BODY[key], new Date(J2000_MS));
-    const b = Astronomy.RotationAxis(BODY[key], new Date(J2000_MS + span * DAY_MS));
-    r = (b.spin - a.spin) / span;
-    rates.set(key, r);
-  }
-  return r;
-}
+/** Mean rate of the prime meridian, deg/day (IAU WGCCRE 2015): spin.js's W1. */
+export const spinRate = (key) => iauSpin(key)?.w1;
 
 /** Sidereal rotation period, days. */
 export const siderealDays = (key) => 360 / Math.abs(spinRate(key));
