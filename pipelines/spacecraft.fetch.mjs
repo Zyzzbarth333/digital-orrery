@@ -289,7 +289,7 @@ await writeFile(join(OUT, 'index.json'), `${JSON.stringify({
   centres: CENTRE_KEYS.map((k) => ({ key: k, naif: CENTRES[k].naif, mu: CENTRES[k].mu })),
   craft: craftOut, months: [...months.keys()].sort(),
 }, null, 1)}\n`);
-await writeFile(join(ROOT, 'src', 'physics', 'fixtures', 'spacecraft_horizons.json'), `${JSON.stringify({
+await writeFile(join(ROOT, 'packages', 'physics', 'src', 'fixtures', 'spacecraft_horizons.json'), `${JSON.stringify({
   source: 'JPL Horizons API: states not kept by npm run fetch:spacecraft, one a month a craft, about the craft\'s own centre (ICRF, UT, km and km/s)',
   samples: heldOut,
 })}\n`);

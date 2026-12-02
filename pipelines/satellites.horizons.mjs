@@ -46,7 +46,7 @@ const vectors = body.map((l) => {
 });
 if (vectors.length !== times.length) throw new Error(`Horizons gave ${vectors.length} vectors for ${times.length} times:\n${out.slice(0, 3000)}`);
 const revised = /Revised:\s*([A-Za-z]{3} \d+, \d{4})/.exec(out)?.[1] ?? null;
-await writeFile(join(ROOT, 'src', 'physics', 'fixtures', 'iss_horizons.json'), `${JSON.stringify({
+await writeFile(join(ROOT, 'packages', 'physics', 'src', 'fixtures', 'iss_horizons.json'), `${JSON.stringify({
   source: `JPL Horizons API, ISS (-125544), geocentric ICRF (500@399, REF_PLANE=FRAME), UT, km and km/s; fetched ${new Date().toISOString().slice(0, 10)}${revised ? `, Horizons' ISS revised ${revised}` : ''}`,
   omm: iss,
   vectors,
