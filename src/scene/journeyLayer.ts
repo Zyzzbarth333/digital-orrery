@@ -23,12 +23,12 @@
 // camera does. Lines are drawing aids at a display level (setLevel).
 
 import * as THREE from 'three';
+import { toRender } from './units';
 import type { JourneyView, JourneyHandlers, JourneyMarkView } from '../types/journey';
 
 type V3 = [number, number, number];
 type P2 = [number, number];
 
-const toRender = (a: number[], unitKm: number, out: THREE.Vector3) => out.set(a[0] / unitKm, a[2] / unitKm, -a[1] / unitKm);
 
 function line(pts: V3[], unitKm: number, colour: number, opacity: number, dashed: boolean): THREE.Line {
   const arr = new Float32Array(pts.length * 3);
@@ -97,7 +97,7 @@ export class JourneyLayer {
       const c = centralAt(l.central);
       if (!c) { l.line.visible = false; continue; }
       l.line.visible = true;
-      toRender([c[0] - cam[0], c[1] - cam[1], c[2] - cam[2]], unitKm, l.line.position);
+      toRender([c[0] - cam[0], c[1] - cam[1], c[2] - cam[2]], l.line.position, unitKm);
       // Dashes a fixed share of the view, so the line reads as dashed at
       // every zoom.
       if (l.dashed) {
@@ -258,7 +258,7 @@ export class JourneyLayer {
   // A heliocentric (ecliptic km) point on the screen (px from the sky's corner).
   private screen(x: number[]): P2 | null {
     const p = this.proj!;
-    const ndc = toRender([x[0] - p.cam[0], x[1] - p.cam[1], x[2] - p.cam[2]], p.unitKm, this.tmp).project(p.camera);
+    const ndc = toRender([x[0] - p.cam[0], x[1] - p.cam[1], x[2] - p.cam[2]], this.tmp, p.unitKm).project(p.camera);
     if (ndc.z > 1 || ndc.z < -1) return null;
     return [((ndc.x + 1) / 2) * p.w, ((1 - ndc.y) / 2) * p.h];
   }

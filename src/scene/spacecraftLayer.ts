@@ -30,9 +30,13 @@ import { orbitTrailMaterial } from './orbitTrail';
 import { BODY_BY_KEY, type BodyKey } from './catalogue';
 import { probeModelKey } from './probeModels';
 import type { ModelPose } from './craftModels';
+import { eqjToRenderMatrix, UNIT_KM } from './units';
+import { makeMarker } from './view';
+import { norm } from '@digital-orrery/physics/vec.js';
+import { SUN_RADIUS_KM } from '@digital-orrery/physics/constants.js';
 
 type V3 = [number, number, number];
-const UNIT_KM = 1000, DAY = 86400e3;
+const DAY = 86400e3;
 const PATH_SAMPLES = 160;
 
 export type ProbeGroup = 'mercury' | 'moon' | 'mars' | 'jupiter' | 'lagrange' | 'cruise';
@@ -57,13 +61,6 @@ interface Path { line: THREE.Line; tc: number; span: number; at: number }
 // A path is resampled at most this often (ms of real time): at a day a
 // second a low orbiter's quarter period passes every frame.
 const PATH_MIN_MS = 250;
-
-// J2000 equatorial -> render axes (through the ecliptic: render (x, y, z) =
-// ecliptic (x, z, -y)).
-function eqjToRenderMatrix(): THREE.Matrix3 {
-  const c = [[1, 0, 0], [0, 1, 0], [0, 0, 1]].map((b) => eqjToEcl(b) as V3);
-  return new THREE.Matrix3().set(c[0][0], c[1][0], c[2][0], c[0][2], c[1][2], c[2][2], -c[0][1], -c[1][1], -c[2][1]);
-}
 
 export class SpacecraftLayer {
   private on = false;
@@ -200,16 +197,8 @@ export class SpacecraftLayer {
   }
 
   private makeMarker(c: Probe): void {
-    const el = document.createElement('div');
-    el.className = 'body-marker spacecraft';
-    el.title = `${c.name}: ${GROUP[c.group].label.toLowerCase()} (JPL Horizons ${c.id})`;
+    const el = makeMarker(this.overlay, { cls: 'spacecraft', title: `${c.name}: ${GROUP[c.group].label.toLowerCase()} (JPL Horizons ${c.id})`, text: c.short, onClick: () => this.onPick(c.key) });
     el.style.setProperty('--probe', GROUP[c.group].colour);
-    const dot = document.createElement('span'), name = document.createElement('span');
-    dot.className = 'dot'; name.className = 'name'; name.textContent = c.short;
-    el.append(dot, name);
-    el.style.display = 'none';
-    el.addEventListener('click', () => this.onPick(c.key));
-    this.overlay.appendChild(el);
     this.markers.set(c.key, el);
   }
 
@@ -221,7 +210,7 @@ export class SpacecraftLayer {
     if (c.group === 'cruise') return 60 * DAY;
     if (c.group === 'lagrange') return 182 * DAY;
     const mu = this.index!.centres.find((x) => x.key === s.centre)!.mu;
-    const r = Math.hypot(...s.r), v2 = s.v[0] ** 2 + s.v[1] ** 2 + s.v[2] ** 2, a = 1 / (2 / r - v2 / mu);
+    const r = norm(s.r), v2 = s.v[0] ** 2 + s.v[1] ** 2 + s.v[2] ** 2, a = 1 / (2 / r - v2 / mu);
     return a > 0 ? Math.min(40 * DAY, 2 * Math.PI * Math.sqrt(a ** 3 / mu) * 1000) : 10 * DAY;
   }
 
@@ -318,7 +307,7 @@ export class SpacecraftLayer {
       const rel: V3 = [o[0] + re[0] - cam[0], o[1] + re[1] - cam[1], o[2] + re[2] - cam[2]];
       const dCentre = Math.hypot(o[0] - cam[0], o[1] - cam[1], o[2] - cam[2]);
       if (!focused && dCentre > GROUP[c.group].showKm) { el.style.display = 'none'; continue; }
-      if (behind(rel, [o[0] - cam[0], o[1] - cam[1], o[2] - cam[2]], s.centre === 'sun' ? 695700 : BODY_BY_KEY[s.centre as BodyKey]?.radiusKm ?? 0)) { el.style.display = 'none'; continue; }
+      if (behind(rel, [o[0] - cam[0], o[1] - cam[1], o[2] - cam[2]], s.centre === 'sun' ? SUN_RADIUS_KM : BODY_BY_KEY[s.centre as BodyKey]?.radiusKm ?? 0)) { el.style.display = 'none'; continue; }
       const ndc = this.tmp.set(rel[0] / UNIT_KM, rel[2] / UNIT_KM, -rel[1] / UNIT_KM).project(camera);
       if (ndc.z > 1 || ndc.z < -1) { el.style.display = 'none'; continue; }
       const x = Math.round(((ndc.x + 1) / 2) * w * px) / px, y = Math.round(((1 - ndc.y) / 2) * h * px) / px;

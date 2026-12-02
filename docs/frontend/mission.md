@@ -378,7 +378,7 @@ is firing, not how bright an exhaust is or how it spreads in thin air.
 
 **Light.** As the satellites' models: Lambertian by the Sun at its
 distance from the Sun, dimmed by the share of its disc the bodies leave
-(`OrreryScene.sunlightAt`, their penumbral cones), and filled by the
+(`OrreryScene.sunlightAt` in `lighting.ts`, their penumbral cones), and filled by the
 Earthshine on faces turned to the Earth. Within 100 km of the ground,
 where the cones (taken at the equatorial radius) do not hold, the Sun is
 hidden as it sets below the horizon, across its disc.

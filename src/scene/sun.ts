@@ -25,6 +25,7 @@
 // Sun's disc, so a planet in front of the Sun takes it away.
 
 import * as THREE from 'three';
+import { clampUnit } from '@digital-orrery/physics/vec.js';
 
 // Linear sRGB of the Sun's chromaticity, luminance 1.
 const SUN_RGB: [number, number, number] = [1.097, 0.977, 0.943];
@@ -221,7 +222,7 @@ export class SunGlare {
     // edge of the frame is under a thousandth of white (at the exposure
     // for the camera's sunlight).
     const fwd = this.tmp.set(0, 0, -1).transformDirection(camera.matrixWorld);
-    const thetaC = (Math.acos(Math.max(-1, Math.min(1, fwd.dot(sunPos) / d))) * 180) / Math.PI;
+    const thetaC = (Math.acos(clampUnit(fwd.dot(sunPos) / d)) * 180) / Math.PI;
     const t = Math.tan((camera.fov * Math.PI) / 360);
     const halfDiag = (Math.atan(t * Math.hypot(1, camera.aspect)) * 180) / Math.PI;
     const edge = Math.max(0.05, thetaC - halfDiag);

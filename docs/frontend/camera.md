@@ -2,7 +2,7 @@
 
 How the view moves: an orbit camera about the focused body or craft, and
 flights between them. Code: `src/scene/cameraRig.ts`, used by
-`OrreryScene`. Research and sources: [UX research](../ux/research.md#4-camera-transitions).
+`OrreryScene`, with the pointer and wheel gestures in `src/scene/controls.ts`. Research and sources: [UX research](../ux/research.md#4-camera-transitions).
 
 ## The orbit camera
 

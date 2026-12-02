@@ -28,8 +28,10 @@ import * as THREE from 'three';
 import { GRID } from '@digital-orrery/physics/beltGrid.js';
 import { SB_EPOCH_JD } from '@digital-orrery/physics/smallBodies.js';
 import { ttMinusUtc } from '@digital-orrery/physics/timescale.js';
+import { AU_KM } from '@digital-orrery/physics/constants.js';
+import { UNIT_KM } from './units';
 
-const AU_KM = 149597870.7, UNIT_KM = 1000, AU = AU_KM / UNIT_KM;
+const AU = AU_KM / UNIT_KM;
 // The haze's display scale: the square root of its metered radiance times
 // this. Set so the dense belt seen from the Earth sits a little below its
 // brightest points, and leaves them the belt's detail.

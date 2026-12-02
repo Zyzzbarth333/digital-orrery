@@ -10,8 +10,9 @@ barycentre instead of the Sun's centre.
 ![The SSB frame: the solar system barycentre just outside the Sun, the Sun's path about it, and distances from it in the rail and plate](barycentre-ssb.jpg)
 
 Code: `packages/physics/src/barycentres.js` (positions), `BARYS` in
-`src/scene/catalogue.ts`, the scene's `baryState` and `setFrame` in
-`src/scene/OrreryScene.ts`, `BaryPlate` in `src/app/body-plate.tsx`; checked by
+`src/scene/catalogue.ts`, the scene's `baryState` in `src/scene/bodyState.ts`
+and its orbit lines' frame (`setFrame`) in `src/scene/orbitLines.ts`,
+`BaryPlate` in `src/app/body-plate.tsx`; checked by
 `packages/physics/src/barycentres.test.mjs` and `packages/physics/src/moons.test.mjs`.
 
 ## The barycentres

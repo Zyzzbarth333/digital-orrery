@@ -36,12 +36,12 @@
 
 import * as THREE from 'three';
 import { sunFraction } from '@digital-orrery/physics/satellites.js';
-import { dot, cross, unit } from '@digital-orrery/physics/vec.js';
+import { dot, cross, norm, unit } from '@digital-orrery/physics/vec.js';
+import { UNIT_KM } from './units';
 import { asset, axisVec, type Asset } from './craftAssets';
 import { SATELLITE_MODELS } from './probeModels';
 
 type V3 = [number, number, number];
-const UNIT_KM = 1000;
 export const M_TO_RENDER = 1e-3 / UNIT_KM;
 // The model shows when its largest size spans this many pixels, and the
 // marker's dot gives way to it.
@@ -295,7 +295,7 @@ export class SatelliteModel {
     group.position.set(rel[0] / UNIT_KM, rel[2] / UNIT_KM, -rel[1] / UNIT_KM);
     // The share of the Sun the Earth and the Moon leave (a penumbra dims it).
     const lit = sunFraction(s.r, sunEqj, moonEqj).nu;
-    const rr = Math.hypot(...s.r), nadir = unit([-s.r[0], -s.r[1], -s.r[2]]);
+    const rr = norm(s.r), nadir = unit([-s.r[0], -s.r[1], -s.r[2]]);
     const fill = EARTH_BOND_ALBEDO * (R_EARTH_KM / rr) ** 2 * Math.max(0, -dot(sunEqj, nadir));
     toR(sunEqj, this.sun).normalize();
     toR(nadir, this.dn).normalize();

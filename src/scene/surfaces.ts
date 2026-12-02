@@ -310,6 +310,14 @@ export class SurfaceLoader {
   // After a lost context: every map has to be loaded again.
   reset(): void { this.cache.clear(); this.previews.clear(); this.month.clear(); this.monthPath.clear(); this.uploader.clear(); }
 
+  // The scene is going: every map it holds is freed, and those still on
+  // their way are dropped.
+  dispose(): void {
+    for (const p of this.cache.values()) void p.then((t) => t.dispose(), () => {});
+    for (const t of this.previews.values()) t.dispose();
+    this.reset();
+  }
+
   // Free a map no longer shown (Earth's previous month: 78 MB each; the
   // sky's preview once the full map is up).
   drop(path: string): void {

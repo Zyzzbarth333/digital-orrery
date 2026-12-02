@@ -16,6 +16,7 @@
 // loads the coefficient files only then.
 
 import * as THREE from 'three';
+import { fillLegend } from './view';
 import type { BodyKey } from './catalogue';
 import { BODY_BY_KEY } from './catalogue';
 import { ZONAL } from '@digital-orrery/physics/bodies.js';
@@ -212,26 +213,12 @@ export class GravityFieldLayer {
 
   private drawLegend(key: BodyKey, f: FieldInfo): void {
     const fmt = (v: number) => (Number.isInteger(v) || Math.abs(v) >= 100 ? v.toFixed(0) : Math.abs(v) >= 10 ? v.toFixed(1) : v.toPrecision(2));
-    this.legend.innerHTML = '';
-    const h = document.createElement('p');
-    h.className = 'field-title';
-    h.textContent = `${BODY_BY_KEY[key].name} · ${f.title}`;
-    const bar = document.createElement('div');
-    bar.className = 'field-bar';
-    const ticks = document.createElement('p');
-    ticks.className = 'field-ticks';
-    for (const v of [-f.max, -f.max / 2, 0, f.max / 2, f.max]) {
-      const s = document.createElement('span');
-      s.textContent = v === 0 ? '0' : `${v > 0 ? '+' : '−'}${fmt(Math.abs(v))}`;
-      ticks.appendChild(s);
-    }
-    const unit = document.createElement('p');
-    unit.className = 'field-unit';
-    unit.textContent = `${f.unit}, contours every ${fmt(f.step)}; this map ${fmt(f.lo)} to +${fmt(f.hi)}`;
-    const src = document.createElement('p');
-    src.className = 'field-source';
-    src.textContent = f.source;
-    this.legend.append(h, bar, ticks, unit, src);
+    fillLegend(this.legend, {
+      title: `${BODY_BY_KEY[key].name} · ${f.title}`, bar: 'field-bar',
+      ticks: [-f.max, -f.max / 2, 0, f.max / 2, f.max].map((v) => (v === 0 ? '0' : `${v > 0 ? '+' : '−'}${fmt(Math.abs(v))}`)),
+      unit: `${f.unit}, contours every ${fmt(f.step)}; this map ${fmt(f.lo)} to +${fmt(f.hi)}`,
+      source: f.source,
+    });
   }
 
   dispose(): void {

@@ -22,6 +22,8 @@ are off until then, and each set's data loads the first time.
 Code: [`packages/physics/src/satellites.js`](../../packages/physics/src/satellites.js) (the
 physics), [`src/scene/satellites.ts`](../../src/scene/satellites.ts) and
 [`satellites.worker.ts`](../../src/scene/satellites.worker.ts) (drawing),
+[`satelliteData.ts`](../../src/scene/satelliteData.ts) (the sets, search,
+the live refresh and the debris clouds' figures),
 [`satellite-rail.tsx`](../../src/app/satellite-rail.tsx) and
 [`satellite-plate.tsx`](../../src/app/satellite-plate.tsx) (the rail and
 the data plate); [`passes.js`](../../packages/physics/src/passes.js) and

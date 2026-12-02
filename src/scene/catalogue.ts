@@ -9,7 +9,7 @@
 // shape is its IAU triaxial ellipsoid (pck00011, pck.data.js) where it has
 // one.
 
-import { PLANETS } from '@digital-orrery/physics/constants.js';
+import { PLANETS, SUN_RADIUS_KM } from '@digital-orrery/physics/constants.js';
 import { bodyConstants, MU_SUN, PLANET_GM as KERNEL_PLANET_GM } from '@digital-orrery/physics/bodies.js';
 import { MOON_DATA } from '@digital-orrery/physics/moons.data.js';
 import { RADII } from '@digital-orrery/physics/pck.data.js';
@@ -147,7 +147,7 @@ function planet(key: Exclude<PlanetKey, 'sun' | 'moon'>): BodyBase {
 }
 
 const LIST: BodyBase[] = [
-  { key: 'sun', name: 'Sun', radiusKm: 695700, gm: MU_SUN, gmNote: 'DE442', geometricAlbedo: null, periodDays: null, parent: null, colour: COLOUR.sun },
+  { key: 'sun', name: 'Sun', radiusKm: SUN_RADIUS_KM, gm: MU_SUN, gmNote: 'DE442', geometricAlbedo: null, periodDays: null, parent: null, colour: COLOUR.sun },
   planet('mercury'),
   planet('venus'),
   planet('earth'),

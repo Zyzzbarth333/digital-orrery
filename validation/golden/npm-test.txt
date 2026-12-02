@@ -240,6 +240,40 @@ keepDesignation: one line for a designation
 
 19 passed, 0 failed
 
+>>> node src/scene/camera.test.mjs
+  PASS  zoomPath S is van Wijk and Nuij's (Earth to Mars, framed at 20,000 and 27,000 km)
+  PASS  zoomPath starts at the first view and ends at the second (Earth to Mars, framed at 20,000 and 27,000 km)
+  PASS  zoomPath moves only forwards, and is no shorter than the zoom alone (Earth to Mars, framed at 20,000 and 27,000 km)
+  PASS  zoomPath S is van Wijk and Nuij's (a moon to its planet, zooming out)
+  PASS  zoomPath starts at the first view and ends at the second (a moon to its planet, zooming out)
+  PASS  zoomPath moves only forwards, and is no shorter than the zoom alone (a moon to its planet, zooming out)
+  PASS  zoomPath S is van Wijk and Nuij's (across the system, zooming in)
+  PASS  zoomPath starts at the first view and ends at the second (across the system, zooming in)
+  PASS  zoomPath moves only forwards, and is no shorter than the zoom alone (across the system, zooming in)
+  PASS  zoomPath with no distance to cross is a pure zoom: S = |ln(w1/w0)| / rho
+  PASS  zoomPath zooming in on the spot narrows the view
+  PASS  zoomPath at the same view is no path, and at its end
+  PASS  zoomPath meets the pure zoom as the distance to cross shrinks to nothing
+  PASS  conicPoints of a circular orbit keep its radius, round and closed
+  PASS  conicPoints of an ellipse run from periapsis, through apoapsis half-way
+  PASS  conicPoints of a hyperbola pass periapsis and end at the drawn reach
+  PASS  conicPoints of a radial path (no angular momentum) draw nothing
+  PASS  conicAround puts the craft at the middle vertex, and the conic about it
+
+18 passed, 0 failed
+
+>>> node src/scene/renderScale.test.mjs
+  PASS  slow frames step the ratio down by 0.2 at the second slow window
+  PASS  a descent that does not shorten the frames goes to the floor, is undone, and holds 30 s
+  PASS  the second undo holds twice as long, 60 s
+  PASS  a descent that does shorten the frames stays down
+  PASS  fast frames step back up after 4 s of calm
+  PASS  a step up undone within 3 s doubles the wait for the next, to 8 s
+  PASS  a 1x screen, and a fixed scale, never step
+  PASS  gaps of a quarter second or more (a hidden tab) are not frames
+
+8 passed, 0 failed
+
 >>> node src/chart/chart.test.mjs
 sheet grids
   ok   known places on their sheets

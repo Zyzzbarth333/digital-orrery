@@ -19,6 +19,7 @@
 // back to the WebP.
 
 import * as THREE from 'three';
+import { clampUnit } from '@digital-orrery/physics/vec.js';
 import { decodeImage } from './surfaces';
 import { ktx2Ready, loadKtx2, type CompressedLevels } from './ktx2';
 
@@ -117,7 +118,7 @@ export class SkyDetail {
     for (let j = 0; j <= GRID_Y; j++) {
       for (let i = 0; i <= GRID_X; i++) {
         const d = this.v.set((i / GRID_X) * 2.2 - 1.1, (j / GRID_Y) * 2.2 - 1.1, 0.5).unproject(camera).normalize().applyMatrix3(this.toEqj);
-        const dec = Math.asin(Math.max(-1, Math.min(1, d.z)));
+        const dec = Math.asin(clampUnit(d.z));
         if ((degPerPx * texPerDeg) / Math.max(1e-3, Math.cos(dec)) >= 2) continue;
         const ra = Math.atan2(d.y, d.x);
         const u = ((this.raDirection * (ra - this.raAtLeft)) / (2 * Math.PI)) % 1;

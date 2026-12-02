@@ -7,7 +7,7 @@ peek and the pins), the panels themselves (`src/app/rail.tsx`, the rail;
 `src/app/body-plate.tsx`, the plate; `src/app/time-band.tsx`, the header
 band over them; `panels.tsx` gives their names from one place), the
 stowed-panels section of `src/app/app.css`,
-`OrreryScene.placeLabels` in `src/scene/OrreryScene.ts`, and the label rules
+`BodyLabels.place` in `src/scene/labels.ts`, and the label rules
 under `.body-marker` in `app.css`.
 
 ![Jupiter at 1440 px: before, both panels fixed open; after, both stowed to their spines and the labels ranked](panels-before-after.jpg)

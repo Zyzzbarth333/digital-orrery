@@ -21,6 +21,9 @@ import { eqjToEcl, ttSeconds } from '@digital-orrery/physics/ephemeris.js';
 import { IRREGULAR_DATA as RAW, IRREGULAR_KEYS, IRREGULARS_OF, irregularPositionEqjAtTt, irregularStateEqjAtTt, irregularSource } from '@digital-orrery/physics/irregularMoons.js';
 import { moonTablesVersionOf, wantIrregularTables } from '@digital-orrery/physics/moonTables.js';
 import { makeBodyMaterial } from './bodyMaterial';
+import { toRender, UNIT_KM } from './units';
+import { makeMarker, pxPerRad, type ViewSize } from './view';
+import { AU_KM, SUN_RADIUS_KM } from '@digital-orrery/physics/constants.js';
 
 type Vec3 = [number, number, number];
 export type IrregularPlanet = 'jupiter' | 'saturn' | 'neptune';
@@ -39,7 +42,6 @@ const IRREGULAR_DATA = RAW as unknown as Record<string, Omit<IrregularMoon, 'key
 export const IRREGULAR_MOONS: IrregularMoon[] = IRREGULAR_KEYS.map((key: string) => ({ key, ...IRREGULAR_DATA[key] }));
 export const irregularMoon = (key: string): IrregularMoon | undefined => (IRREGULAR_DATA[key] ? { key, ...IRREGULAR_DATA[key] } : undefined);
 
-const UNIT_KM = 1000, AU_KM = 149597870.7, SUN_RADIUS_KM = 695700;
 // Points are drawn for a system within this of the camera, orbit lines
 // within LINE_RANGE_KM, labels within LABEL_RANGE_KM of the moon.
 const POINT_RANGE_KM = 3 * AU_KM, LINE_RANGE_KM = 1.0 * AU_KM, LABEL_RANGE_KM = 4e7;
@@ -136,7 +138,7 @@ export class IrregularMoonLayer {
   private sunRender = new THREE.Vector3();
   onPick: (key: string) => void = () => {};
 
-  constructor(private scene: THREE.Scene, private overlay: HTMLElement) {
+  constructor(private scene: THREE.Scene, overlay: HTMLElement, private view: ViewSize) {
     const g = new THREE.BufferGeometry();
     g.setAttribute('position', new THREE.BufferAttribute(this.positions, 3));
     g.setDrawRange(0, 0);
@@ -172,16 +174,10 @@ export class IrregularMoonLayer {
     this.focusMesh.visible = false;
     scene.add(this.focusMesh);
     for (const m of IRREGULAR_MOONS) {
-      const el = document.createElement('div');
-      el.className = 'body-marker small-body irregular';
-      el.title = `${m.name}: ${m.retrograde ? 'retrograde' : 'prograde'} irregular moon of ${m.planet[0].toUpperCase()}${m.planet.slice(1)}`;
-      const dot = document.createElement('span'), name = document.createElement('span');
-      dot.className = 'dot'; name.className = 'name'; name.textContent = m.name;
-      el.append(dot, name);
-      el.style.display = 'none';
-      el.addEventListener('click', () => this.onPick(m.key));
-      overlay.appendChild(el);
-      this.markers.set(m.key, el);
+      this.markers.set(m.key, makeMarker(overlay, {
+        cls: 'small-body irregular', text: m.name, onClick: () => this.onPick(m.key),
+        title: `${m.name}: ${m.retrograde ? 'retrograde' : 'prograde'} irregular moon of ${m.planet[0].toUpperCase()}${m.planet.slice(1)}`,
+      }));
     }
   }
 
@@ -192,8 +188,9 @@ export class IrregularMoonLayer {
     if (!on) for (const key of [...this.lineEpoch.keys()]) this.dropLine(key);
   }
 
-  // The points' size in device pixels (the scene's pixel ratio).
-  setScale(deviceRatio: number): void { (this.points.material as THREE.ShaderMaterial).uniforms.uSize.value = Math.round(3 * deviceRatio + 1); }
+  // The points' size in render pixels, for the renderer's pixel ratio: set
+  // again at each step of the adaptive render scale (OrreryScene.applyScale).
+  setScale(ratio: number): void { (this.points.material as THREE.ShaderMaterial).uniforms.uSize.value = Math.round(3 * ratio + 1); }
 
   // Heliocentric ecliptic km of a moon this frame (its planet's centre from
   // the scene), or null when it has not been placed.
@@ -324,7 +321,7 @@ export class IrregularMoonLayer {
     if (!key || !rel) { this.focusMesh.visible = false; return; }
     const m = IRREGULAR_DATA[key];
     this.focusMesh.visible = true;
-    this.focusMesh.position.set(rel[0] / UNIT_KM, rel[2] / UNIT_KM, -rel[1] / UNIT_KM);
+    toRender(rel, this.focusMesh.position);
     if (!m.axesKm) {
       this.focusMesh.quaternion.identity();
       this.focusMesh.scale.setScalar(m.radiusKm / UNIT_KM);
@@ -351,19 +348,12 @@ export class IrregularMoonLayer {
     u.invExposure.value = level;
   }
 
-  // The overlay's size in CSS pixels, from the scene's resize(), so the
-  // labels need not read clientWidth each frame (which forces a layout after
-  // other layers' style writes). 0 until it is set: then the overlay is read.
-  private viewW = 0;
-  private viewH = 0;
-  setViewSize(w: number, h: number): void { this.viewW = w; this.viewH = h; }
-
   // Labels for the moons near the camera (and the focused one), in whole
   // device pixels, hidden behind the camera or over another label.
   private label(camera: THREE.Camera): void {
-    const w = this.viewW || this.overlay.clientWidth, h = this.viewH || this.overlay.clientHeight, px = window.devicePixelRatio || 1;
+    const w = this.view.w, h = this.view.h, px = window.devicePixelRatio || 1;
     const placed: [number, number][] = [];
-    const pxPerRad = h / (2 * Math.tan(((camera as THREE.PerspectiveCamera).fov * Math.PI) / 360));
+    const scale = pxPerRad((camera as THREE.PerspectiveCamera).fov, h);
     // Only the moons placed this frame, and those shown last frame (to hide).
     const keys = new Set([...this.labelled, ...this.rel.keys()]);
     this.labelled.clear();
@@ -373,12 +363,12 @@ export class IrregularMoonLayer {
       el.classList.toggle('focused', focused);
       const d = rel ? Math.hypot(rel[0], rel[1], rel[2]) : Infinity;
       if (!rel || (!focused && d > LABEL_RANGE_KM)) { el.style.display = 'none'; continue; }
-      const ndc = this.tmp.set(rel[0] / UNIT_KM, rel[2] / UNIT_KM, -rel[1] / UNIT_KM).project(camera);
+      const ndc = toRender(rel, this.tmp).project(camera);
       if (ndc.z > 1 || ndc.z < -1) { el.style.display = 'none'; continue; }
       const x = Math.round(((ndc.x + 1) / 2) * w * px) / px, y = Math.round(((1 - ndc.y) / 2) * h * px) / px;
       if (!focused && placed.some(([qx, qy]) => Math.abs(qx - x) < 40 && Math.abs(qy - y) < 12)) { el.style.display = 'none'; continue; }
       placed.push([x, y]);
-      el.classList.toggle('resolved', focused && (this.radiusKm(key) / d) * pxPerRad > 2);
+      el.classList.toggle('resolved', focused && (this.radiusKm(key) / d) * scale > 2);
       el.style.display = '';
       el.style.transform = `translate(${x}px, ${y}px)`;
       this.labelled.add(key);

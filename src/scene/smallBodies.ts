@@ -37,17 +37,21 @@ import { exactOrbit, positionAu, diameterFromH, parseIndex, searchIndex, decodeO
 import { ttMinusUtc } from '@digital-orrery/physics/timescale.js';
 import { BeltHaze } from './beltHaze';
 import { makeBodyMaterial } from './bodyMaterial';
+import { UNIT_KM } from './units';
+import { makeMarker, pxPerRad, type ViewSize } from './view';
+import { gaussianPoint } from './pointSprite';
+import { norm } from '@digital-orrery/physics/vec.js';
+import { AU_KM, SUN_RADIUS_KM } from '@digital-orrery/physics/constants.js';
 import { fetchOk, getBuffer, getJson, getText } from '../browser/fetchData.js';
 import { queued, Rank, readCounting } from '../browser/loadQueue.js';
 
-const AU_KM = 149597870.7, TAU = 2 * Math.PI;
+const TAU = 2 * Math.PI;
 // The points of the bodies SB441's table covers (Ceres, Vesta, Eris and the
 // rest) get their elements afresh from it once the clock has moved this
 // far, so each stays on its exact track and under its label: carried five
 // days, the osculating ellipse drifts by under 40 km, far under the
 // packing's own rounding (0.0055 degrees, 40,000 km at Ceres).
 const EXACT_REFRESH_DAYS = 5;
-const UNIT_KM = 1000;
 export type SmallBodyGroup = keyof typeof SB_GROUPS;
 export const SMALL_BODY_GROUPS: SmallBodyGroup[] = ['belt', 'neo', 'trojans', 'outer', 'comets'];
 const COLOUR: Record<SmallBodyGroup, [number, number, number]> = {
@@ -80,7 +84,6 @@ function displayName(des: string, name: string): string {
 
 export interface Named { pdes: string; name: string; kind: string; cls: string; a: number; e: number; i: number; node: number; peri: number; M: number; H: number | null; diameter: number | null; elements: string }
 
-const SUN_RADIUS_KM = 695700;
 // Julian date (TT) of a UTC time (ms): the leap-second table's TT - UTC, or
 // 2017's before 1972 (a minute's difference moves a body by under an arcsecond).
 export const jdOf = (timeMs: number) => timeMs / 86400e3 + 2440587.5 + (ttMinusUtc(timeMs) ?? 69.184) / 86400;
@@ -220,7 +223,7 @@ export class SmallBodyLayer {
   private disposed = false;
 
   // Adds itself to the scene once the data has loaded.
-  constructor(private scene: THREE.Scene, private overlay: HTMLElement, private baseUrl = '') {
+  constructor(private scene: THREE.Scene, private overlay: HTMLElement, private view: ViewSize, private baseUrl = '') {
     this.material = new THREE.ShaderMaterial({
       vertexShader: VERTEX, fragmentShader: FRAGMENT,
       // Opaque pass, just after the stars: bodies drawn later cover them
@@ -265,16 +268,7 @@ export class SmallBodyLayer {
   }
 
   private makeMarker(b: Named): void {
-    const el = document.createElement('div');
-    el.className = 'body-marker small-body';
-    el.title = `${b.name}: ${b.kind}`;
-    const dot = document.createElement('span'), name = document.createElement('span');
-    dot.className = 'dot'; name.className = 'name'; name.textContent = b.name;
-    el.append(dot, name);
-    el.style.display = 'none';
-    el.addEventListener('click', () => this.onPick(b.pdes));
-    this.overlay.appendChild(el);
-    this.markers.set(b.pdes, el);
+    this.markers.set(b.pdes, makeMarker(this.overlay, { cls: 'small-body', title: `${b.name}: ${b.kind}`, text: b.name, onClick: () => this.onPick(b.pdes) }));
   }
 
   // ----- Any body, by search (smallbodies-index.txt) -----
@@ -426,15 +420,12 @@ export class SmallBodyLayer {
 
   setColourByGroup(on: boolean): void { this.material.uniforms.uByGroup.value = on ? 1 : 0; }
 
-  // The points' width as the stars' (stars.ts setStarScale): the same
-  // width in CSS pixels whatever the render scale, never under 0.8 render
-  // pixels, with the peak scaled to keep the light a point gives.
+  // The points' width as the stars' (pointSprite.ts).
   setScale(deviceRatio: number, renderRatio: number): void {
-    const u = this.material.uniforms;
-    const want = (0.55 + 0.35 * deviceRatio) * (renderRatio / deviceRatio), sigma = Math.max(0.8, want);
-    u.uSigma.value = sigma;
-    u.uSize.value = Math.ceil(7 * sigma) + 1;
-    u.uPeakScale.value = (want / sigma) ** 2;
+    const u = this.material.uniforms, g = gaussianPoint(deviceRatio, renderRatio);
+    u.uSigma.value = g.sigma;
+    u.uSize.value = g.size;
+    u.uPeakScale.value = g.peakScale;
   }
 
   setGroup(group: SmallBodyGroup, on: boolean): void {
@@ -461,7 +452,7 @@ export class SmallBodyLayer {
     // The Sun's render position: the camera is at the origin, and render
     // (x, y, z) is ecliptic (x, z, -y) in thousands of km.
     this.sunRender.set(-cam[0] / UNIT_KM, -cam[2] / UNIT_KM, cam[1] / UNIT_KM);
-    this.haze.update(timeMs, this.sunRender, Math.hypot(...this.camAu), level, visibility);
+    this.haze.update(timeMs, this.sunRender, norm(this.camAu), level, visibility);
     this.placeFocus(timeMs, cam, level);
   }
 
@@ -518,20 +509,13 @@ export class SmallBodyLayer {
     m.invExposure.value = level;
   }
 
-  // The overlay's size in CSS pixels, from the scene's resize(), so the
-  // labels need not read clientWidth each frame (which forces a layout after
-  // other layers' style writes). 0 until it is set: then the overlay is read.
-  private viewW = 0;
-  private viewH = 0;
-  setViewSize(w: number, h: number): void { this.viewW = w; this.viewH = h; }
-
   // The named bodies' markers at their projected positions, rounded to
   // whole device pixels; hidden when their population is, behind the
   // camera, or within a few pixels of another label.
   private label(_renderer: THREE.WebGLRenderer, camera: THREE.Camera): void {
     // The overlay's size and the screen's pixel ratio, as craftLayer.ts
     // places its markers.
-    const w = this.viewW || this.overlay.clientWidth, h = this.viewH || this.overlay.clientHeight, px = window.devicePixelRatio || 1;
+    const w = this.view.w, h = this.view.h, px = window.devicePixelRatio || 1;
     const scale = AU_KM / UNIT_KM, [cx, cy, cz] = this.camAu;
     const placed: [number, number][] = [];
     for (const b of this.named) {
@@ -551,8 +535,7 @@ export class SmallBodyLayer {
       // The focused body's dot gives way to its sphere once that shows (as
       // a planet's does): more than 4 px across.
       if (focused) {
-        const pxPerRad = h / (2 * Math.tan(((camera as THREE.PerspectiveCamera).fov * Math.PI) / 360));
-        el.classList.toggle('resolved', (sizeOf(b).diameterKm / 2 / AU_KM / Math.hypot(rx, ry, rz)) * pxPerRad > 2);
+        el.classList.toggle('resolved', (sizeOf(b).diameterKm / 2 / AU_KM / Math.hypot(rx, ry, rz)) * pxPerRad((camera as THREE.PerspectiveCamera).fov, h) > 2);
       } else el.classList.remove('resolved');
       el.style.display = '';
       el.style.transform = `translate(${x}px, ${y}px)`;

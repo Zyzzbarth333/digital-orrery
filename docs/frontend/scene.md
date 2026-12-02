@@ -91,8 +91,12 @@ $$
 \left(x,\ z,\ -y\right)_\text{ecliptic} - \text{camera}.
 $$
 
-One render unit is 1000 km. The ecliptic conversion from J2000 equatorial uses
-the mean obliquity at J2000, 23.4392911° ([frames](../physics/frames-and-time.md)).
+One render unit is 1000 km (`UNIT_KM` and `toRender` in
+[`units.ts`](../../src/scene/units.ts)). The ecliptic conversion from J2000
+equatorial uses the mean obliquity at J2000, 23.4392911°
+([frames](../physics/frames-and-time.md)). The bodies' states, a planet at its
+own centre and its moons about it, are worked out in
+[`bodyState.ts`](../../src/scene/bodyState.ts).
 
 ## Floating origin
 
@@ -132,7 +136,8 @@ sampled at 360 points from the same ephemeris. It is drawn at the parent's
 current position. A line is resampled when the sim time moves more than 5% of
 a period from its centre (at most every 0.5 s a line, and for at most 2 ms
 a frame), so it always passes close to the body. Because it is the ephemeris path and not a Kepler ellipse, it
-includes the perturbations the ephemeris has.
+includes the perturbations the ephemeris has. Code:
+[`orbitLines.ts`](../../src/scene/orbitLines.ts).
 
 Up close, 360 points are not enough. Each chord spans a degree of the orbit
 and bows up to $r(1 - \cos 0.5°)$ off the path: 5,700 km at 1 au, nearly
@@ -187,7 +192,8 @@ at). The labels rank themselves: the focus and the body pointed at (its
 label, or its row in the rail) at full strength, the focus's parent and moons
 next, the rest lighter ([panels.md](panels.md#labels-in-the-sky)). Names that
 would overprint keep the higher rank's first, then the larger body's; the
-other fades under it, and is full again when pointed at.
+other fades under it, and is full again when pointed at. Code:
+[`labels.ts`](../../src/scene/labels.ts).
 
 ## What a click shows
 
@@ -212,8 +218,9 @@ runs. Audited 18 November 2026:
 The guide and orbit plates ([`guide-plate.tsx`](../../src/app/guide-plate.tsx))
 show until the view changes or a body is chosen. An orbit line is picked
 within 6 px of a click, from its vertices projected as the last frame
-drew them (`pickOrbit`); a tag is the pooled element the guides layer
-drew, read for what it shows. The Sun's path about the barycentre is
+drew them (`OrbitLines.pick`, `orbitLines.ts`); a tag is the pooled element
+([`tagPool.ts`](../../src/scene/tagPool.ts)) the guides or the magnetic
+layer drew, read for what it shows. The Sun's path about the barycentre is
 not picked.
 
 | | |

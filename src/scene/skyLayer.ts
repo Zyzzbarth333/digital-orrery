@@ -83,6 +83,13 @@ export class SkyLayer {
     overlay.append(this.ring, this.tag);
   }
 
+  // Its marks in the overlay (the scene frees its lines with the rest).
+  dispose(): void {
+    this.ring.remove();
+    this.tag.remove();
+    for (const el of this.nameEls) el.remove();
+  }
+
   // The point layer, once its file has loaded, and that file (hipparcos.bin:
   // int16 x, y, z, V x 1000, B-V x 1000 per star).
   setStars(points: THREE.Points, data: Int16Array): void {
