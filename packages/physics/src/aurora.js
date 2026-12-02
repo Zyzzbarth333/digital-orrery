@@ -77,7 +77,6 @@ let kpTable = null;
 export function installKp(json) {
   kpTable = { start: Date.parse(`${json.start}T00:00:00Z`), kp: json.kp, lastObserved: json.lastObserved ? Date.parse(`${json.lastObserved}T00:00:00Z`) + 864e5 : -Infinity };
 }
-export const kpInstalled = () => kpTable !== null;
 // Quiet-to-moderate activity, for dates the table does not reach.
 export const KP_DEFAULT = 2;
 

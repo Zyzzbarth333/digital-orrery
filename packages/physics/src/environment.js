@@ -54,6 +54,7 @@ import { bodyAxesEqj, earthFixedAxes } from './orientation.js';
 import { makeVent } from './vent.js';
 import { density } from './atmosphere.js';
 import { makeEntryGuidance, liftDirection, chuteArea, chuteHeights, heightAbove, aeroAt, machAt } from './entry.js';
+import { sunVisible } from './discs.js';
 import { clampUnit, matMul } from './vec.js';
 
 export const AU = 149597870.7;                 // km
@@ -61,10 +62,6 @@ export const EARTH_ROTATION = 7.2921158553e-5;  // rad/s, sidereal (IERS)
 const MOON_ROTATION = 2 * Math.PI / (27.321661 * 86400);   // rad/s, sidereal month
 export const SOLAR_PRESSURE = 1361 / 299792458; // N/m^2 at 1 AU (IAU 2015 B3 nominal irradiance)
 const SUN_RADIUS = 695700;              // km (IAU 2015 B3)
-
-// sunVisible: the fraction of the Sun's disc seen past one sphere (discs.js).
-import { sunVisible } from './discs.js';
-export { sunVisible };
 
 export const LIGHT = 299792.458;               // km/s
 

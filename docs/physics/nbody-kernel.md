@@ -35,8 +35,7 @@ $$
   at the origin and no indirect term: the same equation, with the bodies
   left as they are. Encke's legs work about their primary, and its tidal
   form is the same in either frame, so they run on heliocentric
-  coordinates. The older form (`tidal: false`) takes the Sun's acceleration
-  from DE442 in place of the indirect terms.
+  coordinates.
 - **The Sun within a step:** a second-order Taylor series about the last
   instant its cubic was evaluated, within an hour of it (1e-7 km off).
   That makes the change free: within the bench's noise in Cowell, none in
@@ -397,14 +396,14 @@ enters the motion about $P$:
   orbit comes out 5 mm from NASA's tools after 8 hours in this form, and
   0.12 m with the primary's acceleration taken from the ephemeris
   ([6-DOF](sixdof.md#the-apps-kernel-on-the-same-cases)).
-- **The older form** (`tidal: false`) subtracts the primary's acceleration
-  from the ephemeris instead (the second derivative of its Hermite cubic).
-  Then $\mathbf r = \mathbf r_P + \boldsymbol\rho$ obeys exactly the
-  heliocentric Cowell equation $\ddot{\mathbf r} = \mathbf a(\mathbf r)$.
-  The two forms differ by the ephemeris's fitting noise. When the Earth
-  came from astronomy-engine that difference was about $10^{-10}$ km/s²
-  (23 km after 10 days at GEO), which is why the ephemeris form came
-  first.
+- **The older form** subtracted the primary's acceleration from the
+  ephemeris instead (the second derivative of its Hermite cubic), so that
+  $\mathbf r = \mathbf r_P + \boldsymbol\rho$ obeyed exactly the
+  heliocentric Cowell equation. The two forms differ by the ephemeris's
+  fitting noise. When the Earth came from astronomy-engine that was about
+  $10^{-10}$ km/s² (23 km after 10 days at GEO), which is why the
+  ephemeris form came first. Nothing used it once the tidal form was the
+  default, and it is gone.
 - **Cowell stays heliocentric,** so a fine Cowell run is no longer an exact
   reference for Encke: they differ by that same noise (0.18 km after 10
   days on a high orbit, `nbody.test.mjs`).

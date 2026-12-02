@@ -8,7 +8,6 @@
 // gravitational parameter mu in km^3/s^2. Angles in radians.
 //
 // Methods follow Curtis, "Orbital Mechanics for Engineering Students" (4th ed.):
-//   Kepler solve  -> Algorithm 3.1 (Newton-Raphson)
 //   propagate     -> Algorithms 3.3/3.4 (universal variables, Lagrange f and g)
 //   rv->elements  -> Algorithm 4.1/4.2
 //   elements->rv  -> Algorithm 4.5 (perifocal -> ECI, 3-1-3)

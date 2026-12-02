@@ -8,7 +8,6 @@
 //
 //   irregularStateEqjAtTt(key, tt) -> { r, v }  about the planet's centre,
 //                                     J2000 equatorial (ICRF axes), km, km/s
-//   irregularPositionEqj(key, date) -> r, the same at a Date (UTC)
 //   irregularPositionEqjAtTt(key, tt) -> r alone (for orbit lines)
 //   irregularSource(key, tt)        -> 'table' or 'elements'
 //

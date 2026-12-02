@@ -623,7 +623,6 @@ class SunMemo {
     out[0] = v[0] + a[0] * d; out[1] = v[1] + a[1] * d; out[2] = v[2] + a[2] * d;
     return out;
   }
-  acceleration(t, out = [0, 0, 0]) { this.at(t); out[0] = this.a[0]; out[1] = this.a[1]; out[2] = this.a[2]; return out; }
 }
 
 // Moves a state by the Sun's place and velocity about the SSB at its time:
@@ -713,9 +712,8 @@ export class HermiteEphemeris {
   }
 
   // Acceleration at time t: the second derivative of the same cubic
-  // (linear within an interval). Encke's method subtracts this from the
-  // craft's acceleration, so the craft moves relative to the primary exactly
-  // as the Cowell kernel's does relative to the same ephemeris.
+  // (linear within an interval): the primary's for Craft.carryPiece
+  // (craft.js), and the Sun's for SunMemo.
   acceleration(t, out = [0, 0, 0]) {
     const D = this.spacing;
     const k = Math.floor(t / D);

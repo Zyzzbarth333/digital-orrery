@@ -44,7 +44,7 @@
 import { STAGE_DENSITY, HYDROLOX_ISP } from './craftAttitude.js';
 import { LAUNCHERS } from './launchers.js';
 
-const FT = 0.3048, IN = 0.0254;
+const FT = 0.3048;
 
 // The share of a stage's length the propellant volume sets (by the same
 // density rule as stageAttitude): its tanks' volume in the stack's
@@ -143,5 +143,3 @@ export function stackShape(L, { custom = false } = {}) {
 export function partsFrom(shape, from) {
   return shape.parts.filter((p) => p.stage === undefined || p.stage >= from);
 }
-
-const _test = { FT, IN, splitByVolume };
