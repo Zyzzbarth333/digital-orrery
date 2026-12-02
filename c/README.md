@@ -44,6 +44,12 @@ The fixture holds:
 The output is deterministic (a fixed-seed generator picks the two-body cases), so regenerating it with
 the same toolkit and kernels gives the same file.
 
+Every tool here includes `spice_util.h`: it stops on a SPICE error with SPICE's message and exit
+status 1, resolves the output path before the tool changes to `python/`, loads the meta-kernel, and
+holds the Chebyshev helpers (`cheb`, `cheb_deriv` and the DCT at the Chebyshev-Gauss nodes) that
+`de_cheb`, `moon_cheb` and `sb_cheb` share. `CMakeLists.txt` builds each tool with one
+`spice_tool(<name>)` call.
+
 ## Artemis II reference
 
 `artemis2_ref.c` samples Orion's reconstructed trajectory for
