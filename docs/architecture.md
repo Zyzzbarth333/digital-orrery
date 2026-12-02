@@ -85,7 +85,8 @@ digital-orrery/
 │           │                #   environment, rocket, journeys, constants, and their tests
 │           └── fixtures/    # reference data the tests check against (CSPICE, Horizons, NASA)
 ├── pipelines/               # offline scripts that fetch and build the data in public/
-│                            #   (*.fetch, *.build, *.export, *.horizons): npm run fetch:*, build:*
+│                            #   (*.fetch, *.build, *.export, *.horizons): npm run fetch:*, build:*;
+│                            #   lib/net.mjs downloads and caches for them, checking each answer
 ├── validation/              # the flown-mission checks (Artemis I and II, Juno, DART, LRO,
 │                            #   MESSENGER) and their libraries, run by npm test
 ├── public/                  # surface maps, star map, ephemeris and small-body tables,

@@ -16,8 +16,11 @@ Requirements:
 - Matplotlib
 """
 
+import os
 import matplotlib
-matplotlib.use('TkAgg')
+# An interactive window: TkAgg, unless MPLBACKEND names another backend.
+if not os.environ.get('MPLBACKEND'):
+    matplotlib.use('TkAgg')
 import numpy as np
 import spiceypy as spice
 import matplotlib.pyplot as plt

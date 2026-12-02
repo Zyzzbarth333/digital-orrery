@@ -9,6 +9,7 @@ import type { Row } from './readout';
 import { BODIES, BODY_BY_KEY, maxRadiusKm, type BodyKey } from '../scene/catalogue';
 import { bodyState } from '../scene/OrreryScene';
 import { sunlight } from '@digital-orrery/physics/discs.js';
+import { norm, sub } from '@digital-orrery/physics/vec.js';
 
 export interface Sunlight { nu: number; by: string | null; state: 'lit' | 'penumbra' | 'umbra' }
 
@@ -29,11 +30,11 @@ export function sunlightRow(s: Sunlight, info: 'sat-shadow' | 'craft-shadow' = '
 const PLANETS = BODIES.filter((b) => b.parent === 'sun');
 export function sunlightAt(r: readonly number[], date: Date): Sunlight {
   const near: { key: string; rel: number[]; radius: number }[] = [];
-  const add = (k: BodyKey) => { const p = bodyState(k, date).r; near.push({ key: k, rel: [p[0] - r[0], p[1] - r[1], p[2] - r[2]], radius: maxRadiusKm(k) }); };
+  const add = (k: BodyKey) => { const p = bodyState(k, date).r; near.push({ key: k, rel: sub(p, r), radius: maxRadiusKm(k) }); };
   for (const b of PLANETS) {
     add(b.key);
     const q = near[near.length - 1].rel;
-    if (Math.hypot(q[0], q[1], q[2]) < 7.5e6) for (const m of BODIES) if (m.parent === b.key) add(m.key);
+    if (norm(q) < 7.5e6) for (const m of BODIES) if (m.parent === b.key) add(m.key);
   }
   return sunlight([-r[0], -r[1], -r[2]], near);
 }

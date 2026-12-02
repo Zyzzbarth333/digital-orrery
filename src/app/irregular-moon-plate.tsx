@@ -8,13 +8,13 @@
 // tag, as on the bodies' plate.
 
 import { useClock, type SimClock } from './clock';
-import { Readout, fmtGroup, type Row } from './readout';
-import { usePeek, byLabel } from './peek';
+import { PlateBody, fmtGroup, type Row } from './readout';
+import { byLabel } from './peek';
 import { bodyState } from '../scene/OrreryScene';
 import type { IrregularMoon } from '../scene/irregularMoons';
 import { irregularStateEqjAtTt, irregularSource } from '@digital-orrery/physics/irregularMoons.js';
 import { eqjToEcl, ttSeconds } from '@digital-orrery/physics/ephemeris.js';
-import { keepDesignation } from './find';
+import { keepDesignation } from './find-rank';
 
 const C_KM_S = 299792.458;
 const PLANET = { jupiter: 'Jupiter', saturn: 'Saturn', neptune: 'Neptune' } as const;
@@ -62,20 +62,11 @@ export function IrregularMoonPlate({ clock, moon: m }: { clock: SimClock; moon: 
       : { label: 'Discovered', value: 'not listed', src: 'JPL SSD', info: 'irr-discovery' },
   ];
   // The phone's peek: how far from its planet, and its period.
-  usePeek(byLabel(rows, `From ${PLANET[m.planet]}`, 'Orbital period'));
   return (
-    <div className="tab-body">
-      <div className="plate-head">
-        <h2>{keepDesignation(m.name)}</h2>
-        <p className="engraved">{m.retrograde ? 'Retrograde' : 'Prograde'} irregular moon of {PLANET[m.planet]}</p>
-      </div>
-      <p className="strip" aria-hidden="true">Readout · source</p>
-      <Readout rows={rows} />
-      <div className="plate-notes">
-        <p>{source === 'table'
-          ? `Placed by JPL's ${m.kernel} satellite ephemeris (within ${m.naif === 65273 ? '1,000' : '1'} km of it). It does not pull on spacecraft. Choose a body in the rail to leave it.`
-          : `Placed on JPL's mean ellipse, fitted to Horizons: within ${fmtGroup(m.fit.maxKm)} km of it over 2000–2050 (${fmtGroup(m.fit.rmsKm)} km rms), a rough place (the tables cover 2000–2049). It does not pull on spacecraft. Choose a body in the rail to leave it.`}</p>
-      </div>
-    </div>
+    <PlateBody title={keepDesignation(m.name)} kind={<>{m.retrograde ? 'Retrograde' : 'Prograde'} irregular moon of {PLANET[m.planet]}</>} rows={rows} peek={byLabel(rows, `From ${PLANET[m.planet]}`, 'Orbital period')}>
+      <p>{source === 'table'
+        ? `Placed by JPL's ${m.kernel} satellite ephemeris (within ${m.naif === 65273 ? '1,000' : '1'} km of it). It does not pull on spacecraft. Choose a body in the rail to leave it.`
+        : `Placed on JPL's mean ellipse, fitted to Horizons: within ${fmtGroup(m.fit.maxKm)} km of it over 2000–2050 (${fmtGroup(m.fit.rmsKm)} km rms), a rough place (the tables cover 2000–2049). It does not pull on spacecraft. Choose a body in the rail to leave it.`}</p>
+    </PlateBody>
   );
 }

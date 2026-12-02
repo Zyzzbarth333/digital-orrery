@@ -18,9 +18,9 @@ import { SourceTag } from './source-tag';
 import { journeyBodies, legOptions, applyOption, assistFrame, bodyInfo, defaultArrival } from '@digital-orrery/physics/journey.js';
 import { assess } from '@digital-orrery/physics/feasibility.js';
 import { eqjToEcl } from '@digital-orrery/physics/ephemeris.js';
+import { fmt } from './readout';
 
 const DAY_MS = 86400e3;
-const fmt = (n: number, d = 2) => n.toLocaleString('en-AU', { minimumFractionDigits: d, maximumFractionDigits: d });
 const iso = (ms: number) => new Date(ms).toISOString().slice(0, 10);
 const nameOf = (k: string) => { try { return bodyInfo(k).name as string; } catch { return k; } };
 const KINDS: [Waypoint['kind'], string][] = [['flyby', 'Flyby'], ['orbit', 'Orbit'], ['land', 'Land']];
@@ -41,6 +41,7 @@ export function JourneyPanel({ store, clock, mission, onFlown }: { store: Journe
     if ((store.kernel.state === 'flying' || store.kernel.state === 'done') && store.kernel.forVersion === store.version) return;
     const t = setTimeout(() => store.check(), 600);
     return () => clearTimeout(t);
+    // oxlint-disable-next-line react-hooks/exhaustive-deps -- a check for each new version of the journey (j, sol and the kernel's state read for it), not again as the kernel's answer comes in
   }, [store.version]);
   const letGo = () => { dragging.current = false; store.check(); };
 
@@ -248,6 +249,7 @@ function LegOptions({ store, k }: { store: JourneyStore; k: number }) {
       try { const o = legOptions(store.journey, k) as { options: Option[] }; if (live) setRes({ v: store.version, options: o.options }); } catch { if (live) setRes({ v: store.version, options: [] }); }
     }, 30);
     return () => { live = false; clearTimeout(t); };
+    // oxlint-disable-next-line react-hooks/exhaustive-deps -- the store's version stands for store.journey
   }, [store.version, k]);
   if (!res) return <p className="status">Comparing transfers…</p>;
   const best = Math.min(...res.options.filter((o) => o.selectable !== false && !o.unreachable).map((o) => o.dv));

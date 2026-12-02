@@ -13,6 +13,7 @@ import { remedies } from '@digital-orrery/physics/remedies.js';
 import { solarSystemBodies } from '@digital-orrery/physics/bodies.js';
 import { KERNEL_EPOCH_MS } from '@digital-orrery/physics/kernelHost.js';
 import { helioStateEqj } from '@digital-orrery/physics/ephemeris.js';
+import { sub } from '@digital-orrery/physics/vec.js';
 import { loadDeTable } from '../browser/deLoad.js';
 import { eqjToEclFast } from '../scene/craftPaths';
 import type { Journey } from '@digital-orrery/physics/journey.js';
@@ -84,7 +85,7 @@ self.onmessage = async (e: MessageEvent<FlightRequest | RemediesRequest>) => {
     const pathEcl = f.path.map((p) => {
       if (frame === 'sun') return eqjToEclFast(p.r);
       const c = helioStateEqj(frame, new Date(sys!.msAt(p.t))).r;
-      return eqjToEclFast([p.r[0] - c[0], p.r[1] - c[1], p.r[2] - c[2]]);
+      return eqjToEclFast(sub(p.r, c));
     });
     const reply: FlightReply = { forVersion: q.forVersion, frame, pathEcl, arrivals: f.arrivals, burns: f.burns, start: plan.start, unsupported: plan.unsupported, log: f.log, impact: f.impact, ms: performance.now() - t0, correctionsDv: f.correctionsDv, landings: f.landings, model: f.model, bareWhy: f.bareWhy, fullTrouble: f.fullTrouble };
     self.postMessage(reply);

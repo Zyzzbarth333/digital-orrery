@@ -13,11 +13,9 @@
 //   node pipelines/smallbodies.horizons.mjs
 
 import fs from 'node:fs';
-import dns from 'node:dns';
 import { NOTABLE, SB_EPOCH_JD } from '@digital-orrery/physics/smallBodies.js';
+import { fetchText, hasTable, horizonsUrl, sleep, soeRows } from './lib/net.mjs';
 
-dns.setDefaultResultOrder('ipv4first');
-const API = 'https://ssd.jpl.nasa.gov/api/horizons.api';
 const CHECK_BODIES = [
   { pdes: '1', command: "'1;'" }, { pdes: '4', command: "'4;'" }, { pdes: '101955', command: "'101955;'" },
   { pdes: '136199', command: "'136199;'" }, { pdes: '1P', command: "'DES=1P;CAP;'" },
@@ -26,9 +24,8 @@ const CHECK_DATES = ['2026-01-01 00:00', '2026-07-01 00:00', '2027-01-01 00:00']
 
 const D2R = Math.PI / 180;
 const ask = async (q) => {
-  const url = `${API}?${Object.entries(q).map(([k, v]) => `${k}=${encodeURIComponent(v)}`).join('&')}`;
-  const text = await (await fetch(url, { headers: { 'User-Agent': 'digital-orrery data fetch' } })).text();
-  await new Promise((r) => setTimeout(r, 1200));
+  const text = await fetchText(horizonsUrl(q));
+  await sleep(1200);
   return text;
 };
 const commandFor = (pdes) => (/^\d+$/.test(pdes) ? `'${pdes};'` : `'DES=${pdes};CAP;'`);
@@ -37,10 +34,9 @@ const commandFor = (pdes) => (/^\d+$/.test(pdes) ? `'${pdes};'` : `'DES=${pdes};
 const named = { source: 'JPL Horizons API, osculating heliocentric (500@10) ecliptic J2000 elements, TDB', epochJd: SB_EPOCH_JD, fetched: new Date().toISOString().slice(0, 10), elements: {} };
 for (const pdes of Object.keys(NOTABLE)) {
   const text = await ask({ format: 'text', COMMAND: commandFor(pdes), EPHEM_TYPE: "'ELEMENTS'", CENTER: "'500@10'", REF_PLANE: "'ECLIPTIC'", REF_SYSTEM: "'J2000'", OUT_UNITS: "'AU-D'", CSV_FORMAT: "'YES'", TIME_TYPE: "'TDB'", TLIST: `'${SB_EPOCH_JD}'`, TLIST_TYPE: "'JD'" });
-  const i0 = text.indexOf('$$SOE'), i1 = text.indexOf('$$EOE');
-  if (i0 < 0) { console.warn(`no elements for ${pdes}: ${text.slice(-300)}`); continue; }
+  if (!hasTable(text)) { console.warn(`no elements for ${pdes}: ${text.slice(-300)}`); continue; }
   // JDTDB, Calendar, EC, QR, IN, OM, W, Tp, N, MA, TA, A, AD, PR
-  const f = text.slice(i0 + 5, i1).trim().split(',').map((x) => x.trim());
+  const f = soeRows(text)[0];
   named.elements[pdes] = { e: Number(f[2]), i: Number(f[4]) * D2R, node: Number(f[5]) * D2R, peri: Number(f[6]) * D2R, M: Number(f[9]) * D2R, a: Number(f[11]) };
   console.log(pdes, named.elements[pdes].a.toFixed(4), named.elements[pdes].e.toFixed(4));
 }
@@ -53,12 +49,9 @@ for (const b of CHECK_BODIES) {
     VEC_TABLE: "'1'", OUT_UNITS: "'AU-D'", CSV_FORMAT: "'YES'", VEC_LABELS: "'NO'", TIME_TYPE: "'TT'",
     TLIST: CHECK_DATES.map((d) => `'${d}'`).join(' '),
   };
-  const url = `${API}?${Object.entries(q).map(([k, v]) => `${k}=${encodeURIComponent(v)}`).join('&')}`;
-  const text = await (await fetch(url, { headers: { 'User-Agent': 'digital-orrery data fetch' } })).text();
-  const i0 = text.indexOf('$$SOE'), i1 = text.indexOf('$$EOE');
-  if (i0 < 0) throw new Error(`no vectors for ${b.pdes}:\n${text.slice(-600)}`);
-  out.bodies[b.pdes] = text.slice(i0 + 5, i1).trim().split('\n').map((l) => { const f = l.split(',').map((s) => s.trim()); return { jd: Number(f[0]), r: [Number(f[2]), Number(f[3]), Number(f[4])] }; });
+  const text = await fetchText(horizonsUrl(q), { check: hasTable });
+  out.bodies[b.pdes] = soeRows(text).map((f) => ({ jd: Number(f[0]), r: [Number(f[2]), Number(f[3]), Number(f[4])] }));
   console.log(b.pdes, out.bodies[b.pdes].length, 'dates');
-  await new Promise((r) => setTimeout(r, 1500));
+  await sleep(1500);
 }
 fs.writeFileSync(new URL('../packages/physics/src/fixtures/smallbodies_horizons.json', import.meta.url), JSON.stringify(out, null, 1));

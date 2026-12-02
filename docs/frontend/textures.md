@@ -583,7 +583,10 @@ python3 python/textures/build_textures.py --only io,europa,triton
 ```
 
 The sources live outside the repo in `~/.cache/digital-orrery/textures-src`
-(about 535 MB with the moons'). Converted textures go to `public/textures/` with
+(about 535 MB with the moons'; `DEFAULT_SRC` in `python/textures/net.py`,
+whose `fetch` the fetch scripts and `sky.py` download through: a file is
+written as `.part` and renamed once whole, and one that is not what was
+asked for, such as an error page, is not kept). Converted textures go to `public/textures/` with
 `manifest.json`; without the manifest every body keeps its flat albedo
 colour. Each WebP's lossless master goes to the source folder's
 `_work/masters` (680 MB, not committed).

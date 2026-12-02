@@ -21,12 +21,9 @@
 //     asymptoteVelocities, moonExcess, moonRoots   the hyperbola about the planet from the moon's place
 //     swingbyMargin                      the charge on a swing-by that comes near the planet
 
-import { dot, cross, norm, unit } from './vec.js';
+import { dot, cross, norm, unit, sub, scale, clampUnit } from './vec.js';
 
 const TWO_PI = 2 * Math.PI;
-const scale = (a, k) => [a[0] * k, a[1] * k, a[2] * k];
-const sub = (a, b) => [a[0] - b[0], a[1] - b[1], a[2] - b[2]];
-const clamp = (x, lo, hi) => Math.min(hi, Math.max(lo, x));
 
 // Speed at radius r on an orbit of semi-major axis a (vis-viva, Curtis 2.81).
 export const visViva = (mu, r, a) => Math.sqrt(mu * (2 / r - 1 / a));
@@ -239,7 +236,7 @@ export function flybyFromB({ vinfIn, mu, bT, bR, pole = [0, 0, 1] }) {
 // the B-plane aim point.
 export function poweredFlyby({ vinfIn, vinfOut, mu, rpMin, pole = [0, 0, 1] }) {
   const vi = norm(vinfIn), vo = norm(vinfOut);
-  const delta = Math.acos(clamp(dot(vinfIn, vinfOut) / (vi * vo), -1, 1));
+  const delta = Math.acos(clampUnit(dot(vinfIn, vinfOut) / (vi * vo)));
   const turn = (rp) => Math.asin(1 / hyperbolaEccentricity(rp, vi, mu)) + Math.asin(1 / hyperbolaEccentricity(rp, vo, mu));
   let rp;
   if (turn(rpMin) < delta) rp = rpMin;
@@ -274,7 +271,7 @@ export function resonantCone({ r, vB, mu, vinf, N, M, TB }) {
   const T = (N * TB) / M, a = Math.cbrt(mu * (T / (2 * Math.PI)) ** 2);
   const v2 = mu * (2 / r - 1 / a), vb = norm(vB);
   const cos = (v2 - vb * vb - vinf * vinf) / (2 * vb * vinf);
-  return { feasible: v2 > 0 && Math.abs(cos) <= 1, theta: Math.acos(clamp(cos, -1, 1)), tof: N * TB, a, vsc: Math.sqrt(Math.max(0, v2)), cos };
+  return { feasible: v2 > 0 && Math.abs(cos) <= 1, theta: Math.acos(clampUnit(cos)), tof: N * TB, a, vsc: Math.sqrt(Math.max(0, v2)), cos };
 }
 // The excess velocity on that cone at clock angle phi: measured from the
 // direction away from the central body (the part of rB across vB), round
@@ -302,7 +299,7 @@ export function resonantVinf({ rB, vB, vinf, theta, phi }) {
 // the one velocity straight out).
 export function asymptoteVelocities(r, vinf, mu) {
   const rn = norm(r), w = norm(vinf), rh = scale(r, 1 / rn), u = scale(vinf, 1 / w);
-  const c = clamp(dot(rh, u), -1, 1), n = cross(rh, u), s = norm(n);
+  const c = clampUnit(dot(rh, u)), n = cross(rh, u), s = norm(n);
   if (s < 1e-9) return c > 0 ? [scale(rh, Math.sqrt(w * w + 2 * mu / rn))] : [];
   const th = cross(scale(n, 1 / s), rh);
   const disc = Math.sqrt(rn * rn * w * w * s * s + 4 * rn * mu * (1 - c));

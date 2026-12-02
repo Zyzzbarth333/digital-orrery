@@ -27,39 +27,26 @@
 
 import '@digital-orrery/physics/deNode.js';
 import fs from 'node:fs';
-import { NASA_BURNS, parseHorizons } from '../validation/artemis1.lib.mjs';
-import { helioOf, geocentric, sys, kt, vnb } from '../validation/artemis2.lib.mjs';
-import { advance } from '@digital-orrery/physics/nbody.js';
+import { ARTEMIS1_BURNS } from '../validation/artemis1.lib.mjs';
+import { coast as coastAbout, vnb, hermiteMid, parseHorizons } from '../validation/flown.lib.mjs';
 import { helioStateEqj } from '@digital-orrery/physics/ephemeris.js';
 import { RealMission } from '@digital-orrery/physics/realMission.js';
-import { dot, norm } from '@digital-orrery/physics/vec.js';
+import { dot, norm, add, sub } from '@digital-orrery/physics/vec.js';
 
 const CACHE = `${process.env.HOME}/.cache/digital-orrery/artemis1/2022-11-16-08-47_2022-12-11-17-19_1m.txt`;
 if (!fs.existsSync(CACHE)) throw new Error(`no ${CACHE}: run npm run fetch:artemis1 first`);
 const fx = JSON.parse(fs.readFileSync(new URL('../packages/physics/src/fixtures/artemis1.json', import.meta.url)));
 const row = (s) => ({ ms: Date.parse(s[0]), r: s.slice(1, 4), v: s.slice(4, 7) });
-const sub = (a, b) => [a[0] - b[0], a[1] - b[1], a[2] - b[2]];
-const add = (a, b) => [a[0] + b[0], a[1] + b[1], a[2] + b[2]];
 const r6 = (x) => Math.round(x * 1e6) / 1e6, r9 = (x) => Math.round(x * 1e9) / 1e9;
-const opts = { bodiesAt: sys.bodiesAt, muSun: sys.muSun, maxSteps: 1e7 };
 const MOON_SOI = 66100;
 
 // Gravity alone from state a to time ms; geocentric result.
-function coast(a, ms) {
-  const s = helioOf(a);
-  advance(s, kt(ms), opts);
-  return geocentric(s, ms);
-}
+const coast = (a, ms) => coastAbout(a, ms, 'earth');
 // The Moon's geocentric state.
 const moonAt = (ms) => {
   const m = helioStateEqj('moon', new Date(ms)), e = helioStateEqj('earth', new Date(ms));
   return { r: sub(m.r, e.r), v: sub(m.v, e.v) };
 };
-// The state halfway between two samples h seconds apart, by cubic Hermite.
-const hermiteMid = (a, b, h) => ({
-  r: [0, 1, 2].map((k) => (a.r[k] + b.r[k]) / 2 + (a.v[k] - b.v[k]) * h / 8),
-  v: [0, 1, 2].map((k) => 1.5 * (b.r[k] - a.r[k]) / h - (a.v[k] + b.v[k]) / 4),
-});
 // The orbital frame about a body at a geocentric state and time.
 const frameAbout = (about, p, ms) => {
   if (about === 'earth') return vnb(p.r, p.v);
@@ -83,7 +70,7 @@ const windows = [[]];
 fine.forEach((x, i) => { if (i && x.ms - fine[i - 1].ms > 10e3) windows.push([]); windows.at(-1).push(x); });
 const eventOf = (ms) => fx.events.find((e) => Date.parse(e.minutes[0][0]) <= ms && ms <= Date.parse(e.minutes.at(-1)[0]));
 
-const burns = NASA_BURNS.map((nb) => {
+const burns = ARTEMIS1_BURNS.map((nb) => {
   const at = minutes.reduce((best, p) => (Math.abs(p.ms - nb.ms) < Math.abs(best.ms - nb.ms) ? p : best));
   const about = norm(sub(at.r, moonAt(at.ms).r)) < MOON_SOI ? 'moon' : 'earth';
   const w = windows.find((x) => x[0].ms <= nb.ms && nb.ms <= x.at(-1).ms);
@@ -159,7 +146,7 @@ for (const p of minutes) {
   if (d > worst) { worst = d; worstAt = p.ms; }
 }
 console.log('burn                       about   ours m/s   NASA m/s   intervals');
-for (const [i, b] of burns.entries()) console.log(`${b.name.padEnd(26)} ${b.about.padEnd(6)} ${b.mps.toFixed(3).padStart(9)} ${(NASA_BURNS[i].dv * 1000).toFixed(3).padStart(10)}   ${b.intervals.length}`);
+for (const [i, b] of burns.entries()) console.log(`${b.name.padEnd(26)} ${b.about.padEnd(6)} ${b.mps.toFixed(3).padStart(9)} ${(ARTEMIS1_BURNS[i].dv * 1000).toFixed(3).padStart(10)}   ${b.intervals.length}`);
 console.log(`flybys: ${out.flyby.altitudeKm} km at ${out.flyby.utc}, ${out.returnFlyby.altitudeKm} km at ${out.returnFlyby.utc}`);
 console.log(`interpolation between the kept samples: worst ${(worst * 1000).toFixed(1)} m (${new Date(worstAt).toISOString()})`);
 console.log(`wrote ${path.pathname}: ${burns.length} burns, ${flown.length} flown samples, ${(fs.statSync(path).size / 1024).toFixed(0)} kB`);

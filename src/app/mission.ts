@@ -51,7 +51,7 @@ import { missionModelKey, LICIACUBE, PROBE_MODELS } from '../scene/probeModels';
 import { bodyAxesEqj } from '@digital-orrery/physics/orientation.js';
 import { vnbToInertial } from '@digital-orrery/physics/attitude.js';
 import { propagate } from '@digital-orrery/physics/orbital.js';
-import { dot, cross, norm, unit } from '@digital-orrery/physics/vec.js';
+import { add, cross, dot, norm, scale, sub, unit, type V3 } from '@digital-orrery/physics/vec.js';
 import { getJson } from '../browser/fetchData.js';
 
 const MU_EARTH = 398600.4355;
@@ -60,7 +60,6 @@ const MU_EARTH = 398600.4355;
 // the usual reference for orbit altitudes; elsewhere from the mean radius.
 const R_EARTH_EQ = 6378.137;
 export function altitudeRadius(key: string, meanRadiusKm: number): number { return key === 'earth' ? R_EARTH_EQ : meanRadiusKm; }
-type V3 = [number, number, number];
 
 // A launch's craft (the ROCKET tab's: the stage left at cutoff, any above it
 // and the payload): its masses (kg), its engine, its drag and sunlit area
@@ -113,7 +112,7 @@ const ORION = ORION_CRAFT;
 // The Earth's spin (rad/s, WGS-84) about its pole (the third Earth-fixed
 // axis, a row of bodyAxesEqj's matrix), as a J2000 vector.
 const OMEGA_EARTH = 7.292115e-5;
-const omegaOf = (A: number[][]): V3 => [A[2][0] * OMEGA_EARTH, A[2][1] * OMEGA_EARTH, A[2][2] * OMEGA_EARTH];
+const omegaOf = (A: number[][]): V3 => scale(A[2], OMEGA_EARTH);
 // The ground's radius under r (J2000 km) on the WGS-84 ellipsoid, A the
 // Earth's axes then.
 function groundRadius(r: number[], A: number[][]): number {
@@ -126,7 +125,7 @@ function axesAlong(x: number[], s: number[]): [V3, V3, V3] {
   const X = unit(x);
   let side = s;
   if (!(norm(side) > 0) || Math.abs(dot(unit(side), X)) > 0.99) side = Math.abs(X[2]) < 0.9 ? [0, 0, 1] : [1, 0, 0];
-  const d = dot(side, X), Z = unit([side[0] - d * X[0], side[1] - d * X[1], side[2] - d * X[2]]);
+  const d = dot(side, X), Z = unit(sub(side, scale(X, d)));
   return [X, cross(Z, X), Z];
 }
 // A climbing stack's axes (ecliptic): nose along its velocity through the
@@ -134,7 +133,7 @@ function axesAlong(x: number[], s: number[]): [V3, V3, V3] {
 // the launch plane's normal.
 function ascentAxes(r: number[], v: number[], timeMs: number): [V3, V3, V3] {
   const A = bodyAxesEqj('earth', new Date(timeMs)) as number[][];
-  const w = cross(omegaOf(A), r), va = [v[0] - w[0], v[1] - w[1], v[2] - w[2]];
+  const w = cross(omegaOf(A), r), va = sub(v, w);
   const x = norm(va) > 1e-3 ? va : r;
   return axesAlong(x, cross(r, v)).map(eqjToEclFast) as [V3, V3, V3];
 }
@@ -204,7 +203,7 @@ export class Mission {
       const p = this.plans.get(c.id);
       if (!p) continue;
       const B = this.sys.bodyAt(p.target, c.kState.t);
-      if (B) p.closest = Math.min(p.closest, Math.hypot(c.kState.r[0] - B.r[0], c.kState.r[1] - B.r[1], c.kState.r[2] - B.r[2]));
+      if (B) p.closest = Math.min(p.closest, norm(sub(c.kState.r, B.r)));
     }
     this.emit();
   }
@@ -216,7 +215,7 @@ export class Mission {
     const s = c.displayState();
     const bodies = (this.sys.bodiesAt(c.clockT) as { key: string; r: number[]; radius: number }[])
       .filter((b) => b.key !== 'sun' && b.radius > 0)
-      .map((b) => ({ key: b.key, rel: [b.r[0] - s.r[0], b.r[1] - s.r[1], b.r[2] - s.r[2]], radius: b.radius }));
+      .map((b) => ({ key: b.key, rel: sub(b.r, s.r), radius: b.radius }));
     return sunlight([-s.r[0], -s.r[1], -s.r[2]], bodies);
   }
 
@@ -225,7 +224,7 @@ export class Mission {
     const s = c.displayState();
     const P = this.primary(c);
     const rP = P ? P.eph.position(c.clockT) : [0, 0, 0], vP = this.primaryVelocity(c);
-    return { r: Math.hypot(s.r[0] - rP[0], s.r[1] - rP[1], s.r[2] - rP[2]), v: Math.hypot(s.v[0] - vP[0], s.v[1] - vP[1], s.v[2] - vP[2]) };
+    return { r: norm(sub(s.r, rP)), v: norm(sub(s.v, vP)) };
   }
   private primary(c: Craft) {
     const key = c.kState.primary;
@@ -245,7 +244,7 @@ export class Mission {
     const s = c.displayState(), rP = P.eph.position(c.clockT), vP = P.eph.velocity(c.clockT);
     return {
       id: c.id, name: c.name, primary: c.kState.primary as string, timeMs: kernelMs(c.clockT), mu: P.mu,
-      r: [s.r[0] - rP[0], s.r[1] - rP[1], s.r[2] - rP[2]], v: [s.v[0] - vP[0], s.v[1] - vP[1], s.v[2] - vP[2]],
+      r: sub(s.r, rP), v: sub(s.v, vP),
       rMax: this.paths.get(c.id)?.rMax || Infinity,
     };
   }
@@ -273,7 +272,7 @@ export class Mission {
   }
   private stateCraft(timeMs: number, rGeo: number[], vGeo: number[], name: string, props: LaunchProps): Craft {
     const E = helioStateEqj('earth', new Date(timeMs));
-    const r = [0, 1, 2].map((i) => rGeo[i] + E.r[i]) as V3, v = [0, 1, 2].map((i) => vGeo[i] + E.v[i]) as V3;
+    const r = add(rGeo, E.r), v = add(vGeo, E.v);
     const { diameter, capacity, shape, stage, ...craft } = props;
     const d = diameter ?? Math.sqrt(4 * props.area / Math.PI);
     const attitude = this.sixdof ? stageAttitude({ dryMass: props.dryMass, fuel: props.fuel, capacity, diameter: d, isp: props.isp }) : null;
@@ -513,13 +512,13 @@ export class Mission {
       // to nothing by cutoff, where the kernel takes the state as flown.
       const sec = (timeMs - a.liftoffMs) / 1000, T = (a.cutoffMs - a.liftoffMs) / 1000;
       const drop = a.lift * Math.max(0, 1 - Math.max(0, sec) / T);
-      const lower = (r: number[]): V3 => { const k = 1 - drop / norm(r); return [r[0] * k, r[1] * k, r[2] * k]; };
+      const lower = (r: number[]): V3 => scale(r, 1 - drop / norm(r));
       const rG = lower(s.r);
       const rel = eqjToEclFast(rG);
       const t = kernelSeconds(new Date(timeMs));
       const earth = this.sys.bodyAt('earth', t);
       const rE: number[] = earth ? earth.eph.position(t) : [0, 0, 0];
-      const rEcl = eqjToEclFast([rG[0] + rE[0], rG[1] + rE[1], rG[2] + rE[2]]);
+      const rEcl = eqjToEclFast(add(rG, rE));
       const firing = timeMs >= a.liftoffMs;
       let model: CraftView['model'], pieces: ModelPose[] | undefined;
       if (a.shape) {
@@ -548,7 +547,7 @@ export class Mission {
       const s = this.ascentAt(a, a.liftoffMs + ts * 1000);
       const p = propagate(s.r, s.v, dt, MU_EARTH) as { r: number[]; v: number[] };
       const r = lower(p.r);
-      out.push({ key: `c${a.craft.id}-s${i}`, spec: { kind: 'stack', shape: a.shape, from: i, to: i + 1 }, rEcl: eqjToEclFast([r[0] + rE[0], r[1] + rE[1], r[2] + rE[2]]), axes: ascentAxes(s.r, s.v, a.liftoffMs + ts * 1000), firing: false });
+      out.push({ key: `c${a.craft.id}-s${i}`, spec: { kind: 'stack', shape: a.shape, from: i, to: i + 1 }, rEcl: eqjToEclFast(add(r, rE)), axes: ascentAxes(s.r, s.v, a.liftoffMs + ts * 1000), firing: false });
     });
     return out;
   }
@@ -562,11 +561,11 @@ export class Mission {
     // No attitude carried: nose along the burn while one fires, else along
     // the velocity about the primary; +z as near the orbit's pole as is
     // square to it. (A probe's model turns itself: craftModels.ts.)
-    const vr = [s.v[0] - vP[0], s.v[1] - vP[1], s.v[2] - vP[2]];
+    const vr = sub(s.v, vP);
     const burn = firing ? this.burnAxis(c) : null;
     const x = burn || unit(vr);
     const P = this.primary(c), rP = P ? P.eph.position(c.clockT) : [0, 0, 0];
-    const h = cross([s.r[0] - rP[0], s.r[1] - rP[1], s.r[2] - rP[2]], vr);
+    const h = cross(sub(s.r, rP), vr);
     return { spec, axes: axesAlong(x, h).map(eqjToEclFast) as [V3, V3, V3], firing, burn: R && burn ? eqjToEclFast(burn) : undefined };
   }
   // What a craft is drawn as close up: a real craft by NASA's model of it
@@ -609,7 +608,7 @@ export class Mission {
     if (sc.frame !== 'vnb') return unit(b.dir);
     const B = sc.about ? this.sys.bodyAt(sc.about, t) : null, s = c.displayState();
     const rB = B ? B.eph.position(t) : [0, 0, 0], vB = B ? B.eph.velocity(t) : [0, 0, 0];
-    return vnbToInertial(b.dir, [s.r[0] - rB[0], s.r[1] - rB[1], s.r[2] - rB[2]], [s.v[0] - vB[0], s.v[1] - vB[1], s.v[2] - vB[2]]) as V3;
+    return vnbToInertial(b.dir, sub(s.r, rB), sub(s.v, vB)) as V3;
   }
 
   // What the plate says of a craft's model, or null when it has none.
@@ -637,7 +636,7 @@ export class Mission {
       const P = key && key !== 'sun' ? this.sys.bodyAt(key, c.clockT) : null;
       const rP: number[] = P ? P.eph.position(c.clockT) : [0, 0, 0];
       const vP: number[] = P ? P.eph.velocity(c.clockT) : [0, 0, 0];
-      const rel = [s.r[0] - rP[0], s.r[1] - rP[1], s.r[2] - rP[2]];
+      const rel = sub(s.r, rP);
       let path = this.paths.get(c.id);
       if (!path) { path = { trail: new Trail(), conic: [], at: 0, version: 0, rMax: 0 }; this.paths.set(c.id, path); }
       const before = path.trail.points.length + (path.trail.key === key ? 0 : -1);
@@ -645,9 +644,9 @@ export class Mission {
       let changed = path.trail.points.length !== before;
       if (now - path.at > 200) {
         const mu = P ? P.mu : this.sys.muSun;
-        const rMax = P ? Math.hypot(rP[0], rP[1], rP[2]) * Math.pow(mu / this.sys.muSun, 0.4) : 50 * 1.496e8;
+        const rMax = P ? norm(rP) * Math.pow(mu / this.sys.muSun, 0.4) : 50 * 1.496e8;
         path.rMax = rMax;
-        const relV = [s.v[0] - vP[0], s.v[1] - vP[1], s.v[2] - vP[2]];
+        const relV = sub(s.v, vP);
         path.conic = c.crashed ? [] : conicPoints(rel, relV, mu, rMax).map(eqjToEclFast);
         path.at = now;
         changed = true;
@@ -671,7 +670,7 @@ export class Mission {
       return {
         id: c.id, name: c.name, rEcl: eqjToEclFast(s.r), primaryEcl: eqjToEclFast(rP),
         conicEcl: path.conic, trailEcl: path.trail.points, pathVersion: path.version,
-        orbit: c.crashed ? undefined : { r: eqjToEclFast(rel), v: eqjToEclFast([s.v[0] - vP[0], s.v[1] - vP[1], s.v[2] - vP[2]]), mu: P ? P.mu : this.sys.muSun, rMax: path.rMax },
+        orbit: c.crashed ? undefined : { r: eqjToEclFast(rel), v: eqjToEclFast(sub(s.v, vP)), mu: P ? P.mu : this.sys.muSun, rMax: path.rMax },
         thrusting: c.thrusting(), crashed: c.crashed, selected: c.id === this.snap.selected,
         flown: R && (E || centre === 'sun') ? { pointsEcl: R.refEcl, originEcl: E ? eqjToEclFast(E.eph.position(c.clockT)) : [0, 0, 0] } : undefined,
         attitude,

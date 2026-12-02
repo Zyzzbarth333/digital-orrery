@@ -163,7 +163,6 @@ export function Sheet({ stop, onStop, side, label, peek, children, onRest, above
     window.visualViewport?.addEventListener('scroll', refit);
     return () => { ro.disconnect(); window.visualViewport?.removeEventListener('resize', refit); window.visualViewport?.removeEventListener('scroll', refit); };
     // Measured once mounted; side changes the sheet's width.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [side]);
 
   // The stop, as the app sets it.
@@ -171,7 +170,6 @@ export function Sheet({ stop, onStop, side, label, peek, children, onRest, above
     // Already there or on its way (a drag's release sets both).
     if (stop === shown.current || drag.current?.on) return;
     go(stop, 360);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [stop]);
 
   // Focus moves into the sheet when it opens to full (FIND puts it on its
@@ -226,7 +224,6 @@ export function Sheet({ stop, onStop, side, label, peek, children, onRest, above
     window.addEventListener('pointerup', up);
     window.addEventListener('pointercancel', up);
     return () => { window.removeEventListener('pointerup', up); window.removeEventListener('pointercancel', up); };
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
   const onPointerDown = (e: ReactPointerEvent<HTMLElement>) => {
     if (e.button !== 0 || drag.current) return;

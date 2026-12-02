@@ -12,8 +12,10 @@ from pathlib import Path
 
 from PIL import Image
 
+from net import DEFAULT_SRC
+
 OUT = Path(__file__).resolve().parents[2] / "public" / "textures"
-MASTERS = Path.home() / ".cache" / "digital-orrery" / "textures-src" / "_work" / "masters"
+MASTERS = DEFAULT_SRC / "_work" / "masters"
 
 
 def set_source(src: Path) -> None:

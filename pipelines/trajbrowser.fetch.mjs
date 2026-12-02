@@ -18,37 +18,18 @@
 // The browser's limits: launch years 2010 to 2040, delta-v up to 20 km/s.
 
 import fs from 'node:fs';
-import dns from 'node:dns';
+import { cacheDir, cachedFetch } from './lib/net.mjs';
 
-// The site's IPv6 address is unreachable from some networks, and Node tries
-// it first; its slow searches (up to a minute for the outer planets) also
-// warrant a retry.
-dns.setDefaultResultOrder('ipv4first');
 // Each raw answer is cached (~/.cache/digital-orrery/trajbrowser), so a
 // rerun after a failure asks the server only for what it has not answered.
-const CACHE = `${process.env.HOME}/.cache/digital-orrery/trajbrowser`;
-fs.mkdirSync(CACHE, { recursive: true });
-async function cached(name, body) {
-  const file = `${CACHE}/${name}.html`;
-  if (fs.existsSync(file)) return fs.readFileSync(file, 'utf8');
-  const html = await post(body);
-  fs.writeFileSync(file, html);
-  await new Promise((r) => setTimeout(r, 15e3));             // gentle on their server
-  return html;
-}
-async function post(body) {
-  for (let attempt = 1; ; attempt++) {
-    try {
-      const res = await fetch(URL_TB, { method: 'POST', body, headers: { 'User-Agent': 'digital-orrery trajectory comparison' }, signal: AbortSignal.timeout(180e3) });
-      if (!res.ok) throw new Error(`HTTP ${res.status}`);
-      return await res.text();
-    } catch (err) {
-      if (attempt >= 5) throw err;
-      console.log(`  retrying after: ${err.cause?.code ?? err.message}`);
-      await new Promise((r) => setTimeout(r, 20e3 * attempt));
-    }
-  }
-}
+// The site's slow searches (up to a minute for the outer planets) warrant
+// a retry: up to five tries, 20 s more apart each time, and 15 s between
+// answers, to be gentle on their server.
+const CACHE = cacheDir('trajbrowser');
+const cached = (name, body) => cachedFetch(`${CACHE}/${name}.html`, URL_TB, {
+  method: 'POST', body, headers: { 'User-Agent': 'digital-orrery trajectory comparison' }, timeoutMs: 180e3,
+  retries: 4, retryMs: 20e3, delayMs: 15e3,
+});
 
 const URL_TB = 'https://trajbrowser.arc.nasa.gov/traj_browser.php';
 // Per planet: the longest flight (years) and the delta-v ceiling (km/s) of

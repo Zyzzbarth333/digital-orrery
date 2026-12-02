@@ -136,7 +136,11 @@ the grid's low bytes and then its high bytes, gzipped without a time stamp,
 so the same input always gives the same bytes. That is a quarter smaller
 than row differences alone. The browser's own `DecompressionStream` undoes
 the gzip (`elevation.ts`); `chart.test.mjs` checks the decoder against a
-copy of the encoder, extremes and no data included.
+copy of the encoder, extremes and no data included. The grids, the names
+and the index are fetched through `src/browser/fetchData.js`, as the
+scene's data is, so a missing file fails as missing: on the dev server,
+whose answer to it is the app's `index.html` with a 200, it is not read
+as heights or names.
 
 | | 4 px/deg | 16 px/deg (32 tiles) |
 | --- | ---: | ---: |

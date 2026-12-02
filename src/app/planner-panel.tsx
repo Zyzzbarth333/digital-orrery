@@ -17,6 +17,7 @@ import { SourceTag } from './source-tag';
 import { transfer } from '@digital-orrery/physics/trajsearch.js';
 import { helioStateEcl, eclToEqj } from '@digital-orrery/physics/ephemeris.js';
 import { GRAVITATIONAL_PARAMETERS as GM, PLANETS } from '@digital-orrery/physics/constants.js';
+import { fmt } from './readout';
 
 interface Grid {
   nDep: number; nTof: number; depDays: number[]; tofDays: number[];
@@ -35,7 +36,6 @@ const DESTS: { key: string; name: string; tof: [number, number] }[] = [
 ];
 const DAY = 86400;
 const G = GM as Record<string, number>, P = PLANETS as Record<string, { radius: number }>;
-const fmt = (n: number, d = 2) => n.toLocaleString('en-AU', { minimumFractionDigits: d, maximumFractionDigits: d });
 const iso = (ms: number) => new Date(ms).toISOString().slice(0, 10);
 
 // The console's own ramp: low C3 bright amber, high C3 into window black.
@@ -144,6 +144,7 @@ export function PorkchopPanel({ clock, mission, onFlown, autoPlan = null }: { cl
   };
   const fly = () => { if (cell && Number.isFinite(cell.c3)) flyDates(cell.depMs, cell.arrMs, 0); };
   // The picked window, for the ROCKET tab to size a rocket for.
+  // oxlint-disable-next-line react-hooks/exhaustive-deps -- cell is a new object each render: the window is kept when its date, C3 or destination changes (d follows dest)
   useEffect(() => { if (cell && Number.isFinite(cell.c3)) mission.lastWindow = { dest, name: d.name, depMs: cell.depMs, c3: cell.c3 }; }, [cell?.depMs, cell?.c3, dest]);
   // A window picked from NASA's list: set the grid around it and compute.
   const pendingCompute = useRef(false);

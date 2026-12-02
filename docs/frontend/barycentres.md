@@ -12,7 +12,7 @@ barycentre instead of the Sun's centre.
 Code: `packages/physics/src/barycentres.js` (positions), `BARYS` in
 `src/scene/catalogue.ts`, the scene's `baryState` in `src/scene/bodyState.ts`
 and its orbit lines' frame (`setFrame`) in `src/scene/orbitLines.ts`,
-`BaryPlate` in `src/app/panels.tsx`; checked by
+`BaryPlate` in `src/app/body-plate.tsx`; checked by
 `packages/physics/src/barycentres.test.mjs` and `packages/physics/src/moons.test.mjs`.
 
 ## The barycentres

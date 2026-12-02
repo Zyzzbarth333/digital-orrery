@@ -22,21 +22,7 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
-#include <unistd.h>
-#include "SpiceUsr.h"
-
-#ifndef ORRERY_PYTHON_DIR
-#error "ORRERY_PYTHON_DIR must be defined (CMake sets it)"
-#endif
-
-static void die_if_failed(const char *where) {
-  if (failed_c()) {
-    SpiceChar msg[1841];
-    getmsg_c("LONG", sizeof msg, msg);
-    fprintf(stderr, "SPICE error in %s:\n%s\n", where, msg);
-    exit(2);
-  }
-}
+#include "spice_util.h"
 
 /* key, latitude (deg N), east longitude (deg), as the source prints it. */
 static const struct { const char *key; double lat, lon; const char *source; } SITES[] = {
@@ -62,18 +48,8 @@ static const char *EPOCHS[] = {"1969 JUL 20 20:17:40 UTC", "2000 JAN 01 12:00:00
 int main(int argc, char **argv) {
   if (argc != 2) { fprintf(stderr, "usage: %s <output.json>\n", argv[0]); return 1; }
   char outpath[4096];
-  if (argv[1][0] == '/') snprintf(outpath, sizeof outpath, "%s", argv[1]);
-  else {
-    char cwd[2048];
-    if (!getcwd(cwd, sizeof cwd)) { perror("getcwd"); return 1; }
-    snprintf(outpath, sizeof outpath, "%s/%s", cwd, argv[1]);
-  }
-  erract_c("SET", 0, "RETURN");
-  errprt_c("SET", 0, "NONE");
-  /* The meta-kernel's PATH_VALUES are relative to python/. */
-  if (chdir(ORRERY_PYTHON_DIR) != 0) { perror(ORRERY_PYTHON_DIR); return 1; }
-  furnsh_c("data/metakernel.tm");
-  die_if_failed("furnsh_c(data/metakernel.tm)");
+  abs_path(argv[1], outpath, sizeof outpath);
+  spice_init_metakernel();
 
   SpiceChar version[80];
   strncpy(version, tkvrsn_c("TOOLKIT"), sizeof version - 1);

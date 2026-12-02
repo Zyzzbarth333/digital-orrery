@@ -14,10 +14,10 @@ from __future__ import annotations
 
 import argparse
 import sys
-import urllib.request
 from pathlib import Path
 
-DEFAULT_SRC = Path.home() / ".cache" / "digital-orrery" / "textures-src"
+from net import DEFAULT_SRC, fetch
+
 WMS = "https://planetarymaps.usgs.gov/cgi-bin/mapserv"
 
 # key: (planet, layer, width) for the map server, or a direct URL.
@@ -68,16 +68,10 @@ def main() -> int:
         if out.exists():
             print(f"{key}: have {out.name}")
             continue
-        req = urllib.request.Request(url_for(key), headers={"User-Agent": "digital-orrery texture build"})
-        with urllib.request.urlopen(req, timeout=600) as r:
-            kind = r.headers.get("Content-Type", "")
-            data = r.read()
-        if not kind.startswith("image/"):
-            print(f"{key}: not an image ({kind}): {data[:200]!r}", file=sys.stderr)
+        data = fetch(url_for(key), out, lambda d, kind: None if kind.startswith("image/") else f"not an image ({kind}): {d[:200]!r}",
+                     timeout=600)
+        if data is None:
             return 1
-        tmp = out.with_suffix(out.suffix + ".part")
-        tmp.write_bytes(data)
-        tmp.rename(out)
         print(f"{key}: wrote {out.name}  {len(data) / 1e6:.1f} MB")
     return 0
 

@@ -28,21 +28,7 @@
 #include <stdlib.h>
 #include <string.h>
 #include <math.h>
-#include <unistd.h>
-#include "SpiceUsr.h"
-
-#ifndef ORRERY_PYTHON_DIR
-#error "ORRERY_PYTHON_DIR must be defined (CMake sets it)"
-#endif
-
-static void die_if_failed(const char *where) {
-  if (failed_c()) {
-    SpiceChar msg[1841];
-    getmsg_c("LONG", sizeof msg, msg);
-    fprintf(stderr, "SPICE error in %s:\n%s\n", where, msg);
-    exit(2);
-  }
-}
+#include "spice_util.h"
 
 static void put_vec(FILE *f, const char *key, const double *v, int n, int comma) {
   fprintf(f, "\"%s\": [", key);
@@ -109,21 +95,8 @@ int main(int argc, char **argv) {
   }
   /* Resolve the output path before changing directory. */
   char outpath[4096];
-  int n;
-  if (argv[1][0] == '/') n = snprintf(outpath, sizeof outpath, "%s", argv[1]);
-  else {
-    char cwd[2048];
-    if (!getcwd(cwd, sizeof cwd)) { perror("getcwd"); return 1; }
-    n = snprintf(outpath, sizeof outpath, "%s/%s", cwd, argv[1]);
-  }
-  if (n < 0 || n >= (int)sizeof outpath) { fprintf(stderr, "output path too long\n"); return 1; }
-
-  erract_c("SET", 0, "RETURN");
-  errprt_c("SET", 0, "NONE");
-  /* The meta-kernel's PATH_VALUES are relative to python/. */
-  if (chdir(ORRERY_PYTHON_DIR) != 0) { perror(ORRERY_PYTHON_DIR); return 1; }
-  furnsh_c("data/metakernel.tm");
-  die_if_failed("furnsh_c(data/metakernel.tm)");
+  abs_path(argv[1], outpath, sizeof outpath);
+  spice_init_metakernel();
 
   /* Write to <out>.tmp and rename at the end, so a failed run never leaves a
      truncated fixture in place of the good one. */

@@ -11,9 +11,8 @@
 
 import { helioStateEqj } from './ephemeris.js';
 import { kernelSeconds, aimTo } from './kernelHost.js';
+import { norm, add, sub } from './vec.js';
 
-const add = (a, b) => [a[0] + b[0], a[1] + b[1], a[2] + b[2]];
-const sub = (a, b) => [a[0] - b[0], a[1] - b[1], a[2] - b[2]];
 const ZERO = { r: [0, 0, 0], v: [0, 0, 0] };
 // A correction aims at the start of the next burn at least this far on (or
 // the end of the data): one followed sooner by another (the first of the two
@@ -113,7 +112,7 @@ export class RealMission {
     const g = this.flownAt(ms);
     if (!g) return null;
     const E = this.centreAt(ms);
-    return Math.hypot(rHelio[0] - E.r[0] - g.r[0], rHelio[1] - E.r[1] - g.r[1], rHelio[2] - E.r[2] - g.r[2]);
+    return norm(sub(sub(rHelio, E.r), g.r));
   }
 
   // The tracking fixes due between two clock times, every fixHours from the
@@ -176,7 +175,7 @@ export class RealMission {
   }
   aimed(k, r, v, aim) {
     const x = this.fixAt(aim.atMs);
-    return { ...k, off: { km: Math.hypot(...sub(r, x.r)), kms: Math.hypot(...sub(v, x.v)) } };
+    return { ...k, off: { km: norm(sub(r, x.r)), kms: norm(sub(v, x.v)) } };
   }
 
   // One frame of aimed corrections for craft c (after its clock and any fix,
@@ -217,7 +216,7 @@ export class RealMission {
       }
     } else k = this.aimCorrection(sys, c.kState.r, c.kState.v, a, c.script, envOf(c));
     if (k) {
-      const dv = Math.hypot(k.dv[0], k.dv[1], k.dv[2]), span = (a.endMs - a.atMs) / 1000;
+      const dv = norm(k.dv), span = (a.endMs - a.atMs) / 1000;
       if (dv > 0) c.addScripted({ t0: c.kState.t, t1: c.kState.t + span, dir: k.dv, accel: dv * 1000 / span });
       run.aimedDv += dv * 1000;
       c.note(`${a.name} aimed from the craft: ${(dv * 1000).toFixed(2)} m/s more than flown (${k.off.km.toFixed(1)} km off the flown path; it would miss by ${k.miss.toFixed(0)} km, aimed ${k.after.toFixed(2)} km)`, c.kState.t);

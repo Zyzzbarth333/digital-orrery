@@ -1,6 +1,6 @@
 // Headless Chromium on this machine's real GPU, driven over the DevTools
-// protocol with no npm packages, for scripts/docs-clips.mjs and
-// scripts/bench-frames.mjs.
+// protocol with no npm packages, for the GPU scripts in scripts/ (the
+// benchmarks, docs-clips.mjs and check-remedy.mjs).
 //
 // The browser is Playwright's Chromium (~/.cache/ms-playwright) or
 // CHROME=/path/to/chrome. It renders through ANGLE's GL-EGL backend on the
@@ -509,4 +509,35 @@ export async function serve(dir = 'dist', port = 0) {
   }
   await stop();
   throw new Error(`vite preview did not start on port ${port} for ${dir}`);
+}
+
+// ---- A whole run ----------------------------------------------------------
+
+// The GPU lock (gpuLock), then the build in dist served (serve) unless url
+// names one already up; fn(base) runs with them, base the app's URL with
+// no trailing slash, and the server is stopped and the lock released
+// however it ends.
+export async function withServer({ dist = 'dist', url = null, force = false, log } = {}, fn) {
+  const lock = await gpuLock({ log, force });
+  let server = null;
+  try {
+    if (!url) server = await serve(dist);
+    return await fn((url ?? server.url).replace(/\/$/, ''));
+  } finally {
+    await server?.stop();
+    await lock.release();
+  }
+}
+
+// withServer with one browser for the whole run (launch, with gpu, width
+// and height): fn({ base, browser }), the browser closed first.
+export function withBrowser({ gpu, width, height, ...run } = {}, fn) {
+  return withServer(run, async (base) => {
+    const browser = await launch({ gpu, width, height });
+    try {
+      return await fn({ base, browser });
+    } finally {
+      await browser.close();
+    }
+  });
 }

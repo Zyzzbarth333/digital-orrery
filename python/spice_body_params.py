@@ -22,7 +22,7 @@ Basic Usage:
     values = spice.bodvcd(body_id, parameter_name, max_values)
 
     # Or use the high-level interface
-    params = test_body_parameters(body_id)
+    params = read_body_parameters(body_id)
     print_body_parameters(params)
 
     # Clean up
@@ -192,7 +192,7 @@ def format_trigonometric_terms(coeff: np.ndarray,
             terms.append(f"{sign} {abs(coeff[i]):.6f}{trig_func}({angle_label})")
     return " ".join(terms) if terms else "0"
 
-def test_body_parameters(body_id: int) -> Dict[str, Any]:
+def read_body_parameters(body_id: int) -> Dict[str, Any]:
     """
     Get all available parameters for a given body.
 
@@ -465,7 +465,7 @@ def main():
     # Organise and inspect bodies
     organized_bodies = organize_bodies(bodies_to_test)
     for body_id in organized_bodies:
-        params = test_body_parameters(body_id)
+        params = read_body_parameters(body_id)
         print_body_parameters(params)
 
     spice.kclear()

@@ -15,10 +15,10 @@ from __future__ import annotations
 
 import argparse
 import sys
-import urllib.request
 from pathlib import Path
 
-DEFAULT_SRC = Path.home() / ".cache" / "digital-orrery" / "textures-src"
+from net import DEFAULT_SRC, fetch
+
 BASE = "https://pds-rings.seti.org/holdings/volumes/VG_28xx/VG_2801/EASYDATA/KM001"
 FILES = [f"PU2P01{k}{s}" for k in "654ABNGDE" for s in "IE"] + ["PU1P01LI", "PU1P01LE"]
 
@@ -34,15 +34,10 @@ def main() -> int:
             out = folder / (stem + ext)
             if out.exists():
                 continue
-            req = urllib.request.Request(f"{BASE}/{stem}{ext}", headers={"User-Agent": "digital-orrery texture build"})
-            with urllib.request.urlopen(req, timeout=120) as r:
-                data = r.read()
-            if ext == ".TAB" and not data[:20].strip()[:1].isdigit():
-                print(f"{stem}{ext}: not a profile table: {data[:120]!r}", file=sys.stderr)
+            table = lambda d, _: None if d[:20].strip()[:1].isdigit() else f"not a profile table: {d[:120]!r}"  # noqa: E731
+            data = fetch(f"{BASE}/{stem}{ext}", out, table if ext == ".TAB" else None)
+            if data is None:
                 return 1
-            tmp = out.with_suffix(out.suffix + ".part")
-            tmp.write_bytes(data)
-            tmp.rename(out)
             print(f"{stem}{ext}: {len(data)} bytes")
     print(f"rings: {len(FILES)} profiles in {folder}")
     return 0

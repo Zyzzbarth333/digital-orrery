@@ -12,12 +12,11 @@
 
 import '@digital-orrery/physics/deNode.js';
 import fs from 'node:fs';
-import { createState, advance } from '@digital-orrery/physics/nbody.js';
-import { solarSystemBodies } from '@digital-orrery/physics/bodies.js';
-import { KERNEL_EPOCH_MS, kernelSeconds, kernelMs } from '@digital-orrery/physics/kernelHost.js';
+import { advance } from '@digital-orrery/physics/nbody.js';
+import { kernelMs } from '@digital-orrery/physics/kernelHost.js';
 import { helioStateEqj } from '@digital-orrery/physics/ephemeris.js';
-import { dot, cross, norm, unit } from '@digital-orrery/physics/vec.js';
-export { dot, cross, norm, unit };
+import { dot, norm, unit, add, sub } from '@digital-orrery/physics/vec.js';
+import { sys, kt, opts, helioOf as helioAbout, about, coast as coastAbout, vnb, hermiteMid, MOON_RADIUS } from './flown.lib.mjs';
 
 const load = (name) => JSON.parse(fs.readFileSync(new URL(`../packages/physics/src/fixtures/${name}`, import.meta.url)));
 const toRows = (f) => f.states.map((s) => ({
@@ -30,42 +29,18 @@ export const fineRows = toRows(load('artemis2_burns.json'));
 // sparse to interpolate.
 export const nearRows = toRows(load('artemis2_near.json'));
 
-export const sys = solarSystemBodies({ epochMs: KERNEL_EPOCH_MS });
-export const kt = (ms) => kernelSeconds(new Date(ms));
-export const sub = (a, b) => [a[0] - b[0], a[1] - b[1], a[2] - b[2]];
-export const add = (a, b) => [a[0] + b[0], a[1] + b[1], a[2] + b[2]];
-export const MOON_RADIUS = 1737.4;              // km, IAU mean radius
 const FT = 0.3048;
 
-// The local orbital frame about Earth: prograde (along the velocity), the
-// in-plane axis prograde x normal (pointing out from Earth near perigee), and
-// the orbit normal.
-export function vnb(r, v) {
-  const V = unit(v), N = unit(cross(r, v));
-  return [V, cross(V, N), N];
-}
-
-const opts = { bodiesAt: sys.bodiesAt, muSun: sys.muSun, maxSteps: 1e7 };
-
-// A heliocentric kernel state from a geocentric BET row, on the app's Earth.
-export function helioOf(p) {
-  const e = helioStateEqj('earth', new Date(p.ms));
-  return createState(add(p.r, e.r), add(p.v, e.v), kt(p.ms));
-}
-export function geocentric(state, ms) {
-  const e = helioStateEqj('earth', new Date(ms));
-  return { r: sub(state.r, e.r), v: sub(state.v, e.v) };
-}
+// The BET rows are geocentric: a heliocentric kernel state from one, on the
+// app's Earth, and a kernel state back about the Earth (flown.lib.mjs).
+export const helioOf = (p) => helioAbout(p, 'earth');
+export const geocentric = (state, ms) => about(state, ms, 'earth');
 // The BET state carried by the kernel's gravity alone from row a to time ms.
-function coast(a, ms) {
-  const s = helioOf(a);
-  advance(s, kt(ms), opts);
-  return geocentric(s, ms);
-}
+const coast = (a, ms) => coastAbout(a, ms, 'earth');
 
 // What NASA published about each burn, for comparison. Times converted from
 // EDT (UTC - 4 h). ftps: delta-v in ft/s.
-export const NASA_BURNS = [
+const ARTEMIS2_BURNS = [
   { key: 'TLI', name: 'Translunar injection', utc: '2026-04-02T23:49Z', seconds: 350, ftps: 1274, note: 'planned 1,274 ft/s and 5 min 49 s (NASA); fired for 5 min 50 s (Space.com)',
     src: ['https://www.nasa.gov/blogs/missions/2026/04/02/artemis-ii-flight-update-perigee-raise-burn-complete/', 'https://www.space.com/space-exploration/artemis/artemis-2-astronauts-head-for-moon-translunar-injection-burn'] },
   { key: 'OTC', name: 'Outbound correction', utc: '2026-04-06T03:03Z', seconds: 17.5, ftps: null, note: '17.5 s; no delta-v published',
@@ -152,21 +127,13 @@ export function reconstructBurns() {
   }).filter((b) => b.mag > 1e-4);    // under 0.1 m/s: attitude control, not burns
 }
 
-// The state halfway between two samples h seconds apart, by cubic Hermite.
-function hermiteMid(a, b, h) {
-  return {
-    r: [0, 1, 2].map((k) => (a.r[k] + b.r[k]) / 2 + (a.v[k] - b.v[k]) * h / 8),
-    v: [0, 1, 2].map((k) => 1.5 * (b.r[k] - a.r[k]) / h - (a.v[k] + b.v[k]) / 4),
-  };
-}
-
 // Name the reconstructed burns after NASA's, by time.
 export function matchNasa(burns) {
   const byTime = [['TLI', '2026-04-02T23:53Z'], ['trim-1', '2026-04-05T01:25Z'], ['trim-2', '2026-04-05T01:40Z'],
     ['OTC', '2026-04-06T03:03Z'], ['RTC-1', '2026-04-08T00:03Z'], ['RTC-2', '2026-04-10T02:53Z'], ['RTC-3', '2026-04-10T18:53Z']];
   return burns.map((b) => {
     const [key] = byTime.reduce((best, x) => (Math.abs(Date.parse(x[1]) - b.tMid) < Math.abs(Date.parse(best[1]) - b.tMid) ? x : best));
-    return { ...b, key, nasa: NASA_BURNS.find((n) => n.key === key) ?? null, ftps: b.mag * 1000 / FT };
+    return { ...b, key, nasa: ARTEMIS2_BURNS.find((n) => n.key === key) ?? null, ftps: b.mag * 1000 / FT };
   });
 }
 

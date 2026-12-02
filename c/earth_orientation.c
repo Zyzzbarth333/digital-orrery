@@ -30,23 +30,10 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
-#include "SpiceUsr.h"
-
-#ifndef ORRERY_PYTHON_DIR
-#error "ORRERY_PYTHON_DIR must be defined (CMake sets it)"
-#endif
+#include "spice_util.h"
 
 #define NSAMP 7
 #define HOUR 3600.0
-
-static void die_if_failed(const char *where) {
-  if (failed_c()) {
-    SpiceChar msg[1841];
-    getmsg_c("LONG", sizeof msg, msg);
-    fprintf(stderr, "SPICE error in %s:\n%s\n", where, msg);
-    exit(2);
-  }
-}
 
 /* Days since 1970-01-01 -> civil date (Hinnant's algorithm). */
 static void civil(long z, int *y, int *m, int *d) {

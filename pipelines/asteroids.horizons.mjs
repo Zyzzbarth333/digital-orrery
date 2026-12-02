@@ -10,10 +10,8 @@
 //   node pipelines/asteroids.horizons.mjs
 
 import fs from 'node:fs';
-import dns from 'node:dns';
+import { fetchText, hasTable, horizonsUrl, sleep, soeRows } from './lib/net.mjs';
 
-dns.setDefaultResultOrder('ipv4first');
-const API = 'https://ssd.jpl.nasa.gov/api/horizons.api';
 const CHECK_NUMBERS = [1, 2, 3, 4, 7, 10, 15, 16, 31, 52, 65, 87, 88, 107, 511, 704, 21, 433, 50000, 90377, 90482, 136108, 136199, 136472, 225088];
 // The same dates as c/sb_cheb.c's SPK reference (fixtures/asteroids_sb441.json).
 const CHECK_DATES = [...Array.from({ length: 10 }, (_, k) => `${2000 + 5 * k}-01-01 12:00`), '2049-12-31 12:00'];
@@ -25,20 +23,14 @@ for (const n of CHECK_NUMBERS) {
     VEC_TABLE: "'2'", OUT_UNITS: "'KM-S'", CSV_FORMAT: "'YES'", VEC_LABELS: "'NO'", TIME_TYPE: "'TDB'",
     TLIST: CHECK_DATES.map((d) => `'${d}'`).join(' '),
   };
-  const url = `${API}?${Object.entries(q).map(([k, v]) => `${k}=${encodeURIComponent(v)}`).join('&')}`;
-  const text = await (await fetch(url, { headers: { 'User-Agent': 'digital-orrery data fetch' } })).text();
-  const i0 = text.indexOf('$$SOE'), i1 = text.indexOf('$$EOE');
-  if (i0 < 0) throw new Error(`no vectors for ${n}:\n${text.slice(-600)}`);
+  const text = await fetchText(horizonsUrl(q), { check: hasTable });
   // The orbit solution Horizons used, as its header gives it.
   const soln = (text.match(/soln ref\.\s*=\s*([^,\n]+)/i) ?? [])[1]?.trim() ?? null;
   out.bodies[n] = {
     soln,
-    rows: text.slice(i0 + 5, i1).trim().split('\n').map((l) => {
-      const f = l.split(',').map((s) => s.trim());
-      return { jd: Number(f[0]), r: [Number(f[2]), Number(f[3]), Number(f[4])], v: [Number(f[5]), Number(f[6]), Number(f[7])] };
-    }),
+    rows: soeRows(text).map((f) => ({ jd: Number(f[0]), r: [Number(f[2]), Number(f[3]), Number(f[4])], v: [Number(f[5]), Number(f[6]), Number(f[7])] })),
   };
   console.log(n, out.bodies[n].rows.length, 'dates', soln ?? '');
-  await new Promise((r) => setTimeout(r, 1200));
+  await sleep(1200);
 }
 fs.writeFileSync(new URL('../packages/physics/src/fixtures/asteroids_horizons.json', import.meta.url), JSON.stringify(out, null, 1));
