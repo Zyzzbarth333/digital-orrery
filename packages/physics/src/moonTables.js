@@ -36,6 +36,9 @@
 // 6 values: NAIF id, t0, interval length (s), intervals, coefficients per
 // axis, bytes per coefficient (4 or 8); then per series, per interval, the
 // x, y and z coefficients (Float32 or Float64), each series padded to 8 bytes.
+// A series is evaluated by chebyshev.js, false outside its span.
+
+import { seriesAt } from './chebyshev.js';
 
 export const MOON_TABLE_YEARS = [2000, 2049];
 export const INNER_CORE_YEARS = [2020, 2035];
@@ -146,28 +149,6 @@ export function wantMoonTables(system, tt, days = 0) {
   for (let y = Math.max(a, MOON_TABLE_YEARS[0]); y <= Math.min(b, MOON_TABLE_YEARS[1]); y++) request(system, y, y >= ia && y <= ib);
 }
 
-const T = new Float64Array(128), U = new Float64Array(128);   // moon_cheb.c NMAX is 120
-
-// Position (km) and velocity (km/s) of a series at et into r, v; false
-// when et is outside it.
-function evaluate(s, et, r, v) {
-  let i = Math.floor((et - s.t0) / s.len);
-  if (i < 0 || i > s.n) return false;
-  if (i === s.n) { if (et > s.t0 + s.n * s.len) return false; i--; }
-  const x = 2 * (et - (s.t0 + i * s.len)) / s.len - 1, nc = s.nc;
-  T[0] = 1; T[1] = x; U[0] = 1; U[1] = 2 * x;
-  for (let j = 2; j < nc; j++) { T[j] = 2 * x * T[j - 1] - T[j - 2]; U[j] = 2 * x * U[j - 1] - U[j - 2]; }
-  const base = i * 3 * nc, dxdt = 2 / s.len;
-  for (let d = 0; d < 3; d++) {
-    const o = base + d * nc;
-    let p = 0, q = 0;
-    for (let j = 0; j < nc; j++) p += s.c[o + j] * T[j];
-    for (let j = 1; j < nc; j++) q += s.c[o + j] * j * U[j - 1];
-    r[d] = p; v[d] = q * dxdt;
-  }
-  return true;
-}
-
 // The installed year for a system at tt (TDB s past J2000), or null.
 export function moonChunkAt(system, tt) {
   if (!enabled || !(tt >= yearStart(MOON_TABLE_YEARS[0]) && tt <= yearStart(MOON_TABLE_YEARS[1] + 1))) return null;
@@ -181,7 +162,7 @@ export function moonChunkAt(system, tt) {
 // r and v; false if the chunk does not hold it there.
 export const chunkState = (chunk, id, tt, r, v) => {
   const s = chunk.get(id);
-  return !!s && evaluate(s, tt, r, v);
+  return !!s && seriesAt(s, tt, r, v);
 };
 
 // The irregular moons' years from tt - days to tt + days, and the main
