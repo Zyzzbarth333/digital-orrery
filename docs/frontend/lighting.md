@@ -1,8 +1,9 @@
 # Lighting
 
 How sunlight is drawn: a camera's view of real illumination, not a stage
-light. Code: `src/scene/bodyMaterial.ts` (the shader) and
-`OrreryScene.updateLighting`.
+light. Code: `src/scene/bodyMaterial.ts` (the shader),
+`src/scene/lighting.ts` (each body's sunlight and shadows) and
+`OrreryScene.updateLighting` (the exposure).
 
 ## Sunlight and exposure
 
@@ -290,7 +291,7 @@ $1.5p$, so the haze is lit by the Sun alone and the disc keeps its albedo
 Every surface point checks the bodies that can shadow it: its parent other
 than the Sun, its moons, and its sibling moons (the moons' mutual
 eclipses). The shader takes four, chosen each frame (`pickOccluders` in
-`OrreryScene.ts`): a candidate counts if it lies sunward of the body and
+`lighting.ts`): a candidate counts if it lies sunward of the body and
 the body's centre is within the body's radius plus the penumbra's radius
 there of the shadow's axis, $r_\text{off} < R + r + D\,(R_\odot + r)/d_\odot$
 for a caster of radius $r$ a distance $d_\odot$ from the Sun and $D$ in

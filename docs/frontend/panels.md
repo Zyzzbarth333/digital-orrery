@@ -4,7 +4,7 @@ Beside the sky (not on a phone, whose sheet holds both: [phone.md](phone.md))
 the body rail (L1) and the data plate (R1) are stowed until pinned, and the
 labels in the sky rank themselves. Code: `src/app/stow.tsx` (the spine, the
 peek and the pins), the stowed-panels section of `src/app/app.css`,
-`OrreryScene.placeLabels` in `src/scene/OrreryScene.ts`, and the label rules
+`BodyLabels.place` in `src/scene/labels.ts`, and the label rules
 under `.body-marker` in `app.css`.
 
 ![Jupiter at 1440 px: before, both panels fixed open; after, both stowed to their spines and the labels ranked](panels-before-after.jpg)

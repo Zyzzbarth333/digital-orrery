@@ -40,7 +40,7 @@ satellite-ephemeris tables, fitted by `c/moon_cheb.c` into
 `moonNode.js` under Node), `packages/physics/src/moons.data.js` (the fallback's
 elements and every moon's physical data, written by
 `pipelines/moons.fetch.mjs`), `packages/physics/src/moons.test.mjs` (the checks),
-and the scene's `systemStates` in `src/scene/OrreryScene.ts`; for the
+and the scene's `systemStates` in `src/scene/bodyState.ts`; for the
 kernel, `packages/physics/src/bodies.js` and `packages/physics/src/flyby.test.mjs`.
 
 ## Positions

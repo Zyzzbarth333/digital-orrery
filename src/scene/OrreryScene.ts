@@ -27,19 +27,16 @@
 // and label in an HTML overlay.
 
 import * as THREE from 'three';
-import { helioStateEcl, eqjToEcl, eclToEqj, ttSeconds } from '@digital-orrery/physics/ephemeris.js';
+import { eqjToEcl, eclToEqj, ttSeconds } from '@digital-orrery/physics/ephemeris.js';
 import { bodyAxesEqj } from '@digital-orrery/physics/orientation.js';
-import { systemEqj, moonPositionEqj, MOONS_OF } from '@digital-orrery/physics/moons.js';
-import { moonTablesVersion, wantMoonTables } from '@digital-orrery/physics/moonTables.js';
-import { baryStateEqj } from '@digital-orrery/physics/barycentres.js';
+import { MOONS_OF } from '@digital-orrery/physics/moons.js';
+import { wantMoonTables } from '@digital-orrery/physics/moonTables.js';
 import type { SceneClock } from '../types/clock';
 import { BODIES, BODY_BY_KEY, BARYS, BARY_BY_KEY, isBary, isPlanetMoon, maxRadiusKm, systemOf, type BaryKey, type BodyKey, type FocusKey } from './catalogue';
-import { makeBodyMaterial, MAX_OCCLUDERS, applyAtmosphere, applyDust, applyRingShadow, applySurfaceMaps, clearCloud, setRingPlane, setUmbraTable, shadowAxes } from './bodyMaterial';
-import { EARTH_OCCULTING_KM, umbraTable } from '@digital-orrery/physics/umbra.js';
-import { sunlight } from '@digital-orrery/physics/discs.js';
-import { makeRings, tauTexture, MAX_RING_CASTERS, type RingProfile } from './rings';
+import { makeBodyMaterial, applyAtmosphere, applyDust, applyRingShadow, applySurfaceMaps, clearCloud, setUmbraTable } from './bodyMaterial';
+import { umbraTable } from '@digital-orrery/physics/umbra.js';
+import { makeRings, tauTexture, type RingProfile } from './rings';
 import { JupiterRings, makeNeptuneRings, makeUranusRings, type LorriFile, type PpsFile, type RingFrame } from './ringSystems';
-import { jdFromTt } from '@digital-orrery/physics/rings.js';
 import { makeStarPoints, makeStars, resetStars, setStarScale, setStarTwinkle } from './stars';
 import { SkyLayer } from './skyLayer';
 import { DailyEarth } from './clouds';
@@ -58,7 +55,6 @@ import { GuideLayer } from './guides';
 import { LandingSiteLayer, axesToEcl, siteFrame, type SitePlace } from './landingSites';
 import { SITE_BY_KEY, siteBody, onSmallBody } from '@digital-orrery/physics/landingSites.js';
 import { MagneticLayer } from './magnetic';
-import { orbitTrailMaterial, reachOf } from './orbitTrail';
 import { EARTH_ATMOSPHERE, makeAtmosphere, renderViewTable, type AtmosphereParams } from './atmosphere';
 import { BASE as TEXTURE_BASE, loadBinary, loadJson, loadManifest, SurfaceLoader, TextureUploader, type Manifest } from './surfaces';
 import { focusLoads, Rank } from '../browser/loadQueue.js';
@@ -66,28 +62,28 @@ import { CameraRig, HOME, type Anchor } from './cameraRig';
 import { HdrPipeline } from './post';
 import { makeCorona, makeSunMaterial, SunGlare, visibleFraction } from './sun';
 import { RenderScale } from './renderScale';
+import { baryState, bodyState, ssbForLines, systemStates, SYSTEMS, type BodyState, type Frame } from './bodyState';
+import { OrbitLines } from './orbitLines';
+import { Lighting } from './lighting';
+import { attachPointer, wheelZoom } from './controls';
+import { BodyLabels } from './labels';
 import { UNIT_KM, toRender } from './units';
 import { pxPerRad, ViewSize } from './view';
 import { add, clampUnit, cross, dot, norm, sub } from '@digital-orrery/physics/vec.js';
 import { AU_KM, SUN_RADIUS_KM } from '@digital-orrery/physics/constants.js';
 
+// The bodies' states and the frame, which the app takes from here (bodyState.ts).
+export { baryState, bodyState, type BodyState, type Frame } from './bodyState';
+
 // A landing site is framed from this far, this high above its horizon
 // (rad), with the Sun to one side (focusOnSite); the camera keeps at
 // least SITE_EL_MIN above it while turned about it.
 const SITE_DIST_KM = 140, SITE_EL = 0.35, SITE_EL_MIN = 0.02;
-// A click this near an orbit line on screen (px) picks it.
-const ORBIT_PICK_PX = 6;
 // The near plane (render units): a tenth of the camera's distance from its
 // pivot, from 1 m to 1 km (fitNear).
 const NEAR_SHARE = 0.1, NEAR_MIN = 1e-6, NEAR_MAX = 1e-3;
-const ORBIT_SAMPLES = 360;
-// The stretch of an orbit around its body, drawn finely for the focused
-// body (and its planet, for a moon): 360
-// samples leave each chord a degree long, which bows up to 5,700 km off the
-// Earth's orbit (as wide as the Earth) and shows as a bent, offset line up
-// close. This window, 0.5 % of a period either side in 256 steps, keeps the
-// chords' bow near a kilometre at 1 au.
-const NEAR_HALF = 0.005, NEAR_SAMPLES = 256;
+// The page's query, read once: ?tone, ?exposure, ?scale=fixed and ?debug.
+const QUERY = new URLSearchParams(location.search);
 
 // Exposure for sunlight at 1 AU (sets the overall look; scaled by d^2), and
 // the tone curve (docs/frontend/lighting.md#exposure-and-tone-mapping).
@@ -103,18 +99,15 @@ const TONE: Record<string, [THREE.ToneMapping, number]> = {
 // The star-free Milky Way map is scaled to its own brightest light, so it is
 // drawn well below white beside the point stars.
 const MILKY_WAY_GAIN = 0.5;
-const [TONE_MAPPING, EXPOSURE_1AU] = TONE[new URLSearchParams(location.search).get('tone') ?? 'neutral'] ?? TONE.neutral;
+const [TONE_MAPPING, EXPOSURE_1AU] = TONE[QUERY.get('tone') ?? 'neutral'] ?? TONE.neutral;
 // ?exposure=N lengthens the exposure N times, as faint rings are imaged
 // (docs/frontend/rings.md#seeing-them).
-const EXPOSURE_GAIN = Math.max(1e-3, Number(new URLSearchParams(location.search).get('exposure')) || 1);
+const EXPOSURE_GAIN = Math.max(1e-3, Number(QUERY.get('exposure')) || 1);
 // Bodies whose surfaces are bare regolith (Lommel-Seeliger scattering):
 // these, and every moon but Titan, which is wrapped in haze.
 const AIRLESS: ReadonlySet<BodyKey> = new Set<BodyKey>(['mercury', 'moon', 'pluto',
   ...BODIES.filter((b) => isPlanetMoon(b.key) && b.key !== 'titan').map((b) => b.key)]);
 type Vec3 = [number, number, number];
-const PLUS_Z = new THREE.Vector3(0, 0, 1);
-
-export interface BodyState { r: Vec3; v: Vec3 }
 
 // The unit vector a fraction t of the way from unit a to unit b, on the
 // great circle between them.
@@ -135,12 +128,6 @@ function renderToEqj(): THREE.Matrix3 {
     cols[0][2], cols[1][2], cols[2][2]);
 }
 
-// Planets whose moons are drawn (moons.js). The ephemeris places each at
-// its system barycentre; the scene draws the planet at its own centre,
-// offset from that by its moons' pull (2,100 km for Pluto), and each moon
-// about that centre.
-const SYSTEMS: ReadonlySet<BodyKey> = new Set(Object.keys(MOONS_OF) as BodyKey[]);
-
 // The moons' tables (moonTables.js) are fetched for a system in view: the
 // focused one, and any the camera is within MOON_TABLE_RANGE_KM of. Each
 // fetch covers the years its moons' orbit lines span (half the longest
@@ -149,104 +136,12 @@ const MOON_TABLE_RANGE_KM = 3e7;
 const MOON_LINE_DAYS = Object.fromEntries([...SYSTEMS].map((p) =>
   [p, Math.max(...(MOONS_OF as Record<string, string[]>)[p].map((k) => BODY_BY_KEY[k as BodyKey].periodDays ?? 0)) / 2])) as Record<string, number>;
 
-function addEcl(base: BodyState, rel: { r: number[]; v: number[] }): BodyState {
-  const r = eqjToEcl(rel.r), v = eqjToEcl(rel.v);
-  return { r: add(base.r, r), v: add(base.v, v) };
-}
-
-// A planet (at its centre), its moons and its system's barycentre,
-// heliocentric ecliptic J2000.
-function systemStates(planet: BodyKey, date: Date): Partial<Record<FocusKey, BodyState>> {
-  const bary = helioStateEcl(planet, date) as BodyState;
-  const { moons, offset } = systemEqj(planet, date);
-  const centre = addEcl(bary, offset);
-  const out: Partial<Record<FocusKey, BodyState>> = { [planet]: centre, [`${planet}-bary`]: bary };
-  for (const [k, st] of Object.entries(moons) as [BodyKey, { r: number[]; v: number[] }][]) out[k] = addEcl(centre, st);
-  return out;
-}
-
-export function bodyState(key: BodyKey, date: Date): BodyState {
-  if (key === 'sun') return { r: [0, 0, 0], v: [0, 0, 0] };
-  if (isPlanetMoon(key)) return systemStates(BODY_BY_KEY[key].parent!, date)[key]!;
-  if (SYSTEMS.has(key)) return systemStates(key, date)[key]!;
-  return helioStateEcl(key, date) as BodyState;
-}
-
-// A barycentre, heliocentric ecliptic J2000 (barycentres.js).
-export function baryState(key: BaryKey, date: Date): BodyState {
-  if (key.endsWith('-bary')) return helioStateEcl(key.replace('-bary', ''), date) as BodyState;
-  const s = baryStateEqj(key, date);
-  return { r: eqjToEcl(s.r) as Vec3, v: eqjToEcl(s.v) as Vec3 };
-}
-
-// The frame orbits and distances are given in: the Sun's centre, or the
-// solar system barycentre (the Sun then has a path of its own about it).
-export type Frame = 'sun' | 'ssb';
 // What the camera is on besides a body (OrreryScene.focusTarget).
 export type FocusTarget =
   | { kind: 'craft'; id: number }
   | { kind: 'small'; id: string }
   | { kind: 'sat'; id: number }
   | { kind: 'probe'; id: string };
-// The Sun's path about the SSB is drawn over two of Jupiter's years.
-const SUN_PATH_DAYS = 2 * 4332.59;
-// The SSB for orbit lines and the SSB frame, as barycentres.js gives it:
-// DE442's own (one series) inside its table, blended at its ends into the
-// sum over every body used outside it. The line's origin is this same
-// point, so the line still passes through its body.
-function ssbForLines(date: Date): Vec3 {
-  return eqjToEcl(baryStateEqj('ssb', date).r) as Vec3;
-}
-
-// Where a body's orbit line is centred, and over how many days it runs.
-function orbitOrigin(key: BodyKey, frame: Frame): BodyKey | 'ssb' | null {
-  const parent = BODY_BY_KEY[key].parent;
-  if (frame === 'ssb' && (parent === 'sun' || key === 'sun')) return 'ssb';
-  return parent;
-}
-function orbitDays(key: BodyKey, frame: Frame): number | null {
-  if (key === 'sun') return frame === 'ssb' ? SUN_PATH_DAYS : null;
-  return BODY_BY_KEY[key].periodDays;
-}
-
-// A body's position about its line's origin (km, ecliptic): a moon's
-// straight from its model, without the planet's heliocentric state.
-function relativePosition(key: BodyKey, date: Date, frame: Frame): Vec3 {
-  if (isPlanetMoon(key)) return eqjToEcl(moonPositionEqj(key, date)) as Vec3;
-  const origin = orbitOrigin(key, frame)!;
-  if (origin === 'ssb') return sub(key === 'sun' ? [0, 0, 0] : bodyState(key, date).r, ssbForLines(date));
-  return sub(bodyState(key, date).r, bodyState(origin, date).r);
-}
-
-// The fine stretch about the focused body: its centre time and its centre's
-// position about the parent (km), which the line's vertices are relative
-// to, so float32 keeps them to metres.
-interface NearOrbit { key: BodyKey; line: THREE.Line; centreMs: number; centreKm: Vec3; epochMs: number; frame: Frame }
-
-interface OrbitLine {
-  line: THREE.Line;
-  epochMs: number;      // centre of the sampled span
-  sampledAt: number;    // performance.now() of the last resample
-}
-
-// An orbit line: a faint whole orbit with a glowing trail behind the body
-// (orbitTrail.ts), from its render-unit points, each point's time from the
-// line's centre in periods (us), and the distance its fade reaches.
-function makeTrail(pts: Float32Array, us: Float32Array, colour: number, reach: number): THREE.Line<THREE.BufferGeometry, THREE.ShaderMaterial> {
-  const geom = new THREE.BufferGeometry();
-  geom.setAttribute('position', new THREE.BufferAttribute(pts, 3));
-  geom.setAttribute('u', new THREE.BufferAttribute(us, 1));
-  const line = new THREE.Line(geom, orbitTrailMaterial(colour));
-  line.material.uniforms.reach.value = reach;
-  line.frustumCulled = false;
-  return line;
-}
-function removeTrail(line: THREE.Line): void {
-  line.removeFromParent();
-  line.geometry.dispose();
-  (line.material as THREE.Material).dispose();
-}
-
 // Every geometry, material and texture (a map, or one in a shader's
 // uniforms) under an object.
 function disposeTree(root: THREE.Object3D): void {
@@ -274,34 +169,28 @@ function sunwardView(r: readonly number[], phase: number, lift: number): { az: n
   return { az: Math.atan2(-r[1], -r[0]) + phase, el: Math.max(-1.3, Math.min(1.3, Math.asin(-r[2] / d) + lift)) };
 }
 
+// One frame's figures, worked out once and handed to the layers.
+interface FrameContext {
+  now: number; dtReal: number; tMs: number; date: Date; crafts: CraftView[];
+  cam: Vec3; offset: Vec3; upGoal: Vec3; pivot: Vec3; dist: number;   // the camera (km), its offset from its pivot, its up's goal
+  sunPos: THREE.Vector3;                // the Sun's render position
+  inv: number;                          // 1 / the exposure: the display level
+  focus: BodyKey | null;                // the body the guides and fields are drawn for (none on a craft or a barycentre)
+  system: BodyKey | null;               // the focus's planet's system (none on a craft)
+}
+
 export class OrreryScene {
   readonly renderer: THREE.WebGLRenderer;
   private scene = new THREE.Scene();
   private camera: THREE.PerspectiveCamera;
   private meshes = new Map<BodyKey, THREE.Mesh>();
-  private orbits = new Map<BodyKey, OrbitLine>();
-  private moonTablesSeen = -1;
-  private nearOrbits = new Map<BodyKey, NearOrbit>();
-  private labels = new Map<BodyKey, HTMLDivElement>();
-  private baryLabels = new Map<BaryKey, HTMLDivElement>();
-  // The labels' ranks (DESIGN.md, Labels in the sky): the focus and the
-  // body pointed at (its label, or its rail row: setHover) at full
-  // strength, the focus's parent and moons next, the rest lighter.
-  private hoverKey: FocusKey | null = null;
-  private nearFor: FocusKey | null = null;
-  private near = new Set<FocusKey>();
-  // A label's box, estimated from its name: Michroma's capitals with their
-  // tracking advance about 1 em; the size is the sky labels' (--t-sky),
-  // read again at each resize (a TYPE step resizes).
-  private skyPx = 11;
+  private orbitLines: OrbitLines;
+  private labels: BodyLabels;
   private baryPos = new Map<BaryKey, THREE.Vector3>(BARYS.map((b) => [b.key, new THREE.Vector3()]));
   private ssbLinePos = new THREE.Vector3();
-  refFrame: Frame = 'sun';
   private materials = new Map<BodyKey, THREE.ShaderMaterial>();
-  // The bodies that can shadow each body (its parent, its moons, its
-  // sibling moons); the four whose penumbra reaches it are picked each frame.
-  private occluderKeys = new Map<BodyKey, BodyKey[]>();
-  private occPick: { key: BodyKey; score: number }[] = [];
+  // The bodies' sunlight and shadows (lighting.ts).
+  private lighting = new Lighting(this.meshes, this.materials);
   private manifest: Manifest | null = null;
   private surfaces: SurfaceLoader;
   private uploader: TextureUploader;
@@ -672,7 +561,7 @@ export class OrreryScene {
     this.renderer.setPixelRatio(dpr);
     this.post = new HdrPipeline(dpr < 1.5, this.glare);
     // ?scale=fixed keeps the full ratio (for measuring the raw cost).
-    this.scale = new RenderScale(dpr, new URLSearchParams(location.search).get('scale') === 'fixed');
+    this.scale = new RenderScale(dpr, QUERY.get('scale') === 'fixed');
     this.renderer.toneMapping = TONE_MAPPING;
     this.renderer.setClearColor(0x000000, 1);
     // A text alternative for the drawing (WCAG 1.1.1): what it is, and where
@@ -700,11 +589,6 @@ export class OrreryScene {
         const m = makeBodyMaterial(b.colour, b.geometricAlbedo ?? 0.3, AIRLESS.has(b.key));
         this.materials.set(b.key, m);
         material = m;
-        // A body can be shadowed by its parent (not the Sun), its moons and
-        // its sibling moons (the moons' mutual eclipses).
-        const occ = BODIES.filter((o) => o.parent === b.key || (b.parent && b.parent !== 'sun' && o.parent === b.parent && o.key !== b.key)).map((o) => o.key);
-        if (b.parent && b.parent !== 'sun') occ.unshift(b.parent);
-        this.occluderKeys.set(b.key, occ);
       }
       const mesh = new THREE.Mesh(sphere, material);
       const [ra, rb, rc] = b.radiiKm;
@@ -713,10 +597,9 @@ export class OrreryScene {
       if (b.key === 'sun') mesh.add(makeCorona(SUN_RADIUS_KM / UNIT_KM));
       this.scene.add(mesh);
       this.meshes.set(b.key, mesh);
-      this.labels.set(b.key, this.makeLabel(b.key, b.name));
     }
-    // Barycentres: a marker and label, no body.
-    for (const b of BARYS) this.baryLabels.set(b.key, this.makeLabel(b.key, b.short, 'bary'));
+    // Each body's marker and name, and the barycentres' (labels.ts).
+    this.labels = new BodyLabels(overlay, (key) => this.focusOn(key));
 
     // Atmospheres: a scattering shell, and the same medium on the surface's
     // sunlight.
@@ -731,6 +614,7 @@ export class OrreryScene {
     // The light the Earth's air bends into its shadow (lunar eclipses).
     setUmbraTable(this.materials.values(), umbraTable(EARTH_ATMOSPHERE, BODY_BY_KEY.earth.radiusKm), BODY_BY_KEY.earth.radiusKm);
 
+    this.orbitLines = new OrbitLines(this.scene);
     this.uploader = new TextureUploader(this.renderer);
     this.surfaces = new SurfaceLoader(this.uploader);
     this.dailyEarth.uploader = this.uploader;
@@ -763,7 +647,7 @@ export class OrreryScene {
           this.scene.add(this.rings);
           // On Saturn, and on its moons when they pass through the rings' shadow.
           for (const b of BODIES) if (b.key === 'saturn' || b.parent === 'saturn') applyRingShadow(this.materials.get(b.key)!, tex, profile.innerKm / UNIT_KM, outerKm / UNIT_KM);
-          this.ringOuterKm.saturn = outerKm;
+          this.lighting.ringOuterKm.saturn = outerKm;
         });
       }
       const addRings = (key: BodyKey, sys: { mesh: THREE.Mesh; update: (f: RingFrame) => void }) => {
@@ -819,9 +703,9 @@ export class OrreryScene {
     // The Sun's pole, and its body-fixed (Carrington) axes as a render ->
     // body rotation for its field lines (each layer copies them).
     const sunAxes = [new THREE.Vector3(), new THREE.Vector3(), new THREE.Vector3()], sunToBody = new THREE.Matrix3();
-    this.guides = new GuideLayer(this.scene, this.overlay, toRender, (date) => this.bodyAxesRender('sun', date, sunAxes)[2]);
+    this.guides = new GuideLayer(this.scene, this.overlay, toRender, (date) => this.lighting.bodyAxesRender('sun', date, sunAxes)[2]);
     this.magnetic = new MagneticLayer(this.scene, this.overlay, import.meta.env.BASE_URL, (date) => {
-      const [X, Y, Z] = this.bodyAxesRender('sun', date, sunAxes);
+      const [X, Y, Z] = this.lighting.bodyAxesRender('sun', date, sunAxes);
       return sunToBody.set(X.x, X.y, X.z, Y.x, Y.y, Y.z, Z.x, Z.y, Z.z);
     });
     this.smallBodies.onPick = (pdes) => this.focusOnSmall(pdes);
@@ -848,7 +732,7 @@ export class OrreryScene {
     this.attachControls();
     // ?debug exposes the scene as window.orrery, for the frame-time harness
     // (docs/performance.md#measuring) and for poking at it from the console.
-    if (new URLSearchParams(location.search).has('debug')) (window as unknown as { orrery: OrreryScene }).orrery = this;
+    if (QUERY.has('debug')) (window as unknown as { orrery: OrreryScene }).orrery = this;
     this.resizeObserver = new ResizeObserver(() => this.resize());
     this.resizeObserver.observe(container);
     this.applyScale();
@@ -871,16 +755,6 @@ export class OrreryScene {
       resetStars(this.stars);
       void this.surfaces.load(m.stars.map, true).then((tex) => { mat.uniforms.starMap.value = tex; }).catch(() => {});
     }
-  }
-
-  private makeLabel(key: FocusKey, name: string, kind = ''): HTMLDivElement {
-    const el = document.createElement('div');
-    el.className = `body-marker${kind ? ` ${kind}` : ''}`;
-    if (isBary(key)) el.title = BARY_BY_KEY[key].name;
-    el.innerHTML = `<span class="dot"></span><span class="name">${name}</span>`;
-    el.addEventListener('click', () => this.focusOn(key));
-    this.overlay.appendChild(el);
-    return el;
   }
 
   // Follow a craft: fly to it, or (immediate) start there.
@@ -908,22 +782,7 @@ export class OrreryScene {
 
   // The body a rail row or a label is pointed at, or null: its label is
   // drawn at full strength, over the rest.
-  setHover(key: FocusKey | null): void { this.hoverKey = key; }
-
-  // The focus's own: its parent, its moons and its barycentre; a
-  // barycentre's are its body's, and the body itself.
-  private nearOf(focus: FocusKey): Set<FocusKey> {
-    if (this.nearFor === focus) return this.near;
-    const centre: BodyKey = isBary(focus) ? BARY_BY_KEY[focus].of : focus;
-    const near = new Set<FocusKey>();
-    if (centre !== focus) near.add(centre);
-    const parent = BODY_BY_KEY[centre].parent;
-    if (parent) near.add(parent);
-    for (const b of BODIES) if (b.parent === centre) near.add(b.key);
-    for (const b of BARYS) if (b.of === centre && b.key !== focus) near.add(b.key);
-    this.nearFor = focus;
-    return this.near = near;
-  }
+  setHover(key: FocusKey | null): void { this.labels.setHover(key); }
 
   // Stop a flight where it is (Escape).
   stopFlight(): void { this.rig.interrupt(); }
@@ -1005,38 +864,6 @@ export class OrreryScene {
     return this.states[key];
   }
 
-  // The orbit line nearest a click (client px), within ORBIT_PICK_PX of
-  // it: each drawn line's vertices projected as the last frame drew them,
-  // and the distance to each segment on screen. The Sun's path about the
-  // SSB is left out.
-  private pickOrbit(clientX: number, clientY: number): BodyKey | null {
-    const box = this.renderer.domElement.getBoundingClientRect();
-    const x = clientX - box.left, y = clientY - box.top, w = box.width, h = box.height;
-    const a = new THREE.Vector3();
-    let best: BodyKey | null = null, bestD = ORBIT_PICK_PX;
-    const lines: [BodyKey, THREE.Line][] = [...[...this.orbits].map(([k, o]): [BodyKey, THREE.Line] => [k, o.line]), ...[...this.nearOrbits].map(([k, n]): [BodyKey, THREE.Line] => [k, n.line])];
-    const toScreen = (v: THREE.Vector3, m: THREE.Matrix4) => {
-      v.applyMatrix4(m).project(this.camera);
-      return v.z > 1 || v.z < -1 ? null : [((v.x + 1) / 2) * w, ((1 - v.y) / 2) * h] as const;
-    };
-    for (const [key, line] of lines) {
-      if (key === 'sun' || !line.visible) continue;
-      const pos = line.geometry.getAttribute('position') as THREE.BufferAttribute;
-      let prev: readonly [number, number] | null = null;
-      for (let i = 0; i < pos.count; i++) {
-        const p = toScreen(a.fromBufferAttribute(pos, i), line.matrixWorld);
-        if (p && prev) {
-          const dx = p[0] - prev[0], dy = p[1] - prev[1], l2 = dx * dx + dy * dy;
-          const t = l2 > 0 ? Math.max(0, Math.min(1, ((x - prev[0]) * dx + (y - prev[1]) * dy) / l2)) : 0;
-          const d = Math.hypot(prev[0] + t * dx - x, prev[1] + t * dy - y);
-          if (d < bestD) { bestD = d; best = key; }
-        }
-        prev = p;
-      }
-    }
-    return best;
-  }
-
   // Whether a body's disc covers a direction seen from the camera (render
   // axes): a star or a constellation's name behind a planet cannot be picked.
   private behindDisc(d: THREE.Vector3): boolean {
@@ -1083,80 +910,26 @@ export class OrreryScene {
 
   private attachControls(): void {
     this.overlay.addEventListener('click', this.onOverlayClick);
-    const el = this.renderer.domElement;
-    // A drag turns the camera about its pivot; a right-drag, a middle-drag
-    // or a Shift-drag pans it, moving the pivot off the body
-    // (docs/frontend/camera.md#panning). On touch, one finger turns and two
-    // pan (their midpoint) and pinch-zoom (their spread); lifting one goes
-    // back to turning from where the other is, so the view does not jump.
-    const down = new Map<number, { x: number; y: number }>();
-    let mode: 'turn' | 'pan' = 'turn';
-    let lx = 0, ly = 0, spread = 0;
-    // A press that does not move (a click) goes to the journey: a burn
-    // node on the arc under it, or the selection cleared.
-    let sx = 0, sy = 0, travel = 0, button = 0;
-    const mid = () => {
-      let x = 0, y = 0;
-      for (const p of down.values()) { x += p.x; y += p.y; }
-      return [x / down.size, y / down.size];
-    };
-    const gap = () => { const [a, b] = [...down.values()]; return Math.hypot(a.x - b.x, a.y - b.y); };
-    el.addEventListener('pointerdown', (e) => {
-      if (down.size >= 2) return;                 // a third finger: ignored
-      down.set(e.pointerId, { x: e.clientX, y: e.clientY });
-      el.setPointerCapture(e.pointerId);
-      this.sky.hover(null);             // the tag goes while pressed; the next move brings it back
-      if (down.size === 1) {
-        mode = e.button === 2 || e.button === 1 || e.shiftKey ? 'pan' : 'turn';
-        [lx, ly] = [e.clientX, e.clientY]; sx = lx; sy = ly; travel = 0; button = e.button;
-      } else {
-        mode = 'pan';
-        [lx, ly] = mid(); spread = gap(); travel = Infinity;   // a two-finger touch is never a click
-      }
+    attachPointer(this.renderer.domElement, {
+      turn: (dAz, dEl) => this.rig.rotate(dAz, dEl),
+      pan: (dx, dy) => this.panPixels(dx, dy),
+      zoom: (factor) => this.zoomBy(factor),
+      click: (x, y, touch) => this.pickAt(x, y, touch),
+      hover: (at) => this.sky.hover(at),
+      recentre: () => this.recentre(),
     });
-    const end = (e: PointerEvent) => {
-      if (!down.has(e.pointerId)) return;
-      down.delete(e.pointerId);
-      if (el.hasPointerCapture(e.pointerId)) el.releasePointerCapture(e.pointerId);
-      if (down.size === 1) { [lx, ly] = mid(); mode = 'turn'; return; }   // one finger left: it turns
-      if (e.type === 'pointerup' && travel < 4 && button === 0 && !this.journeyLayer.click(sx, sy)) {
-        const key = this.pickOrbit(sx, sy);
-        if (key) this.onOrbitPick(key);
-        else {
-          const box = el.getBoundingClientRect();
-          this.sky.onPick(this.sky.pickAt(sx - box.left, sy - box.top, this.camera, box.width, box.height, e.pointerType === 'touch'));
-        }
-      }
-    };
-    el.addEventListener('pointerup', end);
-    el.addEventListener('pointercancel', end);
-    el.addEventListener('pointerleave', () => this.sky.hover(null));
-    el.addEventListener('pointermove', (e) => {
-      const p = down.get(e.pointerId);
-      if (!p) {
-        const box = el.getBoundingClientRect();
-        this.sky.hover({ x: e.clientX - box.left, y: e.clientY - box.top, touch: e.pointerType === 'touch' });
-        return;
-      }
-      this.sky.hover(null);
-      p.x = e.clientX; p.y = e.clientY;
-      const [x, y] = mid();
-      if (down.size === 1) travel = Math.max(travel, Math.hypot(x - sx, y - sy));
-      if (mode === 'pan') this.panPixels(x - lx, y - ly);
-      else this.rig.rotate(-(x - lx) * 0.005, (y - ly) * 0.005);
-      if (down.size === 2) {
-        const g = gap();
-        if (spread > 0 && g > 0) this.zoomBy(spread / g);
-        spread = g;
-      }
-      lx = x; ly = y;
-    });
-    // The right button pans, so its menu is not wanted over the sky.
-    el.addEventListener('contextmenu', (e) => e.preventDefault());
-    // A double-click on the sky puts the pivot back on the body.
-    el.addEventListener('dblclick', () => this.recentre());
     this.container.addEventListener('wheel', this.onWheel, { passive: false });
     window.addEventListener('keydown', this.onKey);
+  }
+
+  // A click on the sky (client px): a journey's burn node under it (or the
+  // journey's selection cleared), else an orbit line, else a star or none.
+  private pickAt(clientX: number, clientY: number, touch: boolean): void {
+    if (this.journeyLayer.click(clientX, clientY)) return;
+    const box = this.renderer.domElement.getBoundingClientRect();
+    const key = this.orbitLines.pick(clientX - box.left, clientY - box.top, box.width, box.height, this.camera);
+    if (key) this.onOrbitPick(key);
+    else this.sky.onPick(this.sky.pickAt(clientX - box.left, clientY - box.top, this.camera, box.width, box.height, touch));
   }
 
   // Pan by a drag of (dx, dy) CSS pixels: the sky moves with the pointer,
@@ -1177,13 +950,13 @@ export class OrreryScene {
   // it was lifted off the ground).
   private camDist = 1.6e9;
 
-  // Back onto the focus after a pan (a double-click, C, or the view plate's key).
   // A step of the view from a key or the view plate's pad, so turning and
   // zooming need no drag, wheel or pinch (WCAG 2.1.1, 2.5.1, 2.5.7):
   // turn by radians (as a drag would), or zoom by a factor (as the wheel).
   turn(dAz: number, dEl: number): void { this.rig.rotate(dAz, dEl); }
   zoomStep(factor: number): void { this.zoomBy(factor); }
 
+  // Back onto the focus after a pan (a double-click, C, or the view plate's key).
   recentre(): void {
     this.rig.recentre();
     this.notifyPan();
@@ -1209,9 +982,7 @@ export class OrreryScene {
   // the whole sky, labels included (they sit over the canvas).
   private onWheel = (e: WheelEvent): void => {
     e.preventDefault();
-    // Lines are 3 % of a page; pixels as they come.
-    const dy = e.deltaMode === 1 ? e.deltaY * 33 : e.deltaMode === 2 ? e.deltaY * 800 : e.deltaY;
-    this.zoomBy(Math.exp(dy * 0.0015));
+    this.zoomBy(wheelZoom(e));
   };
 
   // Zoom by a factor (the wheel, a pinch), within the target's limits, and
@@ -1249,7 +1020,7 @@ export class OrreryScene {
     if (!w || !h) return;
     // The overlay fills the sky (inset 0), so its label layers share the size.
     this.view.set(w, h);
-    this.skyPx = parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--t-sky')) || 11;
+    this.labels.measure();
     this.renderer.setSize(w, h, false);
     this.renderer.getDrawingBufferSize(this.buffer);
     this.post.setSize(this.buffer.x, this.buffer.y, this.renderer.getPixelRatio());
@@ -1292,28 +1063,6 @@ export class OrreryScene {
     this.camera.updateProjectionMatrix();
   }
 
-  // Sample a body's orbit about its origin (its parent, or the SSB) from
-  // the ephemeris, centred on t.
-  private sampleOrbit(key: BodyKey, tMs: number): THREE.Line | null {
-    const b = BODY_BY_KEY[key];
-    const days = orbitDays(key, this.refFrame);
-    if (!orbitOrigin(key, this.refFrame) || !days) return null;
-    const pts = new Float32Array((ORBIT_SAMPLES + 1) * 3);
-    const us = new Float32Array(ORBIT_SAMPLES + 1);
-    const span = days * 86400e3;
-    for (let i = 0; i <= ORBIT_SAMPLES; i++) {
-      const d = new Date(tMs - span / 2 + (span * i) / ORBIT_SAMPLES);
-      toRender(relativePosition(key, d, this.refFrame), this.tmp);
-      pts.set([this.tmp.x, this.tmp.y, this.tmp.z], i * 3);
-      us[i] = i / ORBIT_SAMPLES - 0.5;          // time offset from the centre, in periods
-    }
-    return makeTrail(pts, us, b.colour, reachOf(pts));     // fades close in (orbitTrail.ts)
-  }
-
-  // The fine stretches: the focused body's, and its planet's when it is a
-  // moon (the planet's orbit passes the camera too). Each is resampled when
-  // its body has moved a fifth of the way to its edge, or its coarse line
-  // is resampled (the trail's offsets count from that line's centre).
   // The camera moved out of any body it is inside (surfaceClamp.js), or null.
   private aboveGround(cam: Vec3, date: Date): Vec3 | null {
     for (const b of BODIES) {
@@ -1329,91 +1078,9 @@ export class OrreryScene {
     return null;
   }
 
-  private updateNearOrbits(tMs: number): void {
-    const want = new Set<BodyKey>();
-    const drawn = (k: BodyKey) => !!orbitOrigin(k, this.refFrame) && !!orbitDays(k, this.refFrame);
-    if (this.focusCraftId === null && !isBary(this.focus)) {
-      const f = BODY_BY_KEY[this.focus as BodyKey];
-      if (drawn(f.key)) want.add(f.key);
-      if (f.parent && isPlanetMoon(f.key) && drawn(f.parent)) want.add(f.parent);
-    }
-    for (const k of [...this.nearOrbits.keys()]) if (!want.has(k)) this.dropNearOrbit(k);
-    for (const key of want) {
-      const b = BODY_BY_KEY[key], o = this.orbits.get(key), frame = this.refFrame;
-      if (!o) continue;
-      // The coarse line's span (a period, or the Sun's drawn path about the
-      // SSB): its trail offsets count in it.
-      const period = orbitDays(key, frame)! * 86400e3, half = NEAR_HALF * period, n = this.nearOrbits.get(key);
-      if (n && n.epochMs === o.epochMs && n.frame === frame && Math.abs(tMs - n.centreMs) < 0.2 * half) continue;
-      if (n) this.dropNearOrbit(key);
-      const centreKm = relativePosition(key, new Date(tMs), frame);
-      const pts = new Float32Array((NEAR_SAMPLES + 1) * 3), us = new Float32Array(NEAR_SAMPLES + 1);
-      for (let i = 0; i <= NEAR_SAMPLES; i++) {
-        const t = tMs - half + (2 * half * i) / NEAR_SAMPLES;
-        toRender(sub(relativePosition(key, new Date(t), frame), centreKm), this.tmp);
-        pts.set([this.tmp.x, this.tmp.y, this.tmp.z], i * 3);
-        us[i] = (t - o.epochMs) / period;
-      }
-      const line = makeTrail(pts, us, b.colour, (o.line.material as THREE.ShaderMaterial).uniforms.reach.value);
-      this.scene.add(line);
-      this.nearOrbits.set(key, { key, line, centreMs: tMs, centreKm, epochMs: o.epochMs, frame });
-      // The coarse line leaves this stretch to it.
-      (o.line.material as THREE.ShaderMaterial).uniforms.gap.value.set((tMs - o.epochMs) / period, NEAR_HALF);
-    }
-  }
-
-  private dropNearOrbit(key: BodyKey): void {
-    const n = this.nearOrbits.get(key);
-    if (!n) return;
-    removeTrail(n.line);
-    const o = this.orbits.get(key);
-    if (o) (o.line.material as THREE.ShaderMaterial).uniforms.gap.value.set(0, -1);
-    this.nearOrbits.delete(key);
-  }
-
-  private updateOrbits(tMs: number, now: number): void {
-    const start = performance.now();
-    // A year of the moons' tables has arrived: their lines are redrawn
-    // from it (they were drawn from the mean elements).
-    if (moonTablesVersion() !== this.moonTablesSeen) {
-      this.moonTablesSeen = moonTablesVersion();
-      for (const [key, o] of this.orbits) if (isPlanetMoon(key)) { o.epochMs = NaN; o.sampledAt = -Infinity; }
-    }
-    for (const b of BODIES) {
-      const days = orbitDays(b.key, this.refFrame);
-      if (!orbitOrigin(b.key, this.refFrame) || !days) continue;
-      const o = this.orbits.get(b.key);
-      const period = days * 86400e3;
-      // Resample when the sim has moved 5 % of a period (the orbit precesses
-      // and the drawn span should stay centred), at most twice a second per
-      // line and for at most 2 ms a frame (a planet's line costs about 3 ms,
-      // a moon's a tenth of that), so time warp does not stall a frame.
-      if (o && (Math.abs(tMs - o.epochMs) < 0.05 * period || now - o.sampledAt < 500)) continue;
-      const line = this.sampleOrbit(b.key, tMs);
-      if (!line) continue;
-      if (o) {
-        this.dropNearOrbit(b.key);
-        removeTrail(o.line);
-      }
-      this.scene.add(line);
-      this.orbits.set(b.key, { line, epochMs: tMs, sampledAt: now });
-      if (performance.now() - start > 2) return;
-    }
-  }
-
-  // Give orbits and distances about the Sun's centre or the SSB: the
-  // lines about the one change (the moons' stay about their planets).
-  setFrame(frame: Frame): void {
-    if (frame === this.refFrame) return;
-    this.refFrame = frame;
-    for (const b of BODIES) {
-      if (b.parent !== 'sun' && b.key !== 'sun') continue;
-      const o = this.orbits.get(b.key);
-      if (!o) continue;
-      removeTrail(o.line);
-      this.orbits.delete(b.key);
-    }
-  }
+  // Give orbits and distances about the Sun's centre or the SSB (orbitLines.ts).
+  setFrame(frame: Frame): void { this.orbitLines.setFrame(frame); }
+  get refFrame(): Frame { return this.orbitLines.frame; }
 
   private frame = (now: number): void => {
     this.raf = requestAnimationFrame(this.frame);
@@ -1429,6 +1096,29 @@ export class OrreryScene {
     }
     this.uploader.step();
     const dtReal = Math.min(0.1, Math.max(0, (now - this.lastFrame) / 1000));
+    this.stepView(now, dtReal);
+    this.clock.tick((now - this.lastFrame) / 1000);
+    this.lastFrame = now;
+    const tMs = this.clock.snapshot.timeMs;
+    const date = new Date(tMs);
+    this.onFrame(tMs, this.clock.snapshot.jumps);
+    const crafts = this.craftSource();
+    this.lastCrafts = crafts;
+    this.updateStates(tMs, date);
+    this.orbitLines.update(tMs, now, this.focusCraftId === null && !isBary(this.focus) ? this.focus as BodyKey : null);
+    const pose = this.cameraPose(dtReal, tMs, date);
+    const sunPos = this.positionBodies(pose.cam, tMs, date);
+    this.updateLayers({
+      ...pose, now, dtReal, tMs, date, crafts, sunPos, inv: 1 / this.renderer.toneMappingExposure,
+      // A barycentre has no surface, axis or pulls of its own: no focus for the guides.
+      focus: this.focusCraftId === null && !isBary(this.focus) ? this.focus as BodyKey : null,
+      system: this.focusCraftId === null ? systemOf(this.focus) : null,
+    });
+  };
+
+  // The render scale's step (when frames run long or short again) and the
+  // view's centre easing towards the panels' insets.
+  private stepView(now: number, dtReal: number): void {
     const ratio = this.scale.frame(now, now - this.lastFrame);
     if (ratio !== null) { this.renderer.setPixelRatio(ratio); this.resize(); }
     if (this.inset !== this.insetGoal || this.insetBottom !== this.insetBottomGoal) {
@@ -1438,14 +1128,11 @@ export class OrreryScene {
       this.insetBottom = ease(this.insetBottom, this.insetBottomGoal);
       this.applyInset();
     }
-    this.clock.tick((now - this.lastFrame) / 1000);
-    this.lastFrame = now;
-    const tMs = this.clock.snapshot.timeMs;
-    const date = new Date(tMs);
-    this.onFrame(tMs, this.clock.snapshot.jumps);
-    const crafts = this.craftSource();
-    this.lastCrafts = crafts;
+  }
 
+  // Every body's and barycentre's state now (heliocentric ecliptic km),
+  // and the Earth's clouds and Mars's dust for the time.
+  private updateStates(tMs: number, date: Date): void {
     for (const b of BODIES) {
       if (isPlanetMoon(b.key)) continue;                // with its planet
       if (SYSTEMS.has(b.key)) Object.assign(this.states, systemStates(b.key, date));
@@ -1459,9 +1146,13 @@ export class OrreryScene {
     if (this.earthResolved && this.earthMapsIn) this.dailyEarth.update(tMs, this.clock.snapshot.playing ? this.clock.snapshot.rate : 0);
     // Mars's dust for the sol (7 kB a sol), once its maps are in.
     if (this.marsMapsIn) this.marsDust.update(tMs, this.clock.snapshot.playing ? this.clock.snapshot.rate : 0);
-    this.updateOrbits(tMs, now);
-    this.updateNearOrbits(tMs);
+  }
 
+  // The camera now (heliocentric ecliptic km): its pivot (cameraRig.ts),
+  // its offset from it (in a landing site's own frame there) and the up it
+  // eases to, kept above the ground; the near plane, and the moons' tables
+  // for the systems in view.
+  private cameraPose(dtReal: number, tMs: number, date: Date): { cam: Vec3; offset: Vec3; upGoal: Vec3; pivot: Vec3; dist: number } {
     // A kept view on a named small body, once the named ones have loaded
     // (restoreView); given up after 30 s, or when the user has chosen
     // something else meanwhile.
@@ -1513,7 +1204,6 @@ export class OrreryScene {
       const { az, el, dist } = this.rig, ce = Math.cos(el);
       offset = [dist * ce * Math.cos(az), dist * ce * Math.sin(az), dist * Math.sin(el)];
     }
-    const { dist } = this.rig;
     let cam = add(f, offset);
     // Turning about a craft near the ground can take the camera under it:
     // it is kept 5 m above the surface, still looking at the pivot.
@@ -1528,42 +1218,37 @@ export class OrreryScene {
         wantMoonTables(p, ttSeconds(tMs), MOON_LINE_DAYS[p]);
       }
     }
+    return { cam, offset, upGoal, pivot: f, dist: this.rig.dist };
+  }
 
+  // Every body, barycentre and orbit line at its render position about the
+  // camera, lit; returns the Sun's.
+  private positionBodies(cam: Vec3, tMs: number, date: Date): THREE.Vector3 {
     for (const b of BODIES) {
       toRender(sub(this.states[b.key].r, cam), this.meshes.get(b.key)!.position);
     }
     for (const b of BARYS) toRender(sub(this.states[b.key].r, cam), this.baryPos.get(b.key)!);
-    if (this.refFrame === 'ssb') toRender(sub(ssbForLines(date), cam), this.ssbLinePos);
+    if (this.orbitLines.frame === 'ssb') toRender(sub(ssbForLines(date), cam), this.ssbLinePos);
     const sunPos = this.meshes.get('sun')!.position;
     this.updateLighting(sunPos, cam, date);
-    for (const b of BODIES) {
-      const o = this.orbits.get(b.key);
-      const origin = orbitOrigin(b.key, this.refFrame), days = orbitDays(b.key, this.refFrame);
-      if (o && origin && days) {
-        o.line.position.copy(origin === 'ssb' ? this.ssbLinePos : this.meshes.get(origin)!.position);
-        (o.line.material as THREE.ShaderMaterial).uniforms.now.value = (tMs - o.epochMs) / (days * 86400e3);
-      }
-    }
-    for (const n of this.nearOrbits.values()) {
-      const origin = orbitOrigin(n.key, n.frame);
-      if (!origin || !this.orbits.get(n.key)) continue;
-      n.line.position.copy(origin === 'ssb' ? this.ssbLinePos : this.meshes.get(origin)!.position).add(toRender(n.centreKm, this.tmp));
-      const m = n.line.material as THREE.ShaderMaterial, c = this.orbits.get(n.key)!.line.material as THREE.ShaderMaterial;
-      m.uniforms.now.value = c.uniforms.now.value;
-      n.line.visible = this.orbits.get(n.key)!.line.visible;
-    }
+    this.orbitLines.place(tMs, this.meshes, this.ssbLinePos);
+    return sunPos;
+  }
 
+  // The camera turned, and every layer drawn and labelled for the frame.
+  private updateLayers(f: FrameContext): void {
+    const { tMs, date, now, dtReal, cam, crafts, sunPos, inv } = f;
     this.pxScale = pxPerRad(this.camera.fov, this.view.h);
     this.craftLayer.setView(this.pxScale);
     const probe = this.focusProbe !== null ? this.spacecraft.modelPose(tMs) : null;
     this.craftLayer.place(crafts, cam, UNIT_KM, { sunEcl: this.states.sun.r as Vec3, earthEcl: this.states.earth.r as Vec3 }, probe ? [probe] : []);
     this.spacecraft.modelled = probe !== null && this.craftLayer.shownKey(probe.key);
     const journey = this.journeySource();
-    this.journeyLayer.place(journey, this.journeyCentral, cam, UNIT_KM, dist);
+    this.journeyLayer.place(journey, this.journeyCentral, cam, UNIT_KM, f.dist);
 
-    this.easeUp(upGoal, offset, dtReal);
+    this.easeUp(f.upGoal, f.offset, dtReal);
     this.camera.up.copy(this.viewUp);
-    this.camera.lookAt(toRender([-offset[0], -offset[1], -offset[2]], this.tmp));
+    this.camera.lookAt(toRender([-f.offset[0], -f.offset[1], -f.offset[2]], this.tmp));
     this.camera.updateMatrixWorld();
     this.updateGlare(sunPos, cam, now);
     this.updateAdaptation(dtReal, sunPos);
@@ -1580,40 +1265,37 @@ export class OrreryScene {
       setStarTwinkle(this.starPoints, hKm < 30 ? hKm : null, hKm < 30 ? up : null,
         now / 1000, this.reduceMotion.matches);
     }
-    this.smallBodies.update(tMs, cam, 1 / this.renderer.toneMappingExposure, this.adapt);
-    this.irregulars.update(tMs, cam, (p: IrregularPlanet) => this.states[p].r, 1 / this.renderer.toneMappingExposure,
-      this.focusCraftId === null ? systemOf(this.focus) : null);
+    this.smallBodies.update(tMs, cam, inv, this.adapt);
+    this.irregulars.update(tMs, cam, (p: IrregularPlanet) => this.states[p].r, inv, f.system);
     // A focused asteroid, comet or irregular moon in a body's shadow.
     for (const fm of [this.smallBodies.focusSphere, this.irregulars.focusSphere]) {
-      if (fm) this.shadowOn(fm.material as THREE.ShaderMaterial, fm.position, Math.max(fm.scale.x, fm.scale.y, fm.scale.z), this.meshes.get('sun')!.position);
+      if (fm) this.lighting.shadowOn(fm.material as THREE.ShaderMaterial, fm.position, Math.max(fm.scale.x, fm.scale.y, fm.scale.z), this.meshes.get('sun')!.position);
     }
     this.satellites.setView(this.pxScale);
     this.satellites.craftLit = this.craftLayer.modelsLit;
-    this.satellites.update(tMs, cam, this.states.earth.r, 1 / this.renderer.toneMappingExposure, this.adapt, this.states.moon.r);
-    this.groundTrack.update(tMs, this.meshes.get('earth'), 1 / this.renderer.toneMappingExposure);
-    this.spacecraft.update(tMs, cam, 1 / this.renderer.toneMappingExposure);
+    this.satellites.update(tMs, cam, this.states.earth.r, inv, this.adapt, this.states.moon.r);
+    this.groundTrack.update(tMs, this.meshes.get('earth'), inv);
+    this.spacecraft.update(tMs, cam, inv);
     this.guides.update({ camera: this.camera, states: this.states, cam, meshes: this.meshes, materials: this.materials,
-      // A barycentre has no surface, axis or pulls of its own: no focus for the guides.
-      focus: this.focusCraftId === null && !isBary(this.focus) ? this.focus : null, width: this.view.w, height: this.view.h,
-      level: 1 / this.renderer.toneMappingExposure, date, pivot: f });
+      focus: f.focus, width: this.view.w, height: this.view.h, level: inv, date, pivot: f.pivot });
     this.guides.render(this.renderer);
     this.magnetic.update({ camera: this.camera, meshes: this.meshes, materials: this.materials,
-      focus: this.focusCraftId === null && !isBary(this.focus) ? this.focus : null, width: this.view.w, height: this.view.h,
-      level: 1 / this.renderer.toneMappingExposure, date, running: this.clock.snapshot.playing });
+      focus: f.focus, width: this.view.w, height: this.view.h, level: inv, date, running: this.clock.snapshot.playing });
 
     this.smallBodies.renderHaze(this.renderer, this.camera);
     // Each atmosphere's view table, from where the camera is now.
     for (const shell of this.atmospheres.values()) renderViewTable(this.renderer, shell, this.camera, shell.position, shell.userData.sunDir, UNIT_KM);
     this.surfacePatch.update(SurfacePatch.nearest(this.meshes, (k) => k === 'sun'));
-    this.sky.update(this.camera, this.view.w, this.view.h, 1 / this.renderer.toneMappingExposure, this.adapt);
+    this.sky.update(this.camera, this.view.w, this.view.h, inv, this.adapt);
     this.post.render(this.renderer, this.scene, this.camera);
-    this.placeLabels();
+    this.labels.place({ meshes: this.meshes, baryPos: this.baryPos, camera: this.camera, w: this.view.w, h: this.view.h, pxPerRad: this.pxScale, focus: this.focus, onBody: this.target === null });
+    this.requestVisibleSurfaces();
     const { w, h } = this.view;
     this.craftLayer.label(crafts, cam, UNIT_KM, this.camera, w, h);
     this.spacecraft.label(this.camera, w, h);
     this.sites.update(cam, (b) => (this.states[b as BodyKey]?.r as Vec3 | undefined) ?? null, this.sitePlace, this.camera, w, h);
     this.journeyLayer.label(this.journeyCentral, cam, UNIT_KM, this.camera, w, h);
-  };
+  }
 
   // Turn the camera's up towards `goal` (ecliptic): at once with reduced
   // motion, else over about a quarter second. Opposite ups (from ecliptic
@@ -1684,151 +1366,11 @@ export class OrreryScene {
     if (this.stars) (this.stars.material as THREE.ShaderMaterial).uniforms.visibility.value = this.adapt;
   }
 
-  // The (up to four) bodies whose shadow reaches a body now: each candidate
-  // between it and the Sun whose penumbra there, plus the body's radius,
-  // reaches the body's centre (off / reach under 1). With more than four
-  // (Saturn near equinox, its small moons in a row), the largest and most
-  // central first: by the caster's radius times 1 - off / reach, so a
-  // kilometre-sized moon on the axis does not take Tethys's place.
-  private pickOccluders(key: BodyKey, sunPos: THREE.Vector3): { key: BodyKey; score: number }[] {
-    return this.pickCasters(this.meshes.get(key)!.position, maxRadiusKm(key) / UNIT_KM, this.occluderKeys.get(key)!, sunPos, this.occPick, MAX_OCCLUDERS);
-  }
-
-  // Of the candidates, those whose shadow reaches a sphere of radius rP
-  // (render units) about P, deepest and largest first (pickOccluders).
-  private pickCasters(P: THREE.Vector3, rP: number, keys: readonly BodyKey[], sunPos: THREE.Vector3,
-    pick: { key: BodyKey; score: number }[], max: number): { key: BodyKey; score: number }[] {
-    pick.length = 0;
-    const rSun = SUN_RADIUS_KM / UNIT_KM;
-    for (const k of keys) {
-      const O = this.meshes.get(k)!.position, rO = maxRadiusKm(k) / UNIT_KM;
-      const ax = O.x - sunPos.x, ay = O.y - sunPos.y, az = O.z - sunPos.z;
-      const dSun = Math.sqrt(ax * ax + ay * ay + az * az);
-      const ux = ax / dSun, uy = ay / dSun, uz = az / dSun;
-      const qx = P.x - O.x, qy = P.y - O.y, qz = P.z - O.z;
-      const D = qx * ux + qy * uy + qz * uz;              // how far behind the caster, along the axis
-      if (D <= -rP) continue;
-      const ox = qx - D * ux, oy = qy - D * uy, oz = qz - D * uz;
-      const off = Math.sqrt(ox * ox + oy * oy + oz * oz);
-      const reach = rP + rO + Math.max(D, 0) * (rSun + rO) / dSun;
-      if (off >= reach) continue;
-      pick.push({ key: k, score: -rO * (1 - off / reach) });
-    }
-    if (pick.length > max) pick.sort((a, b) => a.score - b.score);
-    return pick;
-  }
-
-  // The Sun seen from a point in the scene's frame (km): the share of its
-  // disc the bodies leave, the deepest single one (discs.js sunlight), for
-  // craft and probes' markers. Bodies under 1/5000 of a radian across from
-  // there are skipped: they cannot hide a twentieth of the Sun.
-  sunlightAt(r: readonly number[]): { nu: number; by: string | null; state: 'lit' | 'penumbra' | 'umbra' } {
-    const sun = this.states.sun.r;
-    const near: { key: string; rel: number[]; radius: number }[] = [];
-    for (const b of BODIES) {
-      if (b.key === 'sun') continue;
-      const rel = sub(this.states[b.key].r, r);
-      const R = maxRadiusKm(b.key);
-      if (R / norm(rel) < 2e-4) continue;
-      near.push({ key: b.key, rel, radius: R });
-    }
-    return sunlight(sub(sun, r), near);
-  }
-
-  // The moons whose shadows fall on a planet's rings now (rings.ts
-  // ringOcc): the rings' outer radius as the receiver's.
-  private ringCasters(key: BodyKey, sunPos: THREE.Vector3): THREE.Vector4[] {
-    const out = (this.ringOcc[key] ??= Array.from({ length: MAX_RING_CASTERS }, () => new THREE.Vector4()));
-    const keys = (this.moonKeys[key] ??= BODIES.filter((b) => b.parent === key).map((b) => b.key));
-    const pick = this.pickCasters(this.meshes.get(key)!.position, (this.ringOuterKm[key] ?? 0) / UNIT_KM, keys, sunPos, this.ringPick, MAX_RING_CASTERS);
-    for (let i = 0; i < MAX_RING_CASTERS; i++) {
-      const k = pick[i]?.key;
-      if (!k) { out[i].set(0, 0, 0, 0); continue; }
-      const p = this.meshes.get(k)!.position;
-      out[i].set(p.x, p.y, p.z, BODY_BY_KEY[k].radiusKm / UNIT_KM);
-    }
-    return out;
-  }
-  private ringOcc: Partial<Record<BodyKey, THREE.Vector4[]>> = {};
-  private moonKeys: Partial<Record<BodyKey, BodyKey[]>> = {};
-  private ringPick: { key: BodyKey; score: number }[] = [];
-  // The outermost ring drawn (km), as the receiver for the moons' shadows.
-  private ringOuterKm: Partial<Record<BodyKey, number>> = { uranus: 103000, neptune: 63000, jupiter: 226000 };
-
-  // A material's shadow casters (bodyMaterial.ts occluders) from a pick.
-  private fillOccluders(m: THREE.ShaderMaterial, keys: { key: BodyKey }[], caster: (k: BodyKey) => { A: THREE.Matrix3; k: number }): void {
-    const u = m.uniforms;
-    const occ = u.occluders.value as THREE.Vector4[];
-    const occAxes = u.occAxes.value as THREE.Matrix3[];
-    u.umbraOcc.value = -1;
-    for (let i = 0; i < MAX_OCCLUDERS; i++) {
-      const k = keys[i]?.key;
-      if (!k) { occ[i].set(0, 0, 0, 0); continue; }
-      const p = this.meshes.get(k)!.position;
-      const c = caster(k);
-      occ[i].set(p.x, p.y, p.z, c.k);
-      occAxes[i].copy(c.A);
-      if (k === 'earth') u.umbraOcc.value = i;
-    }
-  }
-  // Each shadow caster's map to its unit sphere (ELLIPSOID_SHADOW), worked
-  // out the first time a frame (lightFrame, updateLighting) asks for it,
-  // into a Matrix3 kept from frame to frame.
-  private casters = new Map<BodyKey, { A: THREE.Matrix3; k: number; r: [number, number, number]; frame: number }>();
-  private lightFrame = 0;
-  private caster = (k: BodyKey): { A: THREE.Matrix3; k: number } => {
-    let c = this.casters.get(k);
-    if (!c) {
-      // The Earth casts its shadow as if 87 km larger: its air is opaque
-      // that high along the grazing rays (Herald and Sinnott 2014, from
-      // 22,539 crater timings in lunar eclipses).
-      const grow = k === 'earth' ? EARTH_OCCULTING_KM : 0;
-      c = { A: new THREE.Matrix3(), k: 0, r: BODY_BY_KEY[k].radiiKm.map((x) => (x + grow) / UNIT_KM) as [number, number, number], frame: -1 };
-      this.casters.set(k, c);
-    }
-    if (c.frame !== this.lightFrame) {
-      c.k = shadowAxes(this.materials.get(k)!.uniforms.toBody.value as THREE.Matrix3, c.r, c.A);
-      c.frame = this.lightFrame;
-    }
-    return c;
-  };
-  private allCasterKeys = BODIES.filter((b) => b.key !== 'sun').map((b) => b.key);
-  private extraPick: { key: BodyKey; score: number }[] = [];
-
-  // Shadows on a body drawn outside the catalogue (a focused asteroid or
-  // irregular moon, bodyMaterial.ts): any body whose shadow reaches it.
-  private shadowOn(m: THREE.ShaderMaterial | null, centre: THREE.Vector3, radius: number, sunPos: THREE.Vector3): void {
-    if (!m) return;
-    this.fillOccluders(m, this.pickCasters(centre, radius, this.allCasterKeys, sunPos, this.extraPick, MAX_OCCLUDERS), this.caster);
-  }
-
-  // updateLighting's scratch, kept from frame to frame.
-  private axesNow = [new THREE.Vector3(), new THREE.Vector3(), new THREE.Vector3()];
-  private basis = new THREE.Matrix4();
-  private pole = new THREE.Vector3();
-  private m3 = new THREE.Matrix3();
-  // J2000 equatorial direction -> render frame, for the ring systems.
-  private eqjDirToRender = (v: Vec3): THREE.Vector3 => toRender(eqjToEcl(v) as Vec3, new THREE.Vector3());
-
-  // A body's body-fixed axes now as unit vectors in render coordinates,
-  // into out: the rows of the render -> body-fixed rotation.
-  private bodyAxesRender(key: BodyKey, date: Date, out: THREE.Vector3[]): THREE.Vector3[] {
-    const a = bodyAxesEqj(key, date) as Vec3[];
-    for (let i = 0; i < 3; i++) toRender(eqjToEcl(a[i]) as Vec3, out[i]).normalize();
-    return out;
-  }
-
-  // Per-body sunlight and shadow casters, and the camera's exposure.
+  // Per-body sunlight and shadow casters (lighting.ts), and the camera's exposure.
   private updateLighting(sunPos: THREE.Vector3, cam: Vec3, date: Date): void {
-    this.lightFrame++;
+    const L = this.lighting;
+    L.orient(date);
     for (const [key, m] of this.materials) {
-      // The mesh turns with the body's axes, so its ellipsoid's axes are the body's.
-      const [X, Y, Z] = this.bodyAxesRender(key, date, this.axesNow);
-      (m.uniforms.toBody.value as THREE.Matrix3).set(X.x, X.y, X.z, Y.x, Y.y, Y.z, Z.x, Z.y, Z.z);
-      this.meshes.get(key)!.quaternion.setFromRotationMatrix(this.basis.makeBasis(X, Y, Z));
-    }
-    for (const [key, m] of this.materials) {
-      (m.uniforms.bodyCentre.value as THREE.Vector3).copy(this.meshes.get(key)!.position);
       const entry = this.manifest?.bodies[key];
       // Earth's month swaps only while Earth is seen and time runs under a
       // week a second: at a year a second the month changed every few
@@ -1836,14 +1378,8 @@ export class OrreryScene {
       if (entry?.dayMonthly && !this.unloadedSurfaces.has(key) && this.earthResolved && Math.abs(this.clock.snapshot.rate) <= 7 * 86400) {
         void this.surfaces.updateDay(key, entry, m, date).catch(() => {});
       }
-      const r = this.states[key].r;
-      const dAu = norm(r) / AU_KM;
-      const u = m.uniforms;
-      u.irradiance.value = 1 / (dAu * dAu);
-      (u.sunPos.value as THREE.Vector3).copy(sunPos);
-      u.sunRadius.value = SUN_RADIUS_KM / UNIT_KM;
-      this.fillOccluders(m, this.pickOccluders(key, sunPos), this.caster);
     }
+    L.light(this.states, sunPos);
     // Meter for sunlight where the camera is (no closer than 0.2 AU, so the
     // view from beside the Sun is not exposed for its photosphere).
     const dCamAu = Math.max(0.2, norm(cam) / AU_KM);
@@ -1853,168 +1389,32 @@ export class OrreryScene {
     // Drawings at a display level (orbit lines, craft lines, the star
     // background) are divided by the exposure the output pass applies.
     this.post.exposure = this.renderer.toneMappingExposure;
-    for (const o of this.orbits.values()) (o.line.material as THREE.ShaderMaterial).uniforms.level.value = inv;
-    for (const n of this.nearOrbits.values()) (n.line.material as THREE.ShaderMaterial).uniforms.level.value = inv;
+    this.orbitLines.setLevel(inv);
     this.craftLayer.setLevel(inv);
     this.journeyLayer?.setLevel(inv);
     if (this.stars) (this.stars.material as THREE.ShaderMaterial).uniforms.level.value = inv;
     if (this.starPoints) (this.starPoints.material as THREE.ShaderMaterial).uniforms.level.value = inv;
 
-    for (const [key, shell] of this.atmospheres) {
-      const mesh = this.meshes.get(key)!;
-      const p = mesh.position;
-      const body = this.materials.get(key)!;
-      // The shell is the ellipsoid scaled from the ground sphere's radius to
-      // its top's, turned with the body; its shader works in the ground
-      // sphere's space (atmoShape: rows X Rg/a, Y Rg/b, Z Rg/c).
-      const u = (shell.material as THREE.ShaderMaterial).uniforms;
-      const Rg = u.atmoRg.value as number;
-      const [ra, rb, rc] = BODY_BY_KEY[key].radiiKm;
-      shell.position.copy(p);
-      shell.quaternion.copy(mesh.quaternion);
-      shell.scale.set(ra / Rg, rb / Rg, rc / Rg);
-      const shape = u.atmoShape.value as THREE.Matrix3;
-      shadowAxes(body.uniforms.toBody.value as THREE.Matrix3, [ra / Rg, rb / Rg, rc / Rg], shape);
-      (body.uniforms.atmoShape.value as THREE.Matrix3).copy(shape);
-      (shell.userData.sunDir as THREE.Vector3).copy(sunPos).sub(p).normalize();
-      u.irradiance.value = body.uniforms.irradiance.value;
-      // The Moon in the shell's space, for its shadow in the air (a solar eclipse).
-      if (key === 'earth') {
-        const su = (shell.material as THREE.ShaderMaterial).uniforms;
-        (su.shellMoon.value as THREE.Vector3).copy(this.meshes.get('moon')!.position).sub(p).applyMatrix3(shape).multiplyScalar(UNIT_KM);
-        su.shellMoonR.value = BODY_BY_KEY.moon.radiusKm;
-        su.shellSunA.value = Math.asin(SUN_RADIUS_KM / (sunPos.distanceTo(p) * UNIT_KM));
-      }
-    }
+    for (const [key, shell] of this.atmospheres) L.atmosphere(key, shell, sunPos);
+    if (this.rings) L.saturnRings(this.rings, sunPos);
+    if (this.planetRings.length) L.planetRings(this.planetRings, sunPos, date, (2 * Math.tan((this.camera.fov * Math.PI) / 360)) / Math.max(1, this.renderer.domElement.height));
+  }
 
-    if (this.rings) {
-      const sat = this.materials.get('saturn')!;
-      const pole = this.pole.set(0, 0, 1).applyMatrix3(this.m3.copy(sat.uniforms.toBody.value as THREE.Matrix3).transpose());
-      const p = this.meshes.get('saturn')!.position;
-      this.rings.position.copy(p);
-      this.rings.quaternion.setFromUnitVectors(PLUS_Z, pole.normalize());
-      const u = (this.rings.material as THREE.ShaderMaterial).uniforms;
-      (u.normal.value as THREE.Vector3).copy(pole);
-      u.irradiance.value = sat.uniforms.irradiance.value;
-      (u.sunPos.value as THREE.Vector3).copy(sunPos);
-      u.sunRadius.value = SUN_RADIUS_KM / UNIT_KM;
-      (u.planetPos.value as THREE.Vector3).copy(p);
-      const c = this.caster('saturn');
-      (u.planetAxes.value as THREE.Matrix3).copy(c.A);
-      u.planetK.value = c.k;
-      this.ringCasters('saturn', sunPos).forEach((v, i) => (u.ringOcc.value as THREE.Vector4[])[i].copy(v));
-      // The rings' plane, for their shadow on Saturn and its moons.
-      for (const b of BODIES) if (b.key === 'saturn' || b.parent === 'saturn') setRingPlane(this.materials.get(b.key)!, p, pole);
-    }
-    if (this.planetRings.length) {
-      const jd = jdFromTt(ttSeconds(date.getTime()));
-      for (const r of this.planetRings) {
-        r.update({
-          planetPos: this.meshes.get(r.key)!.position,
-          poleEqj: bodyAxesEqj(r.key, date)[2] as Vec3,
-          toRender: this.eqjDirToRender,
-          sunPos, sunRadius: SUN_RADIUS_KM / UNIT_KM,
-          irradiance: this.materials.get(r.key)!.uniforms.irradiance.value as number,
-          caster: this.caster(r.key), jd, moons: this.ringCasters(r.key, sunPos),
-          pxAngle: (2 * Math.tan((this.camera.fov * Math.PI) / 360)) / Math.max(1, this.renderer.domElement.height),
-        });
-      }
+  // The Sun seen from a point in the scene's frame (km): lighting.ts.
+  sunlightAt(r: readonly number[]): { nu: number; by: string | null; state: 'lit' | 'penumbra' | 'umbra' } { return this.lighting.sunlightAt(this.states, r); }
+
+  // A body's maps load the first time its disc is more than a few pixels
+  // across where its label was placed this frame, so GPU memory goes only
+  // to what is seen; not for a body only glimpsed in a flight (the Moon,
+  // leaving the Earth for Mars: 37 MB): the flight's goal loads from its
+  // start. The day's clouds wait for the Earth to be seen.
+  private requestVisibleSurfaces(): void {
+    for (const [key, radiusPx] of this.labels.seen) {
+      if (key === 'earth') this.earthResolved = radiusPx > 3;
+      if (radiusPx > 3 && (!this.rig.flying || key === this.focus)) this.loadSurfaces(key);
     }
   }
 
-  // Markers and labels at each body's projected position. The dot hides once
-  // the body itself is bigger than a few pixels.
-  private placeLabels(): void {
-    const w = this.view.w, h = this.view.h, pxPerRad = this.pxScale;
-    const dpr = window.devicePixelRatio || 1;     // the screen's pixels, not the render scale
-    const screen = new Map<BodyKey, [number, number]>();
-    // Discs big enough to hide what lies behind them: x, y, radius in px,
-    // distance from the camera.
-    const discs: [number, number, number, number][] = [];
-    for (const b of BODIES) {
-      const p = this.meshes.get(b.key)!.position;
-      const ndc = this.tmp.copy(p).project(this.camera);
-      if (ndc.z > 1 || ndc.z < -1) continue;
-      const rPx = (b.radiusKm / UNIT_KM / p.length()) * pxPerRad;
-      if (rPx > 4) discs.push([((ndc.x + 1) / 2) * w, ((1 - ndc.y) / 2) * h, rPx, p.length()]);
-    }
-    const named: { el: HTMLDivElement; x: number; y: number; key: FocusKey; r: number; rank: number }[] = [];
-    const focus = this.target === null ? this.focus : null, hover = this.hoverKey;
-    const near = this.nearOf(this.focus);
-    // 3 the focus, 2 the body pointed at, 1 the focus's own, 0 the rest.
-    const rank = (k: FocusKey) => (k === focus ? 3 : k === hover ? 2 : near.has(k) ? 1 : 0);
-    const tier = (el: HTMLDivElement, k: FocusKey, r: number) => {
-      el.classList.toggle('focused', r === 3);
-      el.classList.toggle('hovered', r === 2);
-      el.classList.toggle('near', r === 1 && k !== this.focus);
-    };
-    for (const b of BODIES) {
-      const el = this.labels.get(b.key)!;
-      const p = this.meshes.get(b.key)!.position;
-      const ndc = this.tmp.copy(p).project(this.camera);
-      const behind = ndc.z > 1 || ndc.z < -1;
-      if (behind) { el.style.display = 'none'; continue; }
-      const distRender = p.length();
-      const radiusPx = (b.radiusKm / UNIT_KM / distRender) * pxPerRad;
-      // Whole device pixels: a fractional offset resamples the label's text.
-      const x = Math.round(((ndc.x + 1) / 2) * w * dpr) / dpr, y = Math.round(((1 - ndc.y) / 2) * h * dpr) / dpr;
-      screen.set(b.key, [x, y]);
-      // A moon that sits on top of its planet's marker is hidden until the
-      // camera is close enough to separate them (unless it is the focus or
-      // pointed at).
-      const ps = b.parent && b.parent !== 'sun' ? screen.get(b.parent) : undefined;
-      if (ps && b.key !== this.focus && b.key !== hover && Math.hypot(x - ps[0], y - ps[1]) < 14) {
-        el.style.display = 'none'; continue;
-      }
-      // A body behind a nearer body's disc is out of sight: so is its label.
-      if (discs.some(([dx, dy, dr, dd]) => dd < distRender && Math.hypot(x - dx, y - dy) < dr)) {
-        el.style.display = 'none'; continue;
-      }
-      el.style.display = '';
-      el.style.transform = `translate(${x}px, ${y}px)`;
-      const r = rank(b.key);
-      named.push({ el, x, y, key: b.key, r: b.radiusKm, rank: r });
-      el.classList.toggle('resolved', radiusPx > 4);
-      if (b.key === 'earth') this.earthResolved = radiusPx > 3;
-      // Not for a body only glimpsed in a flight (the Moon, leaving the
-      // Earth for Mars: 37 MB): the flight's goal loads from its start.
-      if (radiusPx > 3 && (!this.rig.flying || b.key === this.focus)) this.loadSurfaces(b.key);
-      tier(el, b.key, r);
-    }
-    // Barycentres: hidden while they sit on their body's marker (unless
-    // focused). They are drawn over discs, the Sun's or a planet's, that
-    // they lie inside: the SSB is often within the Sun.
-    for (const b of BARYS) {
-      const el = this.baryLabels.get(b.key)!;
-      const ndc = this.tmp.copy(this.baryPos.get(b.key)!).project(this.camera);
-      if (ndc.z > 1 || ndc.z < -1) { el.style.display = 'none'; continue; }
-      const x = Math.round(((ndc.x + 1) / 2) * w * dpr) / dpr, y = Math.round(((1 - ndc.y) / 2) * h * dpr) / dpr;
-      const r = rank(b.key);
-      const ps = screen.get(b.of);
-      if (r < 2 && ps && Math.hypot(x - ps[0], y - ps[1]) < 14) { el.style.display = 'none'; continue; }
-      el.style.display = '';
-      el.style.transform = `translate(${x}px, ${y}px)`;
-      tier(el, b.key, r);
-      named.push({ el, x, y, key: b.key, r: 0, rank: r });
-    }
-    // Names that would overprint one another: the higher rank keeps its
-    // name, then the larger body; the other fades under it (app.css
-    // .overlap), there but not in the way, and full again when pointed at.
-    // The focus and the body pointed at never fade.
-    named.sort((a, b) => b.rank - a.rank || b.r - a.r);
-    const boxes: [number, number, number, number][] = [];
-    const em = this.skyPx, half = Math.ceil(0.75 * em) + 1;
-    for (const n of named) {
-      const box: [number, number, number, number] = [n.x, n.y - half, n.x + 24 + em * (n.el.textContent?.length ?? 4), n.y + half];
-      const hit = n.rank < 2 && boxes.some((o) => box[0] < o[2] && o[0] < box[2] && box[1] < o[3] && o[1] < box[3]);
-      n.el.classList.toggle('overlap', hit);
-      if (!hit) boxes.push(box);
-    }
-  }
-
-  // Everything the scene made: React's development double mount and a hot
-  // reload make it twice in one page, and a page holds only about 16 WebGL
-  // contexts.
   dispose(): void {
     this.disposed = true;
     this.probeTicket++;
@@ -2035,8 +1435,7 @@ export class OrreryScene {
     this.guides.dispose();
     this.magnetic.dispose();
     this.sky.dispose();
-    for (const el of this.labels.values()) el.remove();
-    for (const el of this.baryLabels.values()) el.remove();
+    this.labels.dispose();
     // What is left in the scene (the bodies, their materials and maps, the
     // orbit lines, rings, stars and atmospheres; a second dispose of what a
     // layer freed is harmless), the maps the loader holds, then the context
