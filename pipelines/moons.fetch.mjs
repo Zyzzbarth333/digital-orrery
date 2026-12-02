@@ -222,7 +222,7 @@ const writeData = () => fs.writeFileSync(DATA, `// packages/physics/src/moons.da
 export const MOON_DATA = ${JSON.stringify(moons, null, 1)};
 `);
 writeData();
-const { elementState } = await import(`./moons.js?${Date.now()}`);
+const { elementState } = await import(new URL(`../packages/physics/src/moons.js?${Date.now()}`, import.meta.url));
 
 // The fit. The table's epoch angles and periods do not hold a moon's place:
 // its periods are rounded (Phobos's to four digits, which loses 80 deg

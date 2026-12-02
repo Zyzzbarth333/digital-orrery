@@ -365,6 +365,7 @@ once it has releases. Until then, everything sits under Unreleased.
 - The console's HDR sky and camera flights (#28).
 
 ### Fixes
+- `npm run fetch:moons` reaches its fit again: after writing `moons.data.js` it imported `./moons.js` beside itself, which has been in `packages/physics/src/` since the data scripts moved to `pipelines/` (this pull request).
 - `python/requirements.txt` lists Pillow, which six of the texture and chart scripts import: an environment set up from it could not run `npm run build:textures` (this pull request).
 - `tools/rocketpy/fly.py`, `pipelines/satellites.horizons.mjs` and `pipelines/spacecraft.fetch.mjs` read and write their fixtures in `packages/physics/src/fixtures/` again. They still named `src/physics/fixtures/`, gone since the physics became a package, so none of them could refresh its fixture (this pull request).
 - `c/de_cheb.c` refuses an `N_<id>` coefficient count outside 2 to 32. A larger one wrote past its 32-slot derivative buffers: `N_301=40` stopped it with "stack smashing detected" (this pull request).
