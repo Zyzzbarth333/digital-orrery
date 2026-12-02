@@ -202,6 +202,21 @@ the arrow keys step the part under the caret
 
 37 passed, 0 failed
 
+>>> node src/app/find-rank.test.mjs
+best: the ranking
+  PASS  an exact name first, then from its start, then from a word, then anywhere
+  PASS  equals keep the catalogue's order, and the list stops at PER_GROUP (3)
+  PASS  the best of each one's names counts
+  PASS  an item with no names, or none that match, is left out; an empty query finds nothing
+  PASS  case, accents and apostrophes do not count ("Chang'e", "Hiʻiaka", "Pallène")
+  PASS  rank: 0 exact, 1 from the start, 2 after a space, hyphen, bracket or slash, 3 inside, -1 none
+keepDesignation: one line for a designation
+  PASS  "2014 FE72" holds its space as a non-breaking one
+  PASS  a comet's and a moon's too ("C/1955 N1", "S/2023 S 38"), in a longer name
+  PASS  names that are not designations are left alone ("433 Eros", "1036 Ganymed", "Mars")
+
+9 passed, 0 failed
+
 >>> node src/scene/sky.test.mjs
   PASS  a good parallax gives one distance, with its error
   PASS  plx/err just under 5 gives a range, not a value
@@ -234,6 +249,7 @@ projections
   ok   polar views: 0 deg down from the north pole, up from the south; east anticlockwise round the north
 elevation files
   ok   decoder undoes the encoder, extremes and no data included
+  ok   a missing grid fails as missing, not as a grid read from the dev server's index.html
   ok   Mars: Olympus Mons high, Hellas low (MOLA)
   ok   Earth: Everest high, the Challenger Deep low (ETOPO 2022)
   ok   Venus: Maxwell Montes high (Magellan)
@@ -245,7 +261,7 @@ craft ground track
   ok   a polar lunar orbit passes over both poles
   ok   a suborbital hop ends at its impact, an escape at the sphere of influence
 
-14 passed, 0 failed
+15 passed, 0 failed
 
 >>> node src/physics/orbital.test.mjs
 ============================================================

@@ -14,10 +14,11 @@ import { BODY_BY_KEY, type BodyKey } from '../scene/catalogue';
 import { kernelSeconds, kernelMs } from '@digital-orrery/physics/kernelHost.js';
 import { heightAbove } from '@digital-orrery/physics/entry.js';
 import { SourceTag } from './source-tag';
+import { useDisarmOnEscape } from './guarded-key';
 import { usePeek } from './peek';
+import { fmt } from './readout';
 
 const DEG = 180 / Math.PI;
-const fmt = (n: number, d = 1) => n.toLocaleString('en-AU', { minimumFractionDigits: d, maximumFractionDigits: d });
 const fmtDuration = (ms: number) => {
   const m = Math.round(ms / 60e3);
   return m < 60 ? `${m} min` : m < 2880 ? `${Math.floor(m / 60)} h ${m % 60} min` : `${(m / 1440).toFixed(1)} d`;
@@ -98,13 +99,7 @@ export function MissionPanel({ clock, mission, onFocusCraft }: { clock: SimClock
   // stands it down. It adds one press and no waiting.
   const [armed, setArmed] = useState(false);
   useEffect(() => { setArmed(false); }, [kind, alt, inc, vinf, dir, sixdof]);
-  useEffect(() => {
-    if (!armed) return;
-    // First Escape disarms; the console stays open (App skips a prevented Escape).
-    const key = (e: KeyboardEvent) => { if (e.key === 'Escape') { e.preventDefault(); setArmed(false); } };
-    window.addEventListener('keydown', key, true);
-    return () => window.removeEventListener('keydown', key, true);
-  }, [armed]);
+  useDisarmOnEscape(armed, setArmed);
   const nowUtc = new Date(s.timeMs).toISOString().slice(0, 16).replace('T', ' ');
   const flying = `${kind === 'orbit' ? `a circular orbit ${alt.toLocaleString('en-AU')} km up at ${inc}°, from the ascending node` : `a departure at ${vinf} km/s ${dir}, from a 200 km parking orbit`}, ${sixdof ? '6-DOF' : 'as a point mass'}, at ${nowUtc} UTC`;
   const launch = () => {

@@ -15,10 +15,11 @@
 // - Screen readers get the same content as one line of plain text, as the
 //   button's description, whether or not the detail is showing.
 
-import { useEffect, useId, useLayoutEffect, useRef, useState, useSyncExternalStore } from 'react';
+import { useEffect, useId, useRef, useState, useSyncExternalStore } from 'react';
 import { createPortal } from 'react-dom';
 import { TAG_INFO } from './tag-info.js';
 import { tex } from './tex.js';
+import { usePlaced } from './use-placed';
 
 export type TagInfoKey = keyof typeof TAG_INFO;
 interface TagEntry { what: string; tex: string[]; where?: string; source: string }
@@ -65,31 +66,22 @@ export function SourceTag({ src, info, detail, derived = false }: { src: string;
 
   // Place it under the tag, right edges aligned, inside the window; above
   // the tag when there is no room below. Kept there as panels scroll.
-  useLayoutEffect(() => {
-    if (!open) return;
-    const place = () => {
-      const b = btn.current, p = pop.current;
-      if (!b || !p) return;
-      const r = b.getBoundingClientRect();
-      if (r.width === 0 && r.height === 0) { hide(); return; }    // its panel went away
-      const vw = document.documentElement.clientWidth, vh = window.innerHeight;
-      const w = Math.min(MAX_W, vw - 2 * EDGE);
-      p.style.width = `${w}px`;
-      p.style.maxHeight = `${vh - 2 * EDGE}px`;
-      const h = p.offsetHeight;
-      const left = Math.min(Math.max(EDGE, r.right - w), vw - w - EDGE);
-      const below = r.bottom + GAP, above = r.top - GAP - h;
-      const top = below + h <= vh - EDGE ? below : above >= EDGE ? above : Math.max(EDGE, vh - EDGE - h);
-      p.style.left = `${left}px`;
-      p.style.top = `${top}px`;
-    };
-    place();
-    let raf = 0;
-    const soon = () => { cancelAnimationFrame(raf); raf = requestAnimationFrame(place); };
-    window.addEventListener('scroll', soon, true);
-    window.addEventListener('resize', soon);
-    return () => { cancelAnimationFrame(raf); window.removeEventListener('scroll', soon, true); window.removeEventListener('resize', soon); };
-  }, [open]);
+  usePlaced(open, () => {
+    const b = btn.current, p = pop.current;
+    if (!b || !p) return;
+    const r = b.getBoundingClientRect();
+    if (r.width === 0 && r.height === 0) { hide(); return; }    // its panel went away
+    const vw = document.documentElement.clientWidth, vh = window.innerHeight;
+    const w = Math.min(MAX_W, vw - 2 * EDGE);
+    p.style.width = `${w}px`;
+    p.style.maxHeight = `${vh - 2 * EDGE}px`;
+    const h = p.offsetHeight;
+    const left = Math.min(Math.max(EDGE, r.right - w), vw - w - EDGE);
+    const below = r.bottom + GAP, above = r.top - GAP - h;
+    const top = below + h <= vh - EDGE ? below : above >= EDGE ? above : Math.max(EDGE, vh - EDGE - h);
+    p.style.left = `${left}px`;
+    p.style.top = `${top}px`;
+  });
 
   const eqs = entry ? entry.tex.map((l) => tex(l)) : [];
   const kind = derived ? 'Worked out here' : 'Data';

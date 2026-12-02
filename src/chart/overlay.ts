@@ -10,12 +10,13 @@
 // It returns what can be pointed at (names, sites, pads, sheets), with
 // their boxes on screen.
 
-import { forward, inverse, kmPerPx, wrapPi, type View } from './projection';
+import { D, forward, inverse, kmPerPx, wrapPi, type View } from './projection';
 import type { Viewport } from './ChartRenderer';
 import type { Sheet } from './sheets';
 
-const D = Math.PI / 180;
-const INK = '#1d1b16', HALO = 'rgba(233, 227, 214, 0.88)', ENGRAVE = '#70220d', PAPER = '#e9e3d6';
+const INK = '#1d1b16', HALO = 'rgba(233, 227, 214, 0.88)', ENGRAVE = '#70220d';
+// The chart's paper, which chart-view.tsx's border and the shader's ground take too.
+export const PAPER = '#e9e3d6';
 // The tracks as the 3D view draws them: a satellite's pale amber, its pass
 // and place bright amber; the console's craft amber, as its conic is.
 const AMBER = '#ffb22e', PALE = '#ecd9b0', TRACK_EDGE = '#121110';

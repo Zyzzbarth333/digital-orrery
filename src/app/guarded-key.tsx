@@ -8,17 +8,24 @@
 
 import { useEffect, useState } from 'react';
 
+// While armed, the first Escape stands it down and goes no further: the
+// listener runs before App's (the capture phase) and marks the key handled,
+// and App skips a prevented Escape, so the console stays open. GuardedKey
+// and the MISSION and ROCKET tabs' launches share it.
+export function useDisarmOnEscape(armed: boolean, setArmed: (on: boolean) => void): void {
+  useEffect(() => {
+    if (!armed) return;
+    const key = (e: KeyboardEvent) => { if (e.key === 'Escape') { e.preventDefault(); setArmed(false); } };
+    window.addEventListener('keydown', key, true);
+    return () => window.removeEventListener('keydown', key, true);
+  }, [armed, setArmed]);
+}
+
 export function GuardedKey({ label, confirm, onConfirm, className = 'key', ariaLabel, disabled = false }: {
   label: string; confirm: string; onConfirm: () => void; className?: string; ariaLabel?: string; disabled?: boolean;
 }) {
   const [armed, setArmed] = useState(false);
-  useEffect(() => {
-    if (!armed) return;
-    // First Escape stands it down; the console stays open (App skips a prevented Escape).
-    const key = (e: KeyboardEvent) => { if (e.key === 'Escape') { e.preventDefault(); setArmed(false); } };
-    window.addEventListener('keydown', key, true);
-    return () => window.removeEventListener('keydown', key, true);
-  }, [armed]);
+  useDisarmOnEscape(armed, setArmed);
   if (!armed) return <button className={className} aria-label={ariaLabel} disabled={disabled} onClick={() => setArmed(true)}>{label}</button>;
   return (
     <span className="guarded" role="group" aria-label={confirm}>

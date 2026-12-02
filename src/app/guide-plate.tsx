@@ -8,8 +8,7 @@
 // as the clock runs, with its source tag, as on the bodies' plate.
 
 import { useClock, type SimClock } from './clock';
-import { Readout, fmtGroup, type Row } from './readout';
-import { usePeek } from './peek';
+import { PlateBody, fmtGroup, type Row } from './readout';
 import { bodyState } from '../scene/OrreryScene';
 import { BODIES, BODY_BY_KEY, type BodyKey, type FocusKey } from '../scene/catalogue';
 import { bodyAxesEqj } from '@digital-orrery/physics/orientation.js';
@@ -17,18 +16,15 @@ import { eclToEqj } from '@digital-orrery/physics/ephemeris.js';
 import { spinRate } from '@digital-orrery/physics/spin.js';
 import { soiRadius, hillRadius, lagrangePoints } from '@digital-orrery/physics/gravityGuides.js';
 import { rvToElements } from '@digital-orrery/physics/orbital.js';
-import { norm } from '@digital-orrery/physics/vec.js';
+import { clampUnit, cross, dot, norm, sub, type V3 } from '@digital-orrery/physics/vec.js';
+import { AU_KM } from '@digital-orrery/physics/constants.js';
 
-type V3 = [number, number, number];
 const DEG = 180 / Math.PI;
-const AU_KM = 149597870.7;
 
 // A guide tag as clicked: its classes, text and title, and the body in view.
 export interface GuidePick { cls: string; text: string; title: string; focus: FocusKey }
 
-const sub = (a: readonly number[], b: readonly number[]): V3 => [a[0] - b[0], a[1] - b[1], a[2] - b[2]];
-const crossV = (a: readonly number[], b: readonly number[]): V3 => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]];
-const angle = (a: readonly number[], b: readonly number[]) => Math.acos(Math.max(-1, Math.min(1, (a[0] * b[0] + a[1] * b[1] + a[2] * b[2]) / (norm(a) * norm(b))))) * DEG;
+const angle = (a: readonly number[], b: readonly number[]) => Math.acos(clampUnit(dot(a, b) / (norm(a) * norm(b)))) * DEG;
 // A body named at the start of a tag's text or title ("Earth L1", "Sun 5.9 mm/s²", "Mars's north pole").
 const named = (s: string): BodyKey | null => BODIES.filter((b) => s.startsWith(`${b.name} `) || s.startsWith(`${b.name}'s`) || s.startsWith(`${b.name}–`))
   .sort((a, b) => b.name.length - a.name.length)[0]?.key ?? null;
@@ -48,20 +44,9 @@ function aboutParent(key: BodyKey, date: Date) {
   return { b, p, pk, r: sub(s.r, ps.r), v: sub(s.v, ps.v), s, ps };
 }
 
+// A guide's plate: the phone's peek shows its first two values.
 function Head({ title, kind, rows, notes }: { title: string; kind: string; rows: Row[]; notes: string[] }) {
-  // The phone's peek: its first two values.
-  usePeek(rows.slice(0, 2));
-  return (
-    <div className="tab-body">
-      <div className="plate-head">
-        <h2>{title}</h2>
-        <p className="engraved">{kind}</p>
-      </div>
-      <p className="strip" aria-hidden="true">Readout · source</p>
-      <Readout rows={rows} />
-      <div className="plate-notes">{notes.map((n) => <p key={n}>{n}</p>)}</div>
-    </div>
-  );
+  return <PlateBody title={title} kind={kind} rows={rows} peek={rows.slice(0, 2)}>{notes.map((n) => <p key={n}>{n}</p>)}</PlateBody>;
 }
 
 export function GuidePlate({ clock, pick }: { clock: SimClock; pick: GuidePick }) {
@@ -81,7 +66,7 @@ export function GuidePlate({ clock, pick }: { clock: SimClock; pick: GuidePick }
     if (rate) rows.push({ label: 'Turns', value: rate.periodDays < 2 ? (rate.periodDays * 24).toFixed(4) : fmtGroup(rate.periodDays, 3), unit: rate.periodDays < 2 ? 'h' : 'd', alt: `${rate.w1 < 0 ? 'retrograde, ' : ''}W1 ${rate.w1 > 0 ? '+' : '−'}${Math.abs(rate.w1).toPrecision(7)}°/day`, src: 'IAU', info: 'guide-axis', detail: rate.source });
     if (key !== 'sun') {
       const o = aboutParent(key, date);
-      const tilt = angle(eclToEqj(crossV(o.r, o.v)), Z);
+      const tilt = angle(eclToEqj(cross(o.r, o.v)), Z);
       rows.push({ label: 'Tilt', value: tilt.toFixed(2), unit: '°', alt: `to its orbit about ${o.p.name}`, src: 'DE442', derived: true, info: 'guide-axis' });
     } else {
       rows.push({ label: 'Tilt', value: angle(eclToEqj([0, 0, 1]), Z).toFixed(2), unit: '°', alt: 'to the ecliptic', src: 'IAU', derived: true, info: 'guide-axis' });

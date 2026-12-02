@@ -50,7 +50,7 @@ export class SimClock implements SceneClock {
   // rather than integrated across the gap (packages/physics/src/craft.js).
   // fromMs is where BACK returns to: by default where the clock is, or
   // where it was before a run of sets that count as one (the typed clock's
-  // arrow keys, panels.tsx).
+  // arrow keys, time-band.tsx).
   setTime(timeMs: number, fromMs = this.state.timeMs): void {
     // A set within a minute of where the clock already is (NOW pressed at
     // now) is not worth a notice, and keeps any earlier one so BACK still

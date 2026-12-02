@@ -2,7 +2,7 @@
 version: 1
 slug: "src-app-app-css"
 primary_target: "src/app/app.css"
-related_targets: ["src/app/panels.tsx"]
+related_targets: ["src/app/time-band.tsx", "src/app/rail.tsx", "src/app/body-plate.tsx"]
 ---
 
 # Orrery console (the main screen)

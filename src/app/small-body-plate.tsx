@@ -7,14 +7,14 @@
 // of it. Each value carries its source tag, as on the bodies' plate.
 
 import { useClock, type SimClock } from './clock';
-import { Readout, fmtGroup, type Row } from './readout';
-import { usePeek, byLabel } from './peek';
+import { PlateBody, fmtGroup, type Row } from './readout';
+import { byLabel } from './peek';
 import { bodyState } from '../scene/OrreryScene';
 import { jdOf, sizeOf, ASSUMED_ALBEDO, ASSUMED_COMET_KM, type Named } from '../scene/smallBodies';
 import { smallBodyFacts, SB_CLASS_NAMES, SB_GROUPS } from '@digital-orrery/physics/smallBodies.js';
-import { keepDesignation } from './find';
+import { keepDesignation } from './find-rank';
+import { AU_KM } from '@digital-orrery/physics/constants.js';
 
-const AU_KM = 149597870.7;
 const C_KM_S = 299792.458;
 const DEG = 180 / Math.PI;
 
@@ -64,20 +64,11 @@ export function SmallBodyPlate({ clock, body: b }: { clock: SimClock; body: Name
   ];
   const kind = b.kind.charAt(0).toUpperCase() + b.kind.slice(1);
   // The phone's peek: how far from the Sun, and how big.
-  usePeek(byLabel(rows, 'From the Sun', 'Diameter'));
   return (
-    <div className="tab-body">
-      <div className="plate-head">
-        <h2>{keepDesignation(b.name)}</h2>
-        <p className="engraved">{kind}</p>
-      </div>
-      <p className="strip" aria-hidden="true">Readout · source</p>
-      <Readout rows={rows} />
-      <div className="plate-notes">
-        <p>{f.exact
-          ? 'Placed by JPL\'s SB441 integration (within 1 km of it, 2000–2050); its gravity is in the spacecraft kernel if it is one of the sixteen heaviest. Choose a body in the rail to leave it.'
-          : 'Drawn on a fixed ellipse from its elements at 2026-01-01: a fair place for months, not for navigation. Choose a body in the rail to leave it.'}</p>
-      </div>
-    </div>
+    <PlateBody title={keepDesignation(b.name)} kind={kind} rows={rows} peek={byLabel(rows, 'From the Sun', 'Diameter')}>
+      <p>{f.exact
+        ? 'Placed by JPL\'s SB441 integration (within 1 km of it, 2000–2050); its gravity is in the spacecraft kernel if it is one of the sixteen heaviest. Choose a body in the rail to leave it.'
+        : 'Drawn on a fixed ellipse from its elements at 2026-01-01: a fair place for months, not for navigation. Choose a body in the rail to leave it.'}</p>
+    </PlateBody>
   );
 }

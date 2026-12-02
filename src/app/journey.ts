@@ -10,8 +10,8 @@ import { useSyncExternalStore } from 'react';
 import { solveJourney as solveJs, journeyPath, registerSmallBodies, defaultArrival as defaultArrivalJs, bodyInfo, legOptions, applyOption, aimNode as aimNodeJs, ledgerLines as ledgerLinesJs, type Journey, type Waypoint } from '@digital-orrery/physics/journey.js';
 import type { FlightRequest, FlightReply, ProfilesReply, LegProfile, RemediesRequest, RemediesReply, Remedies } from './journey.worker';
 import { getJson } from '../browser/fetchData.js';
+import type { V3 } from '@digital-orrery/physics/vec.js';
 
-type V3 = [number, number, number];
 const DAY_MS = 86400e3;
 
 // The parts of journey.js's solution the app reads.
@@ -24,10 +24,10 @@ export interface Leg {
   plane?: LegPlane;
   stayOrbit?: StayOrbit;
 }
-// The parking orbit's plane on the day the leg leaves (journey.js planeAt).
+// The parking orbit's plane on the day the leg leaves (journeyPlane.js planeAt).
 interface LegPlane { priced: boolean; why?: string; body?: string; aimed?: boolean; stayDays?: number; iDeg?: number | null; rateDegDay?: number | null; firstOrderDegDay?: number | null; angleDeg?: number; inPlaneDv?: number; dv?: number; extraDv?: number; model?: 'moon'; iEndDeg?: number | null }
 // A stay in lunar orbit before the leg: the eccentricity the Moon's field
-// raises over it (journey.js moonStay).
+// raises over it (journeyPlane.js moonStay).
 interface StayOrbit { altKm: number; stayDays: number; toDays: number; iDeg: number; eMax: number; lowKm: number; lowMs: number; fallMs: number | null; fallDays: number | null; safeAltKm?: number | null }
 export interface Flyby { byHand?: boolean; body: string; dv: number; delta: number; rp: number; gain: number; bT: number; bR: number; aim: number; vinf: number; vinfOut?: number; about: string; tooTight?: boolean; unpoweredOnly?: boolean; periapsisDv: number; steerDv: number }
 // A burn, and what it pays for (note: a landing's capture and descent, a

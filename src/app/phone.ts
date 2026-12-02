@@ -21,5 +21,5 @@ export function useMedia(query: string): boolean {
 }
 
 // Inside the phone's sheet: the rail's lower sections fold away
-// (panels.tsx RailGroup), and the band shows only the clock, RUN and FIND.
+// (rail.tsx RailGroup), and the band shows only the clock, RUN and FIND.
 export const PhoneContext = createContext(false);

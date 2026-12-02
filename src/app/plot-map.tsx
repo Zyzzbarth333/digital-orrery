@@ -22,8 +22,8 @@ import { useJourney, type JourneyStore } from './journey';
 import { SourceTag } from './source-tag';
 import { referenceMap, journeyMap, fromLeo, MAP_ROUTES } from '@digital-orrery/physics/dvMap.js';
 import { bodyInfo } from '@digital-orrery/physics/journey.js';
+import { fmt } from './readout';
 
-const fmt = (n: number, d = 2) => n.toLocaleString('en-AU', { minimumFractionDigits: d, maximumFractionDigits: d });
 const iso = (ms: number) => new Date(ms).toISOString().slice(0, 10);
 const km = (n: number) => `${Math.round(n).toLocaleString('en-AU')} km`;
 
@@ -49,6 +49,7 @@ export function MapStation({ store, onPlot }: { store: JourneyStore; onPlot: () 
   const hasJourney = j.waypoints.length > 0 && sol.ok;
   const [mode, setMode] = useState<'reference' | 'dates'>('reference');
   const dates = mode === 'dates' && hasJourney;
+  // oxlint-disable-next-line react-hooks/exhaustive-deps -- the store's version stands for j and sol, which change only with it
   const on = useMemo(() => (hasJourney ? journeyMap(j, sol as never) as OnJourney : null), [store.version, hasJourney]);
   const [sel, setSel] = useState<string | null>(null);
   const wrap = useRef<HTMLDivElement>(null);

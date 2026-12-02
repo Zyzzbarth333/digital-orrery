@@ -20,7 +20,7 @@ import {
 import { bodyAxesEqj } from '@digital-orrery/physics/orientation.js';
 import { LAUNCHERS } from '@digital-orrery/physics/launchers.js';
 import { SourceTag } from './source-tag';
-import { GuardedKey } from './guarded-key';
+import { GuardedKey, useDisarmOnEscape } from './guarded-key';
 import { rvToElements } from '@digital-orrery/physics/orbital.js';
 import { orkXml, readOrk, vehicleFromOrk, flyOrk } from '@digital-orrery/physics/ork.js';
 import { stackAsLauncher } from '@digital-orrery/physics/staging.js';
@@ -28,6 +28,7 @@ import { stackShape } from '@digital-orrery/physics/stackShape.js';
 import type { StackShape } from '../scene/craftModels';
 import { useStack } from './plot-stack';
 import type { JourneyStore } from './journey';
+import { fmt } from './readout';
 
 interface StageRow { name: string; dry: number; prop: number; isp: number; ispSl: number; thrust: number; est?: string[] }   // t, t, s, s, kN
 interface Flown { flight: string; frame: 'inertial' | 'surface'; events: { name: string; t: number; h: number; v: number }[]; source: string }
@@ -67,7 +68,6 @@ const PADS = [
 ];
 
 type Job = 'orbit' | 'gto' | 'moon' | 'planner' | 'journey';
-const fmt = (n: number, d = 2) => n.toLocaleString('en-AU', { minimumFractionDigits: d, maximumFractionDigits: d });
 const iso = (ms: number) => new Date(ms).toISOString().slice(0, 16).replace('T', ' ');
 
 // The design survives switching tabs (the panel unmounts): kept here for
@@ -90,6 +90,7 @@ export function RocketPanel({ clock, mission, journey, onFlown }: { clock: SimCl
     if (!p) return null;
     const near = PADS.reduce((a, b) => (Math.abs(b.lat - (J.start.latDeg ?? 28.5)) < Math.abs(a.lat - (J.start.latDeg ?? 28.5)) ? b : a));
     return { ...p, fromJourney: true, job: { pad: near.key, inc: Math.ceil(Math.abs(near.lat) * 10) / 10, alt: J.start.altKm } } as Preset;
+    // oxlint-disable-next-line react-hooks/exhaustive-deps -- the journey's version stands for its title and start
   }, [fromPad, stack.chosen, journey.vehicle.payload, journey.version]);
   const presets = journeyPreset ? [...PRESETS, journeyPreset] : PRESETS;
   const [preset, setPreset] = useSaved('preset', LAUNCHERS.length);
@@ -216,12 +217,7 @@ export function RocketPanel({ clock, mission, journey, onFlown }: { clock: SimCl
   // DISARM stands it down.
   const [armed, setArmed] = useState(false);
   useEffect(() => { setArmed(false); }, [flight]);
-  useEffect(() => {
-    if (!armed) return;
-    const key = (e: KeyboardEvent) => { if (e.key === 'Escape') { e.preventDefault(); setArmed(false); } };
-    window.addEventListener('keydown', key, true);
-    return () => window.removeEventListener('keydown', key, true);
-  }, [armed]);
+  useDisarmOnEscape(armed, setArmed);
   const launch = () => {
     if (!flight?.res || !orbit || !armed) return;
     setArmed(false);

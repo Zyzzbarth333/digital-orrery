@@ -1,6 +1,6 @@
 // src/app/clock-entry.ts
 //
-// Typing the clock (panels.tsx, ClockWindow): what a person types, read as
+// Typing the clock (time-band.tsx, ClockWindow): what a person types, read as
 // UTC, and the arrow keys stepping the part of it under the caret. Kept out
 // of the component so it can be checked in Node (clock-entry.test.mjs).
 //

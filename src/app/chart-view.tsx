@@ -29,24 +29,25 @@ import { bodyAxesEqj } from '@digital-orrery/physics/orientation.js';
 import { stateTeme } from '@digital-orrery/physics/satellites.js';
 import { temeToItrf, subPoint } from '@digital-orrery/physics/passes.js';
 import { LANDING_SITES, siteBody } from '@digital-orrery/physics/landingSites.js';
+import { dot, norm } from '@digital-orrery/physics/vec.js';
 import { ChartRenderer, RAMPS, LAND_TOP_M, SEA_DEEP_M, type Viewport } from '../chart/ChartRenderer';
 import { LAYER } from '../chart/chartMaterial';
 import { Elevation, type ElevationEntry } from '../chart/elevation';
-import { drawOverlay, drawFurniture, type Feature, type Hit, type OverlayInput, type Track } from '../chart/overlay';
-import { inverse, wrapPi, type Proj, type View } from '../chart/projection';
+import { drawOverlay, drawFurniture, PAPER as PAPER_HEX, type Feature, type Hit, type OverlayInput, type Track } from '../chart/overlay';
+import { D, inverse, wrapPi, type Proj, type View } from '../chart/projection';
 import { SHEET_SETS, allSheets, sheetAt } from '../chart/sheets';
 import { LAUNCH_SITES } from '../chart/launchSites';
 import { craftTrackOf } from '../chart/craftTrack';
 import { SourceTag } from './source-tag';
+import { getJson } from '../browser/fetchData.js';
 import type { SimClock } from './clock';
 import type { CraftOrbit } from './mission';
 
-const D = Math.PI / 180;
 const DEBUG = new URLSearchParams(window.location.search).has('debug');
 const PIXEL = new Uint8Array(4);
 const ROOT = `${import.meta.env.BASE_URL}charts/`;
-const PAPER_HEX = '#e9e3d6';
-const PAPER: [number, number, number] = [0xe9 / 255, 0xe3 / 255, 0xd6 / 255];
+// The paper as the shader takes it, each channel 0 to 1.
+const PAPER = [1, 3, 5].map((i) => parseInt(PAPER_HEX.slice(i, i + 2), 16) / 255) as [number, number, number];
 const MARGIN = 22;          // the border round the map, for its figures
 const POLAR_MAIN = 60 * D;  // a polar view reaches 60° from its pole
 const POLAR_INSET = 35 * D; // an inset, 35° (to 55°): USGS's polar sheets reach 65°
@@ -56,13 +57,13 @@ interface BodyIndex { elevation?: ElevationEntry; names?: { path: string; count:
 interface ChartIndex { bodies: Record<string, BodyIndex> }
 
 let indexP: Promise<ChartIndex | null> | null = null;
-const chartIndex = () => (indexP ??= fetch(`${ROOT}index.json`).then((r) => (r.ok ? r.json() : null)).catch(() => null));
+const chartIndex = () => (indexP ??= (getJson(`${ROOT}index.json`, 'chart index') as Promise<ChartIndex>).catch(() => null));
 interface Names { features: Feature[]; regional: Set<string> }
 const namesP = new Map<string, Promise<Names>>();
 function namesOf(body: string, path: string): Promise<Names> {
   let p = namesP.get(body);
   if (!p) {
-    p = fetch(ROOT + path).then((r) => r.json() as Promise<NamesFile>).then((n) => ({
+    p = (getJson(ROOT + path, `${body} names`) as Promise<NamesFile>).then((n) => ({
       features: n.features.map(([name, type, lat, lon, diamKm, id]) => ({ name, type, lat: lat * D, lon: lon * D, diamKm, id })),
       // The regions (planitiae, terrae, maria...) are lettered in wide capitals.
       regional: new Set(Object.entries(n.types).filter(([, t]) => REGIONAL.test(t)).map(([k]) => k)),
@@ -107,11 +108,10 @@ const LAYER_KEYS: { key: LayerKey; label: string; title: string }[] = [
 // The Sun's direction in the body's own frame (x to 0° longitude, z north), or null.
 function sunFixed(key: BodyKey, ms: number): [number, number, number] | null {
   try {
-    const d = new Date(ms), r = bodyState(key, d).r, n = Math.hypot(r[0], r[1], r[2]);
+    const d = new Date(ms), r = bodyState(key, d).r, n = norm(r);
     if (!n) return null;
     const s = eclToEqj([-r[0] / n, -r[1] / n, -r[2] / n]) as number[], A = bodyAxesEqj(key, d) as number[][];
-    const dot = (a: number[]) => a[0] * s[0] + a[1] * s[1] + a[2] * s[2];
-    return [dot(A[0]), dot(A[1]), dot(A[2])];
+    return [dot(A[0], s), dot(A[1], s), dot(A[2], s)];
   } catch { return null; }
 }
 
@@ -180,6 +180,7 @@ export default function ChartView({ scene, body, clock, phone, insetRight, inset
   });
   const st = S.current;
   st.layers = layers; st.proj = proj; st.phone = phone; st.features = features;
+  // oxlint-disable-next-line react-hooks/exhaustive-deps -- st is the frame loop's state, the same object every render: marked, not read
   useEffect(() => { st.dirty = true; }, [layers, proj, phone, features, colourIn, insetRight, insetBottom]);
 
   const setLayer = (k: LayerKey, on: boolean) => {
@@ -214,7 +215,8 @@ export default function ChartView({ scene, body, clock, phone, insetRight, inset
     el.onChange = () => { renderer.sync(); st.dirty = true; };
     void el.loadBase().catch(() => {});
     return () => { el.dispose(); if (st.elev === el) st.elev = null; };
-  }, [index, body]);
+    // oxlint-disable-next-line react-hooks/exhaustive-deps -- earth and name follow body; st is the frame loop's state, written, and the same object every render
+  }, [index, body, renderer]);
   useEffect(() => {
     setColourIn(false);
     renderer.setColour(null);
@@ -238,6 +240,7 @@ export default function ChartView({ scene, body, clock, phone, insetRight, inset
     return p === 'eq' && h > 1.2 * w ? { ...v, scale: Math.min(h / Math.PI, (4 * w) / (2 * Math.PI)) } : v;
   };
   const reset = () => { const f = st.frame; st.view = opening(f.w, f.h, st.proj); st.fitScale = fit(f.w, f.h, st.proj).scale; st.dirty = true; };
+  // oxlint-disable-next-line react-hooks/exhaustive-deps -- reset reads only st (st.proj set as this renders), so every render's reset does the same
   useEffect(() => { reset(); }, [proj, body]);
 
   useLayoutEffect(() => {
@@ -265,6 +268,7 @@ export default function ChartView({ scene, body, clock, phone, insetRight, inset
     const ro = new ResizeObserver(measure);
     ro.observe(el); ro.observe(cell);
     return () => ro.disconnect();
+    // oxlint-disable-next-line react-hooks/exhaustive-deps -- measured as it mounts and on each resize; reset reads only st, the same object every render
   }, []);
 
   const clamp = (v: View): View => {
@@ -432,7 +436,9 @@ export default function ChartView({ scene, body, clock, phone, insetRight, inset
     scene.setChart(draw);
     st.dirty = true;
     return () => scene.setChart(null);
+    // oxlint-disable-next-line react-hooks/exhaustive-deps -- the draw reads React's values through live and the frame's through st, so the scene's hook is set once (ports and clock read nothing else)
   }, [scene, renderer]);
+  // oxlint-disable-next-line react-hooks/exhaustive-deps -- st is the frame loop's state, the same object every render: marked, not read
   useEffect(() => { st.dirty = true; }, [index, sheets, siteMarks, padMarks, regionalCodes, radiusKm, colourIn]);
 
   // ---- the pointer
@@ -499,6 +505,7 @@ export default function ChartView({ scene, body, clock, phone, insetRight, inset
     const wheel = (e: WheelEvent) => { e.preventDefault(); const p = local(e); zoomAt(Math.exp(-e.deltaY * (e.deltaMode ? 0.05 : 0.0015)), p.x, p.y); };
     el.addEventListener('wheel', wheel, { passive: false });
     return () => el.removeEventListener('wheel', wheel);
+    // oxlint-disable-next-line react-hooks/exhaustive-deps -- zoomAt and local read only st and refs, the same in every render
   }, []);
   const onKeyDown = (e: React.KeyboardEvent) => {
     const v = st.view;

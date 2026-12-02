@@ -12,7 +12,7 @@
 // satellites 2.5 MB (0.9 MB compressed), the rest 0.8 MB together.
 
 import { useState } from 'react';
-import { RailGroup, onNote } from './panels';
+import { RailGroup, SwitchRow, onNote } from './panels';
 import { SAT_GROUPS, SAT_LAYERS, layerColour, type NamedSat, type SatSource, type SatCloud, type SatLayerKey } from '../scene/satellites';
 
 export interface SatelliteApi {
@@ -41,13 +41,7 @@ export function SatelliteRail({ api }: { api: SatelliteApi }) {
     <RailGroup title="Satellites" note={onNote(SAT_LAYERS.filter((l) => api.layers[l.key]).map((l) => l.label))}>
       <ul className="body-list small-bodies">
         {SAT_LAYERS.map((l) => (
-          <li key={l.key}>
-            <button className="body-row" role="switch" aria-checked={api.layers[l.key]} onClick={() => api.setLayer(l.key, !api.layers[l.key])} title={l.hint}>
-              <span className="lamp-sq" style={{ background: api.layers[l.key] ? layerColour(l.key) : 'transparent', borderColor: layerColour(l.key) }} />
-              <span>{l.label}</span>
-              <span className="dist">{api.layers[l.key] ? 'on' : 'off'}</span>
-            </button>
-          </li>
+          <li key={l.key}><SwitchRow on={api.layers[l.key]} onToggle={(v) => api.setLayer(l.key, v)} label={l.label} colour={layerColour(l.key)} title={l.hint} /></li>
         ))}
       </ul>
       {any && api.source && (

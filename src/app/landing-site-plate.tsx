@@ -7,8 +7,7 @@
 // source tag, as on the bodies' plate.
 
 import { useClock, type SimClock } from './clock';
-import { Readout, fmtGroup, type Row } from './readout';
-import { usePeek } from './peek';
+import { PlateBody, fmtGroup, type Row } from './readout';
 import { bodyState } from '../scene/OrreryScene';
 import { BODY_BY_KEY, type BodyKey } from '../scene/catalogue';
 import { SITE_SOURCES, TIME_SOURCES, MOON_RADIUS_KM, SMALL_BODY_NAMES, landedText, sunElevationDeg, siteBody, siteRadii, onSmallBody, type LandingSite } from '@digital-orrery/physics/landingSites.js';
@@ -82,20 +81,11 @@ export function LandingSitePlate({ clock, site: s }: { clock: SimClock; site: La
       ? `${bodyName} is drawn as a sphere of its size with no rotation model, so the site is not marked on it; the camera goes to the body.`
       : `Drawn on ${bodyName}'s reference ${radii && radii[0] !== radii[2] ? `ellipsoid (${fmtGroup(radii[0], 0)} × ${fmtGroup(radii[2], 0)} km)` : `sphere (${fmtGroup(radii![0], 1)} km)`}, turned with its IAU rotation model.`;
   // The phone's peek: the body it is on, and when it landed.
-  usePeek([{ label: 'On', value: bodyName, ...where }, rows[0]]);
   return (
-    <div className="tab-body">
-      <div className="plate-head">
-        <h2>{s.name}</h2>
-        <p className="engraved">{KIND[s.kind]} · {s.agency} · {moon ? s.place : `${bodyName}, ${s.place}`}</p>
-      </div>
-      <p className="strip" aria-hidden="true">Readout · source</p>
-      <Readout rows={rows} />
-      <div className="plate-notes">
-        {s.note && <p>{s.note}</p>}
-        <p>Coordinates: {src.cite}. <a href={src.url} target="_blank" rel="noreferrer">Source</a>.</p>
-        <p>{drawn} Choose a body in the rail to leave it.</p>
-      </div>
-    </div>
+    <PlateBody title={s.name} kind={<>{KIND[s.kind]} · {s.agency} · {moon ? s.place : `${bodyName}, ${s.place}`}</>} rows={rows} peek={[{ label: 'On', value: bodyName, ...where }, rows[0]]}>
+      {s.note && <p>{s.note}</p>}
+      <p>Coordinates: {src.cite}. <a href={src.url} target="_blank" rel="noreferrer">Source</a>.</p>
+      <p>{drawn} Choose a body in the rail to leave it.</p>
+    </PlateBody>
   );
 }

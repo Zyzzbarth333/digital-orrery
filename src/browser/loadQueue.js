@@ -20,7 +20,7 @@
 // they always did.
 //
 // What is loading, with the bytes so far where known, is published for
-// the console's load lamp (LoadLamp in panels.tsx).
+// the sky's load readout (LoadReadout in src/scene/SceneView.tsx).
 
 /** @typedef {'first' | 'bulk'} Lane */
 
