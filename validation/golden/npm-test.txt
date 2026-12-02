@@ -3425,6 +3425,10 @@ TT seconds across the leap second at the end of 2016
   PASS  23:59:59 to 00:00:00 UTC: 2 s of TT
   PASS  UTC to TT and back: the same instant, 7 of them about the second
   PASS  23:59:60.001, .5 and .999: 00:00:00 UTC
+  PASS  TT at 23:59:59.999, just before: 2016-12-31T23:59:59.999Z UTC
+  PASS  TT at 23:59:60.000: 2017-01-01T00:00:00.000Z UTC
+  PASS  TT at 23:59:60.5: 2017-01-01T00:00:00.000Z UTC
+  PASS  TT at 00:00:00 on 1 January 2017: 2017-01-01T00:00:00.000Z UTC
 UT1 - UTC (eop.js) across the same second and at the table's ends
   PASS  UT1 - UTC goes from -0.4088 s to 0.5912 s: up 1.000000 s
   PASS  the table starts on 1 January 2000

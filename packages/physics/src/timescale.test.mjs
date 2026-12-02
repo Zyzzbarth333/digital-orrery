@@ -47,6 +47,16 @@ check(sides.every((s) => utcMsAtTt(ttSeconds(at(s))) === at(s)), `UTC to TT and 
 // utcMsAtTt gives the second's end, so the clock shows 00:00:00 for it.
 const inside = [0.001, 0.5, 0.999].map((f) => utcMsAtTt(t59 + 1 + f));
 check(inside.every((ms) => ms === at('2017-01-01T00:00:00Z')), '23:59:60.001, .5 and .999: 00:00:00 UTC');
+// From the second's first instant, 23:59:60.000, too: 00:00:00 is where
+// ttSeconds puts the TT at its end (t59 + 2), so UTC never steps back, and
+// TT to UTC and back lands on that end. (It gave 23:59:59.000 there.)
+const iso = (ms) => new Date(ms).toISOString();
+for (const [name, tt, want] of [['23:59:59.999, just before', ttSeconds(at('2016-12-31T23:59:59.999Z')), '2016-12-31T23:59:59.999Z'],
+  ['23:59:60.000', t59 + 1, '2017-01-01T00:00:00Z'], ['23:59:60.5', t59 + 1.5, '2017-01-01T00:00:00Z'],
+  ['00:00:00 on 1 January 2017', t00, '2017-01-01T00:00:00Z']]) {
+  const ms = utcMsAtTt(tt);
+  check(ms === at(want), `TT at ${name}: ${iso(ms)} UTC`);
+}
 
 console.log('UT1 - UTC (eop.js) across the same second and at the table\'s ends');
 // UT1 runs on through the leap second, so UT1 - UTC goes up by one second
