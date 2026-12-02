@@ -60,14 +60,21 @@ export function marsLs(ms) {
 }
 
 // The instant (ms) at which a Mars year began (Ls 0), to well under a second.
+// Kept once found: marsSeason asks for two years' starts every frame the
+// dust layer is on, and each is a Newton solve of a few marsLs calls.
+const yearStarts = new Map();
 export function marsYearStart(my) {
-  let t = MY1_GUESS_MS + (my - 1) * YEAR_GUESS_D * DAY_MS;
+  let t = yearStarts.get(my);
+  if (t !== undefined) return t;
+  t = MY1_GUESS_MS + (my - 1) * YEAR_GUESS_D * DAY_MS;
   for (let k = 0; k < 20; k++) {
     const rate = wrap180(marsLs(t + DAY_MS / 2) - marsLs(t - DAY_MS / 2)) / DAY_MS;   // deg per ms
     const step = wrap180(marsLs(t)) / rate;
     t -= step;
     if (Math.abs(step) < 1) break;
   }
+  if (yearStarts.size >= 256) yearStarts.clear();
+  yearStarts.set(my, t);
   return t;
 }
 
