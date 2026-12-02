@@ -329,7 +329,11 @@ The rail's **FIND** field ([`find.tsx`](../../src/app/find.tsx), the `/`
 key) finds any of the 135,353 drawn bodies by number ("433", "(433)",
 "433 Eros"), name ("eros") or designation ("1997 AU24", "1P", "2026 P4"
 for C/2026 P4), its first three matches listed as **Asteroids and comets**
-among FIND's other kinds. The chosen one is flown to and given a plate as
+among FIND's other kinds. Each kind lists an exact name first, then one
+that starts with the query, then a word in a name that does, then any
+other, without case, accents or apostrophes, and writes a designation
+such as 2014 FE72 with a non-breaking space so it never wraps
+(`find-rank.ts`, checked by `find-rank.test.mjs`). The chosen one is flown to and given a plate as
 a named one is, and joins the Fly to list. If its population is switched
 off (say the comets), FIND switches it on first, with the same state as its
 switch in the rail, and says so under the field ("Comets shown").
