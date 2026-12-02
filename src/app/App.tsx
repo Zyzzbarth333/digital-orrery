@@ -196,10 +196,19 @@ export function App() {
   useJourney(journey);
   useEffect(() => { scene.current?.setPaused(journey.plotOpen); }, [journey.plotOpen]);
   const launched = useRef(false);
-  const [following, setFollowing] = useState<number | null>(null);
-  // A named asteroid or comet the camera is on (its marker or the rail's
-  // list): the plate shows it until a body or a craft is chosen.
-  const [small, setSmall] = useState<string | null>(null);
+  // What the camera is on when it is not a body, one at a time: a followed
+  // craft; a named asteroid or comet (its marker or the rail's list); an
+  // Earth satellite (its marker, the rail's list or its search), by NORAD
+  // id; a debris cloud the camera is framing (the rail's Fly-to list); or a
+  // spacecraft beyond Earth orbit, by key, which shares the satellite's
+  // place on the plate. The plate shows it until a body or another pick is
+  // chosen.
+  const [pick, setPick] = useState<{ kind: 'craft' | 'sat'; id: number } | { kind: 'small' | 'cloud' | 'probe'; id: string } | null>(null);
+  const following = pick?.kind === 'craft' ? pick.id : null;
+  const small = pick?.kind === 'small' ? pick.id : null;
+  const sat = pick?.kind === 'sat' ? pick.id : null;
+  const satCloud = pick?.kind === 'cloud' ? pick.id : null;
+  const probe = pick?.kind === 'probe' ? pick.id : null;
   const [named, setNamed] = useState<readonly Named[]>([]);
   const smallBody = small ? named.find((b) => b.pdes === small) ?? null : null;
   // An irregular moon is a small focus too, as 'irr:<key>' (OrreryScene.focusOnSmall).
@@ -216,18 +225,12 @@ export function App() {
     pick: (j: number) => { const key = scene.current?.smallBodies.adopt(j); if (key) scene.current?.focusOnSmall(key); },
     get count() { return scene.current?.smallBodies.count ?? 0; },
   }), []);
-  // An Earth satellite the camera is on (its marker, the rail's list or its
-  // search), by NORAD id: the plate shows it until a body, craft or small
-  // body is chosen.
-  const [sat, setSat] = useState<number | null>(null);
   const [satLayers, setSatLayers] = useState<Record<SatLayerKey, boolean>>(saved.sats);
-  // A debris cloud the camera is framing (the rail's Fly-to list), by key.
-  const [satCloud, setSatCloud] = useState<string | null>(null);
   const [satClouds, setSatClouds] = useState<readonly SatCloud[]>([]);
   const [satNamed, setSatNamed] = useState<{ named: readonly NamedSat[]; source: SatSource | null }>({ named: [], source: null });
   // Each layer's switch, as the rail holds it: FIND switches one on through
   // the same state when what it found is hidden.
-  const setSatLayer = (k: SatLayerKey, on: boolean) => { setSatLayers((l) => ({ ...l, [k]: on })); scene.current?.satellites.setLayer(k, on); if (k === 'debris' && !on) setSatCloud(null); };
+  const setSatLayer = (k: SatLayerKey, on: boolean) => { setSatLayers((l) => ({ ...l, [k]: on })); scene.current?.satellites.setLayer(k, on); if (k === 'debris' && !on) setPick((p) => (p?.kind === 'cloud' ? null : p)); };
   const satApi: SatelliteApi = {
     layers: satLayers,
     setLayer: setSatLayer,
@@ -252,9 +255,6 @@ export function App() {
   const chartable = !!chartBody && !!scene.current?.hasDayMap(chartBody);
   useEffect(() => { if (chartOn && !chartable) setChartOn(false); }, [chartOn, chartable]);
   const cloudView = satCloud !== null ? scene.current?.satellites.cloudView(satCloud) ?? null : null;
-  // A spacecraft beyond Earth orbit the camera is on, by key: it shares the
-  // satellite's place on the plate.
-  const [probe, setProbe] = useState<string | null>(null);
   const [probeOn, setProbeOn] = useState(saved.probes);
   const [probes, setProbes] = useState<{ craft: readonly Probe[]; fetched: string | null }>({ craft: [], fetched: null });
   const setProbeLayer = (on: boolean) => { setProbeOn(on); scene.current?.spacecraft.setOn(on); };
@@ -312,19 +312,19 @@ export function App() {
   };
   // HOME: the view a first visit opens on (the clock and the switches stay as they are).
   const goHome = () => {
-    setFollowing(null); setSmall(null); setSat(null); setSatCloud(null); setProbe(null); setFocus('sun');
+    setPick(null); setFocus('sun');
     clearStore(session, VIEW_KEY);
     scene.current?.home();
   };
   // The followed craft's name, kept current (a rocket's climb included).
   const followName = useSyncExternalStore(mission.subscribe, () => craftById(mission, following)?.name ?? 'Craft');
-  const followCraft = (id: number) => { mission.select(id); scene.current?.focusOnCraft(id); setFollowing(id); setSmall(null); setSat(null); setSatCloud(null); setProbe(null); };
+  const followCraft = (id: number) => { mission.select(id); scene.current?.focusOnCraft(id); setPick({ kind: 'craft', id }); };
   // A body, a moon or a barycentre, from the rail or FIND.
   // A guide's tag or an orbit line clicked (guide-plate.tsx): its plate
   // shows until the view changes (another body, craft or pick) or a body
   // is chosen in the rail.
   const [info, setInfo] = useState<{ guide?: GuidePick; orbit?: BodyKey; star?: number; view: string } | null>(null);
-  const chooseBody = (k: FocusKey) => { setInfo(null); setFollowing(null); setSmall(null); setSat(null); setSatCloud(null); setProbe(null); setFocus(k); scene.current?.focusOn(k); };
+  const chooseBody = (k: FocusKey) => { setInfo(null); setPick(null); setFocus(k); scene.current?.focusOn(k); };
 
   // The rail's FIND field (find.tsx): every kind the app flies to, in one
   // search. A pick flies as the rail's own controls do; where the found
@@ -472,10 +472,10 @@ export function App() {
     sc.onOrbitPick = (orbit) => { setInfo({ orbit, view: viewKey.current }); panels.open('plate'); };
     // A click on empty sky closes a star's plate (and nothing else).
     sc.onStarPick = (i) => { if (i !== null) chooseStar(i); else setInfo((x) => (x?.star !== undefined ? null : x)); };
-    sc.onSmallPick = (pdes) => { setFollowing(null); setSmall(pdes); setSat(null); setSatCloud(null); setProbe(null); };
-    sc.onSatPick = (id) => { setFollowing(null); setSmall(null); setSat(id); setSatCloud(null); setProbe(null); };
-    sc.onSatCloudPick = (key) => { setFollowing(null); setSmall(null); setSat(null); setSatCloud(key); setProbe(null); };
-    sc.onProbePick = (key) => { setFollowing(null); setSmall(null); setSat(null); setSatCloud(null); setProbe(key); };
+    sc.onSmallPick = (pdes) => setPick({ kind: 'small', id: pdes });
+    sc.onSatPick = (id) => setPick({ kind: 'sat', id });
+    sc.onSatCloudPick = (key) => setPick({ kind: 'cloud', id: key });
+    sc.onProbePick = (key) => setPick({ kind: 'probe', id: key });
     sc.spacecraft.onIndex = (craft, fetched) => setProbes({ craft, fetched });
     sc.satellites.onNamed = (named, source) => setSatNamed({ named, source });
     sc.satellites.onClouds = setSatClouds;
@@ -581,8 +581,9 @@ export function App() {
       else if (e.key === 'ArrowLeft') clock.setRate(RATES[Math.max(0, ri - 1)].rate);
       else if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
         const k = BODIES[e.key === 'ArrowDown' ? Math.min(BODIES.length - 1, bi + 1) : Math.max(0, bi - 1)].key;
-        // From a small body, the scene's focus may already be this one.
-        if (small !== null || sat !== null || satCloud !== null || probe !== null) { setSmall(null); setSat(null); setSatCloud(null); setProbe(null); scene.current?.focusOn(k); }
+        // From a craft or a small body, the scene's focus may already be
+        // this one (the Sun, from a craft launched there).
+        if (pick !== null) { setPick(null); scene.current?.focusOn(k); }
         setFocus(k);
       }
       else if (e.key === 'n' || e.key === 'N') clock.setTime(Date.now());
@@ -591,7 +592,7 @@ export function App() {
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
-  }, [clock, focus, consoleOpen, small, sat, satCloud, probe, journey, phone, stop, chartOn, chartable]);
+  }, [clock, focus, consoleOpen, pick, journey, phone, stop, chartOn, chartable]);
 
   const view = [focus, small, sat, satCloud, probe, following].join('|');
   const viewKey = useRef(view);
@@ -676,7 +677,7 @@ export function App() {
   );
   const flight = { mission, consoleOpen, onToggleConsole: () => setConsoleOpen(!consoleOpen), following, onFollow: followCraft };
   const rail = (
-    <BodyRail clock={clock} focus={following === null && small === null && sat === null && satCloud === null && probe === null ? focus : null} onSelect={chooseBody}
+    <BodyRail clock={clock} focus={pick === null ? focus : null} onSelect={chooseBody}
       find={find} onKeys={() => setKeysOpen((o) => !o)} onHover={(k) => scene.current?.setHover(k)}
       named={named} small={small} onSmall={(pdes) => scene.current?.focusOnSmall(pdes)}
       frame={frame} onFrame={setFrame}
@@ -702,7 +703,7 @@ export function App() {
     <PhoneContext.Provider value={phone}>
     <div className={`app${phone ? ' phone' : ''}${side ? ' side' : ''}`}
       data-rail={phone ? undefined : pins.rail ? 'pinned' : 'stowed'} data-plate={phone ? undefined : pins.plate ? 'pinned' : 'stowed'}>
-      <SceneView clock={clock} focus={focus} onFocusChange={(k) => { setFollowing(null); setSmall(null); setSat(null); setSatCloud(null); setProbe(null); setFocus(k); }} onReady={onReady}
+      <SceneView clock={clock} focus={focus} onFocusChange={(k) => { setPick(null); setFocus(k); }} onReady={onReady}
         onFrame={(t, jumps) => mission.frame(t, jumps)} insetRight={phone ? cover.right : inset} insetBottom={phone ? cover.bottom : 0}
         view={following !== null ? { kind: 'follow', name: followName } : { kind: 'focus', name: viewName }}
         flying={flying} frame={frame} panned={panned} onCentre={() => scene.current?.recentre()} onHome={goHome} onView={viewStep}
