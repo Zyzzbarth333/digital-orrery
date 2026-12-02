@@ -300,7 +300,7 @@ three simulators:
   5 ms step. It keeps the motors' thrust curves and ignition times, the
   masses as OpenRocket flew them, the drag coefficient against time and
   against Mach (burning and coasting), and the results
-  (`fixtures/rocket_xcheck.json`). No OpenRocket code is in the repo.
+  (`packages/physics/src/fixtures/rocket_xcheck.json`). No OpenRocket code is in the repo.
 - **RocketPy 1.13** (MIT), in its point-mass "3 DOF" mode, given the same
   thrust curves, masses and Mach tables (`tools/rocketpy/fly.py`, in its
   own Python environment, `tools/rocketpy/requirements.txt`). Its 3-DOF
