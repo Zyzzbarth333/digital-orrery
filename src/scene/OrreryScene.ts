@@ -786,19 +786,16 @@ export class OrreryScene {
       const [X, Y, Z] = (bodyAxesEqj('sun', date) as Vec3[]).map((a) => toRender(eqjToEcl(a) as Vec3, new THREE.Vector3()).normalize());
       return new THREE.Matrix3().set(X.x, X.y, X.z, Y.x, Y.y, Y.z, Z.x, Z.y, Z.z);
     });
-    this.smallBodies.setScale(this.scale.max, this.renderer.getPixelRatio());
     this.smallBodies.onPick = (pdes) => this.focusOnSmall(pdes);
     this.irregulars = new IrregularMoonLayer(this.scene, this.overlay);
     const eqjToRender = renderToEqj().transpose();
     this.sky = new SkyLayer(this.scene, this.overlay, import.meta.env.BASE_URL, (d) => this.behindDisc(d));
     this.sky.eqjToRender = (v) => v.applyMatrix3(eqjToRender).normalize();
     this.sky.onPick = (i) => this.onStarPick(i);
-    this.irregulars.setScale(this.renderer.getPixelRatio());
     this.irregulars.onPick = (key) => this.focusOnSmall(`irr:${key}`);
     this.sites = new LandingSiteLayer(this.overlay);
     this.sites.onPick = (key) => this.focusOnSite(key);
     this.satellites = new SatelliteLayer(this.scene, this.overlay, import.meta.env.BASE_URL);
-    this.satellites.setScale(this.scale.max, this.renderer.getPixelRatio());
     this.satellites.onPick = (id) => this.focusOnSatellite(id);
     this.groundTrack = new GroundTrack(BODY_BY_KEY.earth.radiiKm);
     this.spacecraft = new SpacecraftLayer(this.scene, this.overlay,
@@ -816,6 +813,7 @@ export class OrreryScene {
     if (new URLSearchParams(location.search).has('debug')) (window as unknown as { orrery: OrreryScene }).orrery = this;
     this.resizeObserver = new ResizeObserver(() => this.resize());
     this.resizeObserver.observe(container);
+    this.applyScale();
     this.resize();
     this.lastFrame = performance.now();
     this.raf = requestAnimationFrame(this.frame);
@@ -1219,11 +1217,21 @@ export class OrreryScene {
     this.renderer.setSize(w, h, false);
     this.renderer.getDrawingBufferSize(this.buffer);
     this.post.setSize(this.buffer.x, this.buffer.y, this.renderer.getPixelRatio());
-    if (this.starPoints) setStarScale(this.starPoints, this.scale.max, this.renderer.getPixelRatio());
-    this.smallBodies?.setScale(this.scale.max, this.renderer.getPixelRatio());
-    this.satellites?.setScale(this.scale.max, this.renderer.getPixelRatio());
+    this.applyScale();
     this.camera.aspect = w / h;
     this.applyInset();
+  }
+
+  // The point layers' sizes for the renderer's pixel ratio, which the
+  // adaptive render scale steps (frame): the stars', small bodies' and
+  // satellites' widths stay the same in CSS pixels, and the irregular
+  // moons' points are sized in render pixels.
+  private applyScale(): void {
+    const ratio = this.renderer.getPixelRatio();
+    if (this.starPoints) setStarScale(this.starPoints, this.scale.max, ratio);
+    this.smallBodies.setScale(this.scale.max, ratio);
+    this.satellites.setScale(this.scale.max, ratio);
+    this.irregulars.setScale(ratio);
   }
 
   // The near plane: a tenth of the camera's distance from its pivot,

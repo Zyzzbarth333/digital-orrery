@@ -192,8 +192,9 @@ export class IrregularMoonLayer {
     if (!on) for (const key of [...this.lineEpoch.keys()]) this.dropLine(key);
   }
 
-  // The points' size in device pixels (the scene's pixel ratio).
-  setScale(deviceRatio: number): void { (this.points.material as THREE.ShaderMaterial).uniforms.uSize.value = Math.round(3 * deviceRatio + 1); }
+  // The points' size in render pixels, for the renderer's pixel ratio: set
+  // again at each step of the adaptive render scale (OrreryScene.applyScale).
+  setScale(ratio: number): void { (this.points.material as THREE.ShaderMaterial).uniforms.uSize.value = Math.round(3 * ratio + 1); }
 
   // Heliocentric ecliptic km of a moon this frame (its planet's centre from
   // the scene), or null when it has not been placed.
