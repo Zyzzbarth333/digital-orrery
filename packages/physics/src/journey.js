@@ -44,15 +44,12 @@ import { bodyConstants, MU_SUN, ZONAL } from './bodies.js';
 import { bodyAxesEqj } from './orientation.js';
 import { nodeRate, flownNodeRate, turnPlane, leaveCircularDv, planeAngle, flownParking, parkedAt } from './parkingPlane.js';
 import { moonPlaneTrack, moonEccentricityTrack } from './lunarPlane.js';
-import { PLANETS } from './constants.js';
+import { PLANETS, AU_KM } from './constants.js';
 import { nelderMead } from './trajsearch.js';
 import * as X from './transfers.js';
-import { dot, cross, norm, unit } from './vec.js';
+import { dot, cross, norm, unit, add, sub, scale, clampUnit, wrapPi } from './vec.js';
 
-const DAY = 86400, DAY_MS = 86400e3, AU = 149597870.7, TWO_PI = 2 * Math.PI;
-const add = (a, b) => [a[0] + b[0], a[1] + b[1], a[2] + b[2]];
-const sub = (a, b) => [a[0] - b[0], a[1] - b[1], a[2] - b[2]];
-const scale = (a, k) => [a[0] * k, a[1] * k, a[2] * k];
+const DAY = 86400, DAY_MS = 86400e3, TWO_PI = 2 * Math.PI;
 const Z = [0, 0, 1];
 
 // ---------------- bodies ----------------
@@ -85,12 +82,12 @@ export function bodyInfo(key) {
   if (md) return { key, name: md.name, mu: md.gm, radius: md.radiusKm, parent: md.planet, a: md.a, atmosphere: ATMOSPHERE.has(key), kind: 'moon' };
   if (PLANET_KEYS.includes(key)) {
     const c = bodyConstants(key), p = PLANETS[key];
-    return { key, name: p.name, mu: c.mu, radius: p.radius, parent: 'sun', a: p.semiMajorAxis * AU, atmosphere: ATMOSPHERE.has(key), kind: 'planet' };
+    return { key, name: p.name, mu: c.mu, radius: p.radius, parent: 'sun', a: p.semiMajorAxis * AU_KM, atmosphere: ATMOSPHERE.has(key), kind: 'planet' };
   }
   const s = SMALL.get(key);
   if (!s) throw new Error(`journey: unknown body '${key}'`);
   const R = (s.diameter || 2) / 2;
-  return { key, name: s.name, mu: G_KM * 2e12 * (4 / 3) * Math.PI * R ** 3, radius: R, parent: 'sun', a: s.a * AU, atmosphere: false, kind: 'small', elements: s };
+  return { key, name: s.name, mu: G_KM * 2e12 * (4 / 3) * Math.PI * R ** 3, radius: R, parent: 'sun', a: s.a * AU_KM, atmosphere: false, kind: 'small', elements: s };
 }
 
 // Every body a journey can visit.
@@ -130,7 +127,7 @@ export function stateOf(key, ms) {
   const p = [el.a * (cE - e), el.a * s1 * sE], q = [-f * sE, f * s1 * cE];
   const cw = Math.cos(el.peri), sw = Math.sin(el.peri), cn = Math.cos(el.node), sn = Math.sin(el.node), ci = Math.cos(el.i), si = Math.sin(el.i);
   const rot = ([x, y]) => { const xp = cw * x - sw * y, yp = sw * x + cw * y; return [cn * xp - sn * ci * yp, sn * xp + cn * ci * yp, si * yp]; };
-  return { r: scale(rot(p), AU), v: scale(rot(q), AU / DAY) };
+  return { r: scale(rot(p), AU_KM), v: scale(rot(q), AU_KM / DAY) };
 }
 // About a central body.
 export function relState(key, central, ms) {
@@ -209,7 +206,7 @@ const moonAt = (isVia, key, ms) => (isVia ? relState(key, bodyInfo(key).parent, 
 function moonEnd(m, vinf, key, arrive) {
   if (!m || !vinf) return null;
   const x = moonRoot(m, vinf, key, arrive);
-  return { vinf: x.vinf, speed: x.speed, margin: x.margin, cost: x.cost, rp: x.rp, ahead: x.ahead, swingby: x.swingby, rm: m.r, vAbout: x.vAbout, angleDeg: Math.acos(Math.max(-1, Math.min(1, dot(unit(x.vAbout), unit(m.v))))) * 180 / Math.PI, bestSpeed: moonSpeed(norm(vinf), bodyInfo(key), true, arrive) };
+  return { vinf: x.vinf, speed: x.speed, margin: x.margin, cost: x.cost, rp: x.rp, ahead: x.ahead, swingby: x.swingby, rm: m.r, vAbout: x.vAbout, angleDeg: Math.acos(clampUnit(dot(unit(x.vAbout), unit(m.v)))) * 180 / Math.PI, bestSpeed: moonSpeed(norm(vinf), bodyInfo(key), true, arrive) };
 }
 // A leg's excess velocity about the body at its end (arriving) or its
 // start (leaving): reaching or leaving a moon via its planet, the excess
@@ -245,7 +242,6 @@ const MOON_PLANE_DEGREE = 30;
 // J2 is taken to rule where every other body's tide on the orbit is under
 // 5 % of J2's pull.
 const PLANE_TIDE_MAX = 0.05;
-const clamp1 = (x) => Math.max(-1, Math.min(1, x));
 
 // The parking orbit at stop k that leg k leaves for the planet's own moon,
 // as the flight captures into it: the hyperbola from the way in, in the
@@ -329,7 +325,7 @@ function planeContext(S, legs, k) {
   const fly = (r0) => flownNodeRate({ mu: B.mu, j2: z.j2, jn: z.jn ?? null, R: z.rJ2, pole, r: scale(d, r0), v: scale(unit(cross(n0, d)), Math.sqrt(B.mu / r0)) });
   let r0 = rp, flown = fly(r0);
   for (let it = 0; it < 2 && flown && Math.abs(flown.aMean - rp) > 1e-3; it++) { r0 -= flown.aMean - rp; flown = fly(r0); }
-  const first = nodeRate(B.mu, z.j2, z.rJ2, rp, 0, Math.acos(clamp1(dot(n0, pole))));
+  const first = nodeRate(B.mu, z.j2, z.rJ2, rp, 0, Math.acos(clampUnit(dot(n0, pole))));
   return { body: P.body, B, z, rp, vin, pole, arrMs: P.arrMs, n0, factor: flown ? flown.rate / first : 1, aMean: flown?.aMean };
 }
 
@@ -397,7 +393,7 @@ function moonStayAt(n0, pole, rp, R, arrMs, toMs, track) {
   const et = moonEccentricityTrack({ track, a: rp, toMs, ground: R });
   const fallMs = et.fall !== null && et.fall <= toMs ? et.fall : null;
   const n = Math.min(et.es.length - 1, Math.ceil(((fallMs ?? toMs) - arrMs) / et.dt));
-  st = { altKm: rp - R, iDeg: Math.acos(clamp1(dot(n0, pole))) * RAD, eMax: Math.max(...et.es.slice(0, n + 1)), lowKm: Math.max(0, et.low.km), lowMs: et.low.ms,
+  st = { altKm: rp - R, iDeg: Math.acos(clampUnit(dot(n0, pole))) * RAD, eMax: Math.max(...et.es.slice(0, n + 1)), lowKm: Math.max(0, et.low.km), lowMs: et.low.ms,
     fallMs, fallDays: fallMs === null ? null : (fallMs - arrMs) / DAY_MS };
   if (stays.size > 200) stays.clear();
   stays.set(key, st);
@@ -427,9 +423,7 @@ function moonNodeRate(ctx, track, ms) {
   let total = 0, prev = nodeOf(eqjToEcl(track.normals[0]));
   for (let i = 1; i <= end; i++) {
     const q = nodeOf(eqjToEcl(track.normals[i]));
-    let d = q - prev;
-    d -= TWO_PI * Math.round(d / TWO_PI);
-    total += d; prev = q;
+    total += wrapPi(q - prev); prev = q;
   }
   return total / ((end * track.dt) / 1000);
 }
@@ -444,7 +438,7 @@ function planeAt(ctx, ms, w, n0 = null, quick = false) {
   const stayDays = (ms - ctx.arrMs) / DAY_MS, inPlane = X.departureDv(norm(w), ctx.B.mu, ctx.rp);
   const h = n0 ?? cross(ctx.vin, w);
   if (!(norm(h) > 0)) return null;
-  const n = unit(h), i = Math.acos(clamp1(dot(n, ctx.pole)));
+  const n = unit(h), i = Math.acos(clampUnit(dot(n, ctx.pole)));
   if (ctx.moon) {
     // The Moon: the plane flown through the stay (lunarPlane.js), its node's
     // mean rate over it for the record.
@@ -472,7 +466,7 @@ const planeSummary = (ctx, p) => ({
   normal: ctx.n0, pole: ctx.pole, rate: p.rate, arrMs: ctx.arrMs,
   // At the Moon the plane is flown, not turned about the pole: the trims at
   // the approach put the capture in the plan's plane itself.
-  ...(ctx.moon ? { model: 'moon', iEndDeg: p.n1 ? Math.acos(clamp1(dot(p.n1, ctx.pole))) * RAD : null } : {}),
+  ...(ctx.moon ? { model: 'moon', iEndDeg: p.n1 ? Math.acos(clampUnit(dot(p.n1, ctx.pole))) * RAD : null } : {}),
 });
 
 // For leg k of a solved journey, the extra its departure pays for the
@@ -693,11 +687,11 @@ export function solveLeg(P, Q, depMs, arrMs, { via = 'lambert', revs, branch, ma
 // The prograde angle from r1 to r2 about +z (0 to 2 pi), as Lambert's
 // solver takes it (Curtis Algorithm 5.2, step 2).
 function transferAngle(r1, r2) {
-  const t = Math.acos(Math.max(-1, Math.min(1, dot(r1, r2) / (norm(r1) * norm(r2)))));
+  const t = Math.acos(clampUnit(dot(r1, r2) / (norm(r1) * norm(r2))));
   return cross(r1, r2)[2] >= 0 ? t : TWO_PI - t;
 }
 // The angle between an arc's plane and the departure body's orbit plane.
-const arcTilt = (a, v1) => Math.acos(Math.max(-1, Math.min(1, dot(unit(cross(a.r, a.v)), unit(cross(a.r, v1)))))) * 180 / Math.PI;
+const arcTilt = (a, v1) => Math.acos(clampUnit(dot(unit(cross(a.r, a.v)), unit(cross(a.r, v1))))) * 180 / Math.PI;
 
 // Within 15 degrees of 180 a leg also tries the broken plane, and takes it
 // where it costs less. Within 6 it takes it even where the direct arc is a
@@ -748,7 +742,7 @@ function brokenPlane(a, b, depMs, arrMs, mu, cost) {
   return { ...s, tau: (lo + hi) / 2, turnDeg: planeTurn(s) };
 }
 // The angle between the arcs' planes either side of a burn at r.
-const planeTurn = (s) => Math.acos(Math.max(-1, Math.min(1, dot(unit(cross(s.r, s.v2a)), unit(cross(s.r, s.v1b)))))) * 180 / Math.PI;
+const planeTurn = (s) => Math.acos(clampUnit(dot(unit(cross(s.r, s.v2a)), unit(cross(s.r, s.v1b))))) * 180 / Math.PI;
 
 // Near 180 degrees round the central body the direct arc's plane is
 // ill-defined: a deep-space burn (or a broken plane: with dsm false, for a
@@ -833,7 +827,7 @@ function deepSpaceBurn(a, b, depMs, arrMs, mu, mean, cost, bp) {
   if (!s) return null;
   const c = cost(s.v1, s.v2) + s.midDv;
   if (!Number.isFinite(c)) return null;
-  return { ...s, cost: c, brokenMean, turnDeg: planeTurn(s), heightDeg: Math.asin(Math.max(-1, Math.min(1, dot(s.r, n) / norm(s.r)))) * 180 / Math.PI };
+  return { ...s, cost: c, brokenMean, turnDeg: planeTurn(s), heightDeg: Math.asin(clampUnit(dot(s.r, n) / norm(s.r))) * 180 / Math.PI };
 }
 
 // The ratios a resonant return can take: N of the body's periods for M of
@@ -1530,7 +1524,7 @@ export function legOptions(journey, k, { search = true } = {}) {
   // the moon's), split between the Hohmann burns where it costs least.
   if (g.kind === 'between') {
     const a = relState(g.endA, g.central, earliest), b = relState(g.endB, g.central, earliest);
-    const di = Math.acos(Math.min(1, Math.max(-1, dot(unit(cross(a.r, a.v)), unit(cross(b.r, b.v))))));
+    const di = Math.acos(clampUnit(dot(unit(cross(a.r, a.v)), unit(cross(b.r, b.v)))));
     if (di > 1e-4) {
       const pc = X.hohmannPlaneChange(mu, r1, r2, di);
       options.push({ type: 'planechange', name: 'Hohmann with plane change', ideal: true, dv: vinfCosts(pc.dv1, pc.dv2), tofDays: pc.tof / DAY, depMs: hDep, arrMs: hDep + pc.tof * 1000, note: `${(di * 180 / Math.PI).toFixed(2)}° between the orbits: ${(pc.split * 180 / Math.PI).toFixed(2)}° at departure, the rest on arrival`, unreachable: fixed && wait > DAY });

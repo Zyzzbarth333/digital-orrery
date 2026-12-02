@@ -26,10 +26,7 @@
 
 import { asymptoteVelocities, rotate } from './transfers.js';
 import { addJ2, zonalTerms } from './zonal.js';
-import { dot, cross, norm, unit } from './vec.js';
-
-const scale = (a, k) => [a[0] * k, a[1] * k, a[2] * k];
-const sub = (a, b) => [a[0] - b[0], a[1] - b[1], a[2] - b[2]];
+import { dot, cross, norm, unit, sub, scale, clampUnit, wrapPi } from './vec.js';
 
 // The node's mean rate from the body's oblateness, for an orbit of
 // semi-major axis a, eccentricity e and inclination i to the body's equator
@@ -57,7 +54,7 @@ export function nodeRate(mu, j2, R, a, e, i) {
 // have a node.
 export function flownNodeRate({ mu, j2, jn = null, R, pole, r, v, turns = 10, steps = 240 }) {
   const p = unit(pole);
-  const h0 = cross(r, v), i0 = Math.acos(Math.max(-1, Math.min(1, dot(unit(h0), p))));
+  const h0 = cross(r, v), i0 = Math.acos(clampUnit(dot(unit(h0), p)));
   const a0 = 1 / (2 / norm(r) - dot(v, v) / mu), e0 = norm(sub(scale(r, dot(v, v) / mu - 1 / norm(r)), scale(v, dot(r, v) / mu)));
   const first = nodeRate(mu, j2, R, a0, e0, i0);
   if (Math.sin(i0) < 1e-3 || !(a0 > 0)) return null;
@@ -85,9 +82,7 @@ export function flownNodeRate({ mu, j2, jn = null, R, pole, r, v, turns = 10, st
     // Northward through the equator: the node there, between the steps.
     if (z0 < 0 && z1 >= 0) {
       const f = z0 / (z0 - z1), N0 = nodeOf(x, u), N1 = nodeOf(xn, un);
-      let d = N1 - N0;
-      d -= 2 * Math.PI * Math.round(d / (2 * Math.PI));
-      crossings.push({ t: t + f * dt, node: N0 + f * d });
+      crossings.push({ t: t + f * dt, node: N0 + f * wrapPi(N1 - N0) });
     }
     x = xn; u = un; t += dt;
     // The osculating semi-major axis, averaged over the turns flown from
@@ -98,9 +93,7 @@ export function flownNodeRate({ mu, j2, jn = null, R, pole, r, v, turns = 10, st
   if (crossings.length < 2) return null;
   let total = 0;
   for (let c = 1; c < crossings.length; c++) {
-    let d = crossings[c].node - crossings[c - 1].node;
-    d -= 2 * Math.PI * Math.round(d / (2 * Math.PI));
-    total += d;
+    total += wrapPi(crossings[c].node - crossings[c - 1].node);
   }
   const rate = total / (crossings.at(-1).t - crossings[0].t);
   return { rate, first, ratio: rate / first, aMean: aN ? aSum / aN : a0 };
@@ -124,7 +117,7 @@ export const turnPlane = (n, pole, angle) => rotate(n, unit(pole), angle);
 // aMean, i, node0, u0, pole, e1, e2, equatorial, retro }.
 export function flownParking({ mu, j2, jn = null, R, pole, r, v, turns = 10, steps = 240 }) {
   const p = unit(pole), e1 = unit(Math.abs(p[2]) < 0.9 ? cross(p, [0, 0, 1]) : cross(p, [1, 0, 0])), e2 = cross(p, e1);
-  const h0 = unit(cross(r, v)), cosI = Math.max(-1, Math.min(1, dot(h0, p))), equatorial = Math.sqrt(1 - cosI * cosI) < 1e-3;
+  const h0 = unit(cross(r, v)), cosI = clampUnit(dot(h0, p)), equatorial = Math.sqrt(1 - cosI * cosI) < 1e-3;
   const body = { mu, j2, rJ2: R, pole: p, ...(jn ? { zn: zonalTerms(jn, R) } : {}) };
   const acc = (x) => {
     const d2 = dot(x, x), f = -mu / (d2 * Math.sqrt(d2)), out = [f * x[0], f * x[1], f * x[2]];
@@ -149,8 +142,8 @@ export function flownParking({ mu, j2, jn = null, R, pole, r, v, turns = 10, ste
     const k4v = acc(x.map((q, m) => q + dt * k3x[m])), k4x = u.map((q, m) => q + dt * k3v[m]);
     x = x.map((q, m) => q + (dt / 6) * (k1x[m] + 2 * k2x[m] + 2 * k3x[m] + k4x[m]));
     u = u.map((q, m) => q + (dt / 6) * (k1v[m] + 2 * k2v[m] + 2 * k3v[m] + k4v[m]));
-    const now = angles(x, u), wrap = (d) => d - 2 * Math.PI * Math.round(d / (2 * Math.PI));
-    node += wrap(now.node - prev.node); lat += wrap(now.lat - prev.lat);
+    const now = angles(x, u);
+    node += wrapPi(now.node - prev.node); lat += wrapPi(now.lat - prev.lat);
     prev = now;
     aSum += 1 / (2 / norm(x) - dot(u, u) / mu);
   }

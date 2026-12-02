@@ -35,17 +35,16 @@ import { stepCraft, aimTo, kernelSeconds, kernelMs } from './kernelHost.js';
 import { eclToEqj, helioStateEqj } from './ephemeris.js';
 import { departureHyperbola } from './launch.js';
 import { bodyInfo, sphereOfInfluence, stateOf } from './journey.js';
-import { turnAngle, rotate, moonExcess, asymptoteVelocities, hohmannCircular } from './transfers.js';
+import { turnAngle, rotate, moonExcess, asymptoteVelocities, hohmannCircular, aimingRadius } from './transfers.js';
 import { propagate, lambert } from './orbital.js';
 import { solarSystemBodies, KERNEL_BODIES } from './bodies.js';
 import { MAJOR_MOONS_OF } from './moons.js';
 import { accelHeliocentric } from './nbody.js';
 import { makeEnvironment } from './environment.js';
 import { parkedAt } from './parkingPlane.js';
-import { aimingRadius } from './transfers.js';
 import { bodyAxesEqj } from './orientation.js';
 import { deorbitDv, designBraking, designTerminal, designAscent, planCapture, DESCENT_PERIAPSIS_KM, TOUCHDOWN_SPEED } from './landing.js';
-import { dot, cross, norm, unit } from './vec.js';
+import { dot, cross, norm, unit, add, sub, scale, clampUnit, wrapPi } from './vec.js';
 
 /** @import { V3, Vec } from './vec.js' */
 /** @import { Burn, BodySet } from './kernelHost.js' */
@@ -90,12 +89,6 @@ import { dot, cross, norm, unit } from './vec.js';
 /** @typedef {{ burns: Burn[], path: { t: number, r: number[] }[], arrivals: Arrival[], log: string[], impact: Impact | null, correctionsDv: number, landings: Landing[], captures: Capture[], model: 'full' | 'bare', trouble: string[], gaveUp?: boolean }} Flight */
 
 const DAY = 86400;
-/** @param {Vec} a @param {Vec} b */
-const sub = (a, b) => [a[0] - b[0], a[1] - b[1], a[2] - b[2]];
-/** @param {Vec} a @param {Vec} b */
-const add = (a, b) => [a[0] + b[0], a[1] + b[1], a[2] + b[2]];
-/** @param {Vec} a @param {number} k */
-const scale = (a, k) => [a[0] * k, a[1] * k, a[2] * k];
 const Z = [0, 0, 1];
 // The bodies the kernel pulls with: the planets, the Moon and the planets'
 // major moons (bodies.js splits a planet's system near it), so each of
@@ -126,8 +119,6 @@ const VIA_PLANET_AIMS = [3, 0.5, 0.1, 0.02];
 /** @type {Env} */
 export const JOURNEY_ENV = { mass: JOURNEY_CRAFT.dryMass + JOURNEY_CRAFT.fuel, area: JOURNEY_CRAFT.area, cr: JOURNEY_CRAFT.cr, cd: JOURNEY_CRAFT.cd };
 
-/** @param {Vec} v */
-const ecl = (v) => eclToEqj(v);
 // A body's position at kernel time t: the kernel's own (a planet's moon
 // wherever its system is split or folded), or for a body the kernel lacks
 // (a small body) from its elements.
@@ -166,10 +157,10 @@ function periapsisOffset(sol, k, info = {}) {
   const pl = outLeg?.plane;
   // At the Moon the plan flies the plane through the stay (lunarPlane.js)
   // from its capture's plane, so the trims put the capture in that plane.
-  if (info.wayOut && pl?.priced && !pl.aimed && pl.normal && pl.model === 'moon') info.planeHold = unit(ecl(pl.normal));
+  if (info.wayOut && pl?.priced && !pl.aimed && pl.normal && pl.model === 'moon') info.planeHold = unit(eclToEqj(pl.normal));
   else if (info.wayOut && pl?.priced && !pl.aimed && pl.normal && Math.abs(dot(unit(pl.normal), unit(pl.pole))) < 0.98) {
-    const pole = unit(ecl(pl.pole)), f1 = unit(cross(pole, Math.abs(pole[2]) < 0.9 ? Z : [1, 0, 0]));
-    info.planeTurn = { n0: unit(ecl(pl.normal)), pole, f1, f2: cross(pole, f1), rate: pl.rate, stayS: (outLeg.depMs - pl.arrMs) / 1000 };
+    const pole = unit(eclToEqj(pl.pole)), f1 = unit(cross(pole, Math.abs(pole[2]) < 0.9 ? Z : [1, 0, 0]));
+    info.planeTurn = { n0: unit(eclToEqj(pl.normal)), pole, f1, f2: cross(pole, f1), rate: pl.rate, stayS: (outLeg.depMs - pl.arrMs) / 1000 };
   }
   if (fb && wayOut) uout = unit(wayOut);
   else {
@@ -219,7 +210,7 @@ function bentAim(aimOff, vin, rp, mu, arrMs) {
 /** @param {{ arrMs: number, vinfArr: number[], moonArr: { rm: number[], vAbout: number[], rp: number } }} leg @param {string} planet @returns {PlanetB} */
 function planetBPlane(leg, planet) {
   const v = leg.vinfArr, M = leg.moonArr, h = cross(M.rm, M.vAbout), mu = bodyInfo(planet).mu;
-  return { body: planet, offsetEqj: ecl(scale(cross(v, h), 1 / dot(v, v))), vinEqj: ecl(v), rp: M.rp, mu, periMs: leg.arrMs + 1000 * timeToPeriapsis(M.rm, M.vAbout, mu) };
+  return { body: planet, offsetEqj: eclToEqj(scale(cross(v, h), 1 / dot(v, v))), vinEqj: eclToEqj(v), rp: M.rp, mu, periMs: leg.arrMs + 1000 * timeToPeriapsis(M.rm, M.vAbout, mu) };
 }
 
 // The kernel's schedule for a solved journey. Returns { start: { r, v, ms },
@@ -235,20 +226,20 @@ export function planFlight(sol) {
   const s0 = S[0];
   if (s0.kind === 'craft') {
     // A craft's state is heliocentric ecliptic already.
-    start = { r: ecl(s0.state.r), v: ecl(s0.state.v), ms: s0.depMs };
+    start = { r: eclToEqj(s0.state.r), v: eclToEqj(s0.state.v), ms: s0.depMs };
     // Its first burn: onto the leg's arc.
-    events.push({ kind: 'impulse', ms: s0.depMs, dvEqj: ecl(sub(L0.arcs[0].v1, sub(s0.state.v, L0.central === 'sun' ? [0, 0, 0] : stateOf(L0.central, s0.depMs).v))) });
+    events.push({ kind: 'impulse', ms: s0.depMs, dvEqj: eclToEqj(sub(L0.arcs[0].v1, sub(s0.state.v, L0.central === 'sun' ? [0, 0, 0] : stateOf(L0.central, s0.depMs).v))) });
   } else if (L0.geometry === 'between') {
     const B = bodyInfo(s0.body), E = state(L0.endA ?? s0.body, s0.depMs);
-    const h = departureHyperbola({ planetR: E.r, planetV: E.v, vInf: ecl(L0.vinfDep), mu: B.mu, rp: B.radius + s0.altKm });
+    const h = departureHyperbola({ planetR: E.r, planetV: E.v, vInf: eclToEqj(L0.vinfDep), mu: B.mu, rp: B.radius + s0.altKm });
     start = { r: h.r, v: h.v, ms: s0.depMs };
   } else if (L0.geometry === 'fromCentral') {
     const C = state(L0.central, s0.depMs);
-    start = { r: add(C.r, ecl(L0.arcs[0].r1)), v: add(C.v, ecl(L0.arcs[0].v1)), ms: s0.depMs };
+    start = { r: add(C.r, eclToEqj(L0.arcs[0].r1)), v: add(C.v, eclToEqj(L0.arcs[0].v1)), ms: s0.depMs };
   } else {
     // An orbit change first: a circular orbit, prograde in the ecliptic.
     const B = bodyInfo(s0.body), C = state(s0.body, s0.depMs), r = B.radius + s0.altKm;
-    start = { r: add(C.r, ecl([r, 0, 0])), v: add(C.v, ecl([0, Math.sqrt(B.mu / r), 0])), ms: s0.depMs };
+    start = { r: add(C.r, eclToEqj([r, 0, 0])), v: add(C.v, eclToEqj([0, Math.sqrt(B.mu / r), 0])), ms: s0.depMs };
   }
   for (const leg of sol.legs) {
     const k = leg.index, P = S[k], Q = S[k + 1];
@@ -287,10 +278,10 @@ export function planFlight(sol) {
       // (Leaving a moon via its planet, the departure does not wait for the
       // plane: the moon's phase prices every day differently, and the plan
       // has chosen the day.)
-      if (leg.vinfDep && KERNEL.has(P.body)) events.push(departEv = { kind: 'depart', ms: leg.depMs, body: P.body, vinfEqj: ecl(leg.vinfDep), rp: bodyInfo(P.body).radius + P.altKm, via, ...(via ? { waitDays: 0 } : {}),
-        reaim: leg.geometry === 'between' && !leg.resonance ? (leg.mid ? { central: leg.central, from: leg.endA ?? P.body, toEqj: ecl(leg.mid.r), arrMs: leg.mid.ms } : { central: leg.central, from: leg.endA ?? P.body, to: leg.endB ?? Q.body, arrMs: leg.arrMs }) : null });
+      if (leg.vinfDep && KERNEL.has(P.body)) events.push(departEv = { kind: 'depart', ms: leg.depMs, body: P.body, vinfEqj: eclToEqj(leg.vinfDep), rp: bodyInfo(P.body).radius + P.altKm, via, ...(via ? { waitDays: 0 } : {}),
+        reaim: leg.geometry === 'between' && !leg.resonance ? (leg.mid ? { central: leg.central, from: leg.endA ?? P.body, toEqj: eclToEqj(leg.mid.r), arrMs: leg.mid.ms } : { central: leg.central, from: leg.endA ?? P.body, to: leg.endB ?? Q.body, arrMs: leg.arrMs }) : null });
       else if (leg.ringDep) {
-        events.push({ kind: 'depart-ring', ms: leg.depMs, body: P.body, dv: leg.depDv, dirEqj: ecl(unit(leg.ringDep)), ...(leg.parkedDep ? { to: Q.body, arrMs: leg.arrMs } : {}) });
+        events.push({ kind: 'depart-ring', ms: leg.depMs, body: P.body, dv: leg.depDv, dirEqj: eclToEqj(unit(leg.ringDep)), ...(leg.parkedDep ? { to: Q.body, arrMs: leg.arrMs } : {}) });
         // From a parking orbit the plan captured into: the craft phased on
         // it, after the capture has settled (a turn and a half), to where
         // the plan has it at the departure (journey.js parkedAt).
@@ -303,7 +294,7 @@ export function planFlight(sol) {
           events.push({ kind: 'phase', ms: t1, body: P.body, parked, untilMs: mid }, { kind: 'phase', ms: mid + 0.5 * T * 1000, body: P.body, parked, untilMs: leg.depMs });
         }
       }
-      else if (leg.vinfDep) events.push({ kind: 'impulse-rel', ms: leg.depMs, body: P.body, vinfEqj: ecl(leg.vinfDep) });
+      else if (leg.vinfDep) events.push({ kind: 'impulse-rel', ms: leg.depMs, body: P.body, vinfEqj: eclToEqj(leg.vinfDep) });
     }
     // Aimed corrections to the planned periapsis (the bi-elliptic leg's
     // apoapsis burn is the first, aimed from the craft there).
@@ -336,14 +327,14 @@ export function planFlight(sol) {
     }
     /** @param {string} key @param {Vec | null | undefined} vinf */
     const crossing = (key, vinf) => (KERNEL.has(key) && vinf ? sphereOfInfluence(key) / norm(vinf) : 0) * 1000;
-    const target = { body: leg.ringArr ? leg.central : viaMoon ? Q.body : (leg.endB ?? Q.body), offsetEqj: ecl(aimOff), arrive: arriveMs, without, central: leg.central, ...(viaMoon && leg.endB && KERNEL.has(leg.endB) ? { planetB: planetBPlane(leg, leg.endB) } : {}) };
+    const target = { body: leg.ringArr ? leg.central : viaMoon ? Q.body : (leg.endB ?? Q.body), offsetEqj: eclToEqj(aimOff), arrive: arriveMs, without, central: leg.central, ...(viaMoon && leg.endB && KERNEL.has(leg.endB) ? { planetB: planetBPlane(leg, leg.endB) } : {}) };
     // At a planet, the B-plane point less the bending the planet has
     // already given the craft by the aim's time (bentAim). (Not about the
     // Earth, at the Moon: there the Earth's pull is most of the bending, and
     // a hyperbola about the Moon from a day out is no guide to it.)
     const bent = without && !viaMoon && target.body === Q.body && leg.central === 'sun' ? bentAim(aimOff, vinQ, norm(off), bodyInfo(Q.body).mu, arriveMs) : null;
     /** @param {number} ms */
-    const targetAt = (ms) => (bent ? { ...target, offsetEqj: ecl(bent(ms)) } : target);
+    const targetAt = (ms) => (bent ? { ...target, offsetEqj: eclToEqj(bent(ms)) } : target);
     // Leaving a planet's moon via the planet, the burn is set by side runs
     // to the excess about the planet: three-level patched conics are rough
     // at a moon so deep in its planet's well (Europa's sphere is 1.4 % of
@@ -351,7 +342,7 @@ export function planFlight(sol) {
     // while the craft crosses it), 0.8 km/s off in the excess about Jupiter.
     // (On a leg of two arcs, a broken plane or a bi-elliptic leg, aimed at
     // its break point, as the way out is re-solved.)
-    if (departEv?.via && MOON_IN_KERNEL.has(P.body)) Object.assign(departEv, { aimPlanet: 3 * DAY, aimAt: leg.mid ? { body: leg.central, offsetEqj: ecl(leg.mid.r), arrive: leg.mid.ms, without: null } : targetAt(leg.depMs) });
+    if (departEv?.via && MOON_IN_KERNEL.has(P.body)) Object.assign(departEv, { aimPlanet: 3 * DAY, aimAt: leg.mid ? { body: leg.central, offsetEqj: eclToEqj(leg.mid.r), arrive: leg.mid.ms, without: null } : targetAt(leg.depMs) });
     const dur = leg.arrMs - leg.depMs;
     // When: the first once the craft is clear of the body it left (half
     // again its sphere of influence at the leg's excess speed; a flyby's
@@ -369,7 +360,7 @@ export function planFlight(sol) {
     // planned vectors); the aims come after the last of them, so the flight
     // keeps the shape given and corrects only what is left.
     const nodes = /** @type {{ ms: number, dv: number, dvVec: number[] }[]} */ ((leg.nodes ?? []).filter((/** @type {{ dv: number }} */ n) => n.dv > 0));
-    for (const n of nodes) events.push({ kind: 'impulse', ms: n.ms, dvEqj: ecl(n.dvVec), node: true });
+    for (const n of nodes) events.push({ kind: 'impulse', ms: n.ms, dvEqj: eclToEqj(n.dvVec), node: true });
     const afterNodes = nodes.length ? nodes[nodes.length - 1].ms + 0.02 * dur : -Infinity;
     // A return to the body just left (a resonant orbit): the aims fly
     // without the target's gravity, which is also the body the craft is
@@ -380,7 +371,7 @@ export function planFlight(sol) {
     // A broken plane or a deep-space burn: aimed at its point B first, while the craft is
     // near the departure (from there the target is near 180 degrees away),
     // unless nodes before the break shape the way there.
-    if ((leg.brokenPlane || leg.deepSpace) && !nodes.some((n) => n.ms < leg.mid.ms)) events.push({ kind: 'aim', ms: leg.depMs + Math.min(clearP, 0.3 * (leg.mid.ms - leg.depMs)), body: leg.central, offsetEqj: ecl(leg.mid.r), arrive: leg.mid.ms, without: null, central: leg.central });
+    if ((leg.brokenPlane || leg.deepSpace) && !nodes.some((n) => n.ms < leg.mid.ms)) events.push({ kind: 'aim', ms: leg.depMs + Math.min(clearP, 0.3 * (leg.mid.ms - leg.depMs)), body: leg.central, offsetEqj: eclToEqj(leg.mid.r), arrive: leg.mid.ms, without: null, central: leg.central });
     // Leaving a moon on a swing-by of its planet (journey.js moonDep: the
     // way out falls in past the planet first), a first aim once clear of
     // the moon (half again its sphere crossing at the excess speed about
@@ -394,7 +385,7 @@ export function planFlight(sol) {
     if (sw) {
       const tp = timeToPeriapsis(sw.rm, sw.vAbout, bodyInfo(leg.endA).mu) * 1000;
       const early = leg.depMs + Math.min(1.5 * crossing(P.body, sw.vinf), 0.5 * tp);
-      const toBreak = leg.mid ? { body: leg.central, offsetEqj: ecl(leg.mid.r), arrive: leg.mid.ms, without: null, central: leg.central } : targetAt(early);
+      const toBreak = leg.mid ? { body: leg.central, offsetEqj: eclToEqj(leg.mid.r), arrive: leg.mid.ms, without: null, central: leg.central } : targetAt(early);
       if (early < first - 3600e3) events.push({ kind: 'aim', ms: early, ...toBreak });
     }
     /** @type {AimEvent[]} */
@@ -413,7 +404,7 @@ export function planFlight(sol) {
     if (viaMoon && MOON_IN_KERNEL.has(Q.body)) {
       const tP = crossing(leg.endB, leg.vinfArr);
       const at = VIA_PLANET_AIMS.map((f) => leg.arrMs - f * tP).filter((ms) => ms > first + 0.02 * dur && ms < leg.arrMs - 3 * tIn);
-      at.forEach((ms, i) => aims.push({ kind: 'aim', ms, ...target, ...(i === at.length - 1 ? { offsetEqj: ecl(off), without: null, ...(offInfo.wayOut ? { replane: { rp: norm(off), wayOutEqj: ecl(offInfo.wayOut), untilMs: offInfo.untilMs } } : {}) } : {}) }));
+      at.forEach((ms, i) => aims.push({ kind: 'aim', ms, ...target, ...(i === at.length - 1 ? { offsetEqj: eclToEqj(off), without: null, ...(offInfo.wayOut ? { replane: { rp: norm(off), wayOutEqj: eclToEqj(offInfo.wayOut), untilMs: offInfo.untilMs } } : {}) } : {}) }));
     } else {
       const second = Math.max(first + 0.25 * (leg.arrMs - first), leg.arrMs - 3 * tIn);
       if (second < leg.arrMs - 0.6 * tIn && leg.arrMs - first > 2 * DAY * 1000) {
@@ -421,7 +412,7 @@ export function planFlight(sol) {
         // planet's pull (the craft and the planet go round the Sun on
         // different orbits): the first aim takes the pull up to the second
         // from side runs instead, and aims at the second's point from there.
-        if (bent) aims[0].farTo = { ms: second, offsetEqj: ecl(bent(second)) };
+        if (bent) aims[0].farTo = { ms: second, offsetEqj: eclToEqj(bent(second)) };
         aims.push({ kind: 'aim', ms: second, ...targetAt(second) });
       }
       // Into a parking orbit the next leg leaves from where the craft is on
@@ -447,7 +438,7 @@ export function planFlight(sol) {
         /** @type {[number, number[], number][]} */
         const pts = [[leg.arrMs - 0.6 * tIn - 3600e3, far ? far.r : off, far ? leg.arrMs - lead : leg.arrMs], [leg.arrMs - 0.05 * tIn, off, leg.arrMs]];
         for (const [ms, at, arrive] of pts) {
-          if (ms > first + 0.02 * dur && ms < arrive - 2 * 3600e3) aims.push({ kind: 'aim', ms, ...target, offsetEqj: ecl(at), arrive, without: null });
+          if (ms > first + 0.02 * dur && ms < arrive - 2 * 3600e3) aims.push({ kind: 'aim', ms, ...target, offsetEqj: eclToEqj(at), arrive, without: null });
         }
       }
     }
@@ -457,7 +448,7 @@ export function planFlight(sol) {
     events.push(...aims);
     // Inside the target's sphere: trim the periapsis radius alone (two-body
     // about the target, where its pull is most of the force).
-    if (without) events.push({ kind: 'approach', ms: leg.arrMs - 0.6 * tIn, body: Q.body, rp: norm(off), ...(offInfo.wayOut ? { wayOutEqj: ecl(offInfo.wayOut), untilMs: offInfo.untilMs } : {}), ...(offInfo.planeTurn ? { planeTurn: offInfo.planeTurn } : {}), ...(offInfo.planeHold ? { planeHold: offInfo.planeHold } : {}) });
+    if (without) events.push({ kind: 'approach', ms: leg.arrMs - 0.6 * tIn, body: Q.body, rp: norm(off), ...(offInfo.wayOut ? { wayOutEqj: eclToEqj(offInfo.wayOut), untilMs: offInfo.untilMs } : {}), ...(offInfo.planeTurn ? { planeTurn: offInfo.planeTurn } : {}), ...(offInfo.planeHold ? { planeHold: offInfo.planeHold } : {}) });
     const wMs = leg.ringArr ? 0.25 * DAY * 1000 : Math.min(3 * DAY * 1000, Math.max(2 * 3600e3, 0.5 * (crossing(Q.body, vinQ) || DAY * 1000)));
     // A last stop that is a flyby of a moon whose way on falls below its
     // planet's cloud tops (the approach's periapsis about the planet comes
@@ -466,7 +457,7 @@ export function planFlight(sol) {
     const pB = target.planetB, fallsOn = pB && Q.kind === 'flyby' && k === sol.legs.length - 1 && !leg.moonArr.ahead && leg.moonArr.rp < bodyInfo(pB.body).radius;
     events.push({ kind: 'arrive', ms: leg.arrMs, body: Q.body, waypoint: k, plannedRp: norm(off), central: !!leg.ringArr, windowMs: wMs, ...(pB && fallsOn ? { onToMs: pB.periMs + 3600e3 } : {}) });
     // Home to the central body: how far the craft is from the aimed point.
-    if (leg.ringArr) events.push({ kind: 'point', ms: arriveMs, waypoint: k, offsetEqj: ecl(aimOff), body: leg.central });
+    if (leg.ringArr) events.push({ kind: 'point', ms: arriveMs, waypoint: k, offsetEqj: eclToEqj(aimOff), body: leg.central });
     const QB = bodyInfo(Q.body);
     if (Q.kind === 'orbit' || (Q.kind === 'land' && (!QB.atmosphere || !KERNEL.has(Q.body)))) events.push({ kind: KERNEL.has(Q.body) ? 'capture' : 'rendezvous', ms: leg.arrMs, body: Q.body, rp: norm(off), ...(parkedNext ? { parked: parkedNext } : {}) });
     // Landing: flown down from the low orbit on an airless body; through
@@ -513,7 +504,7 @@ function timeToPeriapsis(r, v, mu) {
 function asymptote(r, v, mu) {
   const en = dot(v, v) / 2 - mu / norm(r);
   if (!(en > 0)) return null;
-  const h = cross(r, v), ev = sub(scale(cross(v, h), 1 / mu), unit(r)), ec = norm(ev), th = Math.acos(Math.max(-1, Math.min(1, -1 / ec)));   // clamped: near a parabola, rounding puts -1/ec just past 1
+  const h = cross(r, v), ev = sub(scale(cross(v, h), 1 / mu), unit(r)), ec = norm(ev), th = Math.acos(clampUnit(-1 / ec));   // clamped: near a parabola, rounding puts -1/ec just past 1
   const p = unit(ev), q = unit(cross(h, p));
   return scale(add(scale(p, Math.cos(th)), scale(q, Math.sin(th))), Math.sqrt(2 * en));
 }
@@ -992,7 +983,7 @@ export function flyJourney(sys, plan, { samples = 400, model = 'full', env: envI
       // departure's own arc takes up.
       flyTo(t);
       const { r, v, B } = rel(e.body, s.t), n = unit(cross(r, v)), mu = B.mu, rr = norm(r);
-      const want = ecl(parkedAt(e.parked.orbit, (kernelMs(s.t) - e.parked.t0) / 1000, e.parked.rc, mu).r);
+      const want = eclToEqj(parkedAt(e.parked.orbit, (kernelMs(s.t) - e.parked.t0) / 1000, e.parked.rc, mu).r);
       const w = sub(want, scale(n, dot(want, n)));
       const off = Math.atan2(dot(cross(unit(r), unit(w)), n), dot(unit(r), unit(w)));
       // (The orbit's own semi-major axis and period, not the circle's at
@@ -1042,7 +1033,7 @@ export function flyJourney(sys, plan, { samples = 400, model = 'full', env: envI
       const g = leave((lo + hi) / 2);
       if (g && norm(g.dv) < norm(bi.dv)) bi = g;
       burn(bi.tc, bi.dv, norm(bi.dv));
-      const off = Math.acos(Math.max(-1, Math.min(1, dot(unit(bi.c.r), unit(e.dirEqj))))) * 180 / Math.PI;
+      const off = Math.acos(clampUnit(dot(unit(bi.c.r), unit(e.dirEqj)))) * 180 / Math.PI;
       out.log.push(`depart ${e.body}: ${(norm(bi.dv) * 1000).toFixed(0)} m/s, ${((bi.tc - t) / 60).toFixed(0)} min from the planned time, ${off.toFixed(1)} deg from the planned point (the plan's ${(e.dv * 1000).toFixed(0)})`);
       continue;
     }
@@ -1281,7 +1272,7 @@ export function flyJourney(sys, plan, { samples = 400, model = 'full', env: envI
             const res = stepCraft(sys, { id: 0, version: 0, r: s.r, v: s.v, t: s.t, tEnd: t1, primary: null, burns: [...out.burns, ...hb], maxSteps: 2e6, ...(env ? { env } : {}) });
             if (!res.complete || res.events.some((/** @type {KernelEvent} */ q) => q.type === 'impact')) return null;
             const Bt = bodyState(e.body, res.t), r1 = sub(res.r, Bt.r), n = unit(cross(r1, sub(res.v, Bt.v))), ru = unit(r1);
-            const want = parkedAt(pk.orbit, (kernelMs(res.t) - pk.t0) / 1000, pk.rc, B.mu), nw = unit(ecl(cross(want.r, want.v)));
+            const want = parkedAt(pk.orbit, (kernelMs(res.t) - pk.t0) / 1000, pk.rc, B.mu), nw = unit(eclToEqj(cross(want.r, want.v)));
             const nt = unit(sub(nw, scale(ru, dot(nw, ru))));
             return Math.atan2(dot(cross(n, nt), ru), dot(n, nt));
           };
@@ -1488,9 +1479,7 @@ export function flyJourney(sys, plan, { samples = 400, model = 'full', env: envI
           const c0 = dot(pt.n0, pt.pole), node0 = nodeOf(pt.n0);
           cond = (/** @type {number[]} */ h) => {
             const n = unit(h);
-            let g = nodeOf(n) - node0 + pt.rate * pt.stayS * (dot(n, pt.pole) / c0 - 1);
-            g -= 2 * Math.PI * Math.round(g / (2 * Math.PI));
-            return g;
+            return wrapPi(nodeOf(n) - node0 + pt.rate * pt.stayS * (dot(n, pt.pole) / c0 - 1));
           };
         } else if (w && norm(cross(w, unit(v))) > 0.02) cond = (/** @type {number[]} */ h) => dot(unit(h), w);
         if (cond) {
@@ -1511,15 +1500,15 @@ export function flyJourney(sys, plan, { samples = 400, model = 'full', env: envI
           // eq. (6.20) for a small turn): Newton can land on a far root, the
           // plane the other way up.
           const f = F(x), d = add(scale(bh, x[0]), scale(e2, x[1]));
-          const h0 = unit(cross(r, add(v, dv))), h1 = unit(cross(r, add(v, d))), turn = Math.acos(Math.max(-1, Math.min(1, dot(h0, h1))));
-          const cap = pt || ph ? Math.sqrt(B.mu / e.rp) * turn : Math.sqrt(B.mu / e.rp) * Math.abs(Math.asin(Math.max(-1, Math.min(1, dot(h0, w ?? h0)))));
+          const h0 = unit(cross(r, add(v, dv))), h1 = unit(cross(r, add(v, d))), turn = Math.acos(clampUnit(dot(h0, h1)));
+          const cap = pt || ph ? Math.sqrt(B.mu / e.rp) * turn : Math.sqrt(B.mu / e.rp) * Math.abs(Math.asin(clampUnit(dot(h0, w ?? h0))));
           if (Math.abs(f[0]) < 1e-4 && Math.abs(f[1]) < 1e-5 && turn < Math.PI / 2 && norm(d) - norm(dv) < cap) dv = d;
         }
         const m = norm(dv);
         if (m > 1e-7) {
           burn(s.t + durOf(m) / 2, dv, m);
           const nodeOff = (/** @type {number[]} */ q) => (cond && pt ? (cond(cross(r, q)) * 180 / Math.PI).toFixed(3) : '');
-          out.log.push(`trim at ${e.body}: ${(m * 1000).toFixed(2)} m/s, periapsis ${rpOf([0, 0, 0]).toFixed(0)} to ${rpOf(dv).toFixed(0)} km${w ? `, the plane ${(Math.asin(Math.max(-1, Math.min(1, dot(unit(cross(r, v)), w)))) * 180 / Math.PI).toFixed(2)} to ${(Math.asin(Math.max(-1, Math.min(1, dot(unit(cross(r, add(v, dv))), w)))) * 180 / Math.PI).toFixed(2)} deg off the way out` : ''}${cond && pt ? `, the node on the planned day ${nodeOff(v)} to ${nodeOff(add(v, dv))} deg off the plan's` : ''}${ph ? `, the plane ${(Math.acos(Math.max(-1, Math.min(1, dot(unit(cross(r, v)), ph)))) * 180 / Math.PI).toFixed(3)} to ${(Math.acos(Math.max(-1, Math.min(1, dot(unit(cross(r, add(v, dv))), ph)))) * 180 / Math.PI).toFixed(3)} deg off the plan's` : ''}`);
+          out.log.push(`trim at ${e.body}: ${(m * 1000).toFixed(2)} m/s, periapsis ${rpOf([0, 0, 0]).toFixed(0)} to ${rpOf(dv).toFixed(0)} km${w ? `, the plane ${(Math.asin(clampUnit(dot(unit(cross(r, v)), w))) * 180 / Math.PI).toFixed(2)} to ${(Math.asin(clampUnit(dot(unit(cross(r, add(v, dv))), w))) * 180 / Math.PI).toFixed(2)} deg off the way out` : ''}${cond && pt ? `, the node on the planned day ${nodeOff(v)} to ${nodeOff(add(v, dv))} deg off the plan's` : ''}${ph ? `, the plane ${(Math.acos(clampUnit(dot(unit(cross(r, v)), ph))) * 180 / Math.PI).toFixed(3)} to ${(Math.acos(clampUnit(dot(unit(cross(r, add(v, dv))), ph))) * 180 / Math.PI).toFixed(3)} deg off the plan's` : ''}`);
         }
         const tp = s.t + timeToPeriapsis(r, add(v, dv), B.mu);
         peri.set(e.body, tp);
