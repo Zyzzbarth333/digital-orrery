@@ -1929,6 +1929,8 @@ orbits, waits 454 days.
 
 ## Validation (`journey.test.mjs`)
 
+The pieces the planner is built from have checks of their own, at their edges and against the two-body relations they stand on: `transfers.test.mjs` (the hyperbola onto an asymptote, straight out and backwards; the swing-by charge at the surface and at two radii; the B-plane aim and its inverse; the powered flyby; the resonant cone), `parkingPlane.test.mjs` (an orbit in the equator, turning at the circle's rate in J2's field; a state to the orbit's angles and back; the node's rate by each step and by crossings, against eq. (4.52)), `landing.test.mjs` (a Moon landing's burns designed, then flown by two-body motion: the descent orbit's periapsis, the braking's stop 1.5 km up, the touchdown under `TOUCHDOWN_SPEED`, the ascent's apoapsis, an entry's flight-path angle) and `lunarPlane.test.mjs` (the plane's rate across its normal, the tides traceless, J2's turn of the eccentricity at Curtis's apsidal and nodal rates, the 12-hour track within 0.001° of the 3-hour one over 90 days).
+
 The delta-v map has its own checks (`dvMap.test.mjs`): every reference line against the figures above, the transfer line against the departure from LEO less escape worked by hand, and journeys (to Mars and home, a Moon landing, a Mars landing, Earth–Venus–Mars) whose lines and off-map burns add up to the planner's total to 10⁻⁹ km/s.
 
 
