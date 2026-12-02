@@ -11,7 +11,8 @@
 //   (a JavaScript copy of the encoder here), and, where public/charts is
 //   fetched, the grids are the right way round: Olympus Mons and Hellas,
 //   Everest and the Challenger Deep, Maxwell Montes, the South Pole-Aitken
-//   basin are where they should be.
+//   basin are where they should be. A missing grid (the dev server's
+//   index.html in its place) fails as missing.
 // - The craft's ground track: on a station's orbit it reaches its
 //   inclination and each orbit crosses the equator about 23 deg further west
 //   (the Earth's turn in one period); a geostationary craft stays put; a
@@ -121,6 +122,21 @@ await check('decoder undoes the encoder, extremes and no data included', async (
   let threw = false;
   try { unpredict(new Uint8Array(10), w, h); } catch { threw = true; }
   if (!threw) throw new Error('a short grid was not refused');
+});
+
+// On the dev server a missing data file comes back as the app's
+// index.html with a 200: it fails as missing, before it is read as heights.
+await check('a missing grid fails as missing, not as a grid read from the dev server\'s index.html', async () => {
+  const { Elevation } = await load('/src/chart/elevation.ts');
+  const page = '<!doctype html><html lang="en"><head><title>digital-orrery</title></head><body><div id="root"></div></body></html>';
+  const was = globalThis.fetch;
+  globalThis.fetch = async () => new Response(page, { status: 200, headers: { 'content-type': 'text/html' } });
+  try {
+    const el = new Elevation({ base: 'mars/elev-4.bin.gz', tiles: 'mars/elev-16/{r}-{c}.bin.gz', baseWidth: 1440, width: 5760, tilesX: 8, tilesY: 4 }, '/charts/', 'Mars');
+    const err = await el.loadBase().then(() => null, (e) => e);
+    if (!/^Mars elevation: \/charts\/mars\/elev-4\.bin\.gz is missing \(run npm run data\)$/.test(err?.message)) throw new Error(`it said ${err?.message}`);
+    if (el.base) throw new Error('a grid was kept');
+  } finally { globalThis.fetch = was; }
 });
 
 const charts = `${root}public/charts`;

@@ -11,6 +11,7 @@
 // it is, so the browser's own DecompressionStream undoes the gzip.
 
 import { queued, readCounting, Rank, type JobHandle } from '../browser/loadQueue.js';
+import { fetchOk } from '../browser/fetchData.js';
 
 export interface ElevationEntry {
   source: string; datum: string; radiusKm: number; tag: string; credit: string;
@@ -77,7 +78,7 @@ export class Elevation {
 
   async loadBase(): Promise<void> {
     const e = this.entry;
-    const bytes = await queued({ label: `${this.name} elevation`, lane: 'first', rank: Rank.focus }, (h) => fetchOk(this.root + e.base, h));
+    const bytes = await queued({ label: `${this.name} elevation`, lane: 'first', rank: Rank.focus }, (h) => this.read(e.base, h));
     const g = await decodeGrid(bytes, e.baseWidth, e.baseWidth / 2);
     if (this.dead) return;
     this.base = g;
@@ -92,8 +93,8 @@ export class Elevation {
       if (this.asked.has(i)) continue;
       this.asked.add(i);
       const r = Math.floor(i / e.tilesX), c = i % e.tilesX;
-      const url = this.root + e.tiles.replace('{r}', String(r)).replace('{c}', String(c));
-      void queued({ label: `${this.name} elevation detail`, lane: 'bulk', rank: Rank.focus }, (h) => fetchOk(url, h))
+      const path = e.tiles.replace('{r}', String(r)).replace('{c}', String(c));
+      void queued({ label: `${this.name} elevation detail`, lane: 'bulk', rank: Rank.focus }, (h) => this.read(path, h))
         .then((bytes) => decodeGrid(bytes, this.tileW, this.tileW))
         .then((g) => { if (this.dead) return; this.tiles[i] = g; this.onChange?.(); })
         .catch(() => this.asked.delete(i));     // try again when next wanted
@@ -115,10 +116,10 @@ export class Elevation {
   }
 
   dispose(): void { this.dead = true; this.onChange = null; }
-}
 
-async function fetchOk(url: string, h: JobHandle): Promise<Uint8Array> {
-  const r = await fetch(url);
-  if (!r.ok) throw new Error(`${url}: ${r.status}`);
-  return readCounting(r, h);
+  // A file under the charts' root, its bytes counted for the load readout.
+  // fetchOk refuses an error page, the dev server's index.html included.
+  private async read(path: string, h: JobHandle): Promise<Uint8Array> {
+    return readCounting(await fetchOk(this.root + path, `${this.name} elevation`), h);
+  }
 }

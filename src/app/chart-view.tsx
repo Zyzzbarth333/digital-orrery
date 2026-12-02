@@ -38,6 +38,7 @@ import { SHEET_SETS, allSheets, sheetAt } from '../chart/sheets';
 import { LAUNCH_SITES } from '../chart/launchSites';
 import { craftTrackOf } from '../chart/craftTrack';
 import { SourceTag } from './source-tag';
+import { getJson } from '../browser/fetchData.js';
 import type { SimClock } from './clock';
 import type { CraftOrbit } from './mission';
 
@@ -56,13 +57,13 @@ interface BodyIndex { elevation?: ElevationEntry; names?: { path: string; count:
 interface ChartIndex { bodies: Record<string, BodyIndex> }
 
 let indexP: Promise<ChartIndex | null> | null = null;
-const chartIndex = () => (indexP ??= fetch(`${ROOT}index.json`).then((r) => (r.ok ? r.json() : null)).catch(() => null));
+const chartIndex = () => (indexP ??= (getJson(`${ROOT}index.json`, 'chart index') as Promise<ChartIndex>).catch(() => null));
 interface Names { features: Feature[]; regional: Set<string> }
 const namesP = new Map<string, Promise<Names>>();
 function namesOf(body: string, path: string): Promise<Names> {
   let p = namesP.get(body);
   if (!p) {
-    p = fetch(ROOT + path).then((r) => r.json() as Promise<NamesFile>).then((n) => ({
+    p = (getJson(ROOT + path, `${body} names`) as Promise<NamesFile>).then((n) => ({
       features: n.features.map(([name, type, lat, lon, diamKm, id]) => ({ name, type, lat: lat * D, lon: lon * D, diamKm, id })),
       // The regions (planitiae, terrae, maria...) are lettered in wide capitals.
       regional: new Set(Object.entries(n.types).filter(([, t]) => REGIONAL.test(t)).map(([k]) => k)),
