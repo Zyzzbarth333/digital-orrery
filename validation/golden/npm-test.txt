@@ -5,6 +5,18 @@ ok 3 a leader still running: SIGTERM ends it and stopGroup settles
 ok 4 a leader that ignores SIGTERM: SIGKILL after the wait
 chromium: 4 passed
 
+>>> node pipelines/lib/net.test.mjs
+ok 1 soeRows reads a table: each row split at its commas and trimmed
+ok 2 soeRows throws on an answer with no table
+ok 3 horizonsUrl quotes each value as the pipelines always did
+ok 4 a table is kept, and the next call reads it from the file
+ok 5 an HTTP 429 page throws and is not kept
+ok 6 Horizons' HTTP 200 'No ephemeris' answer throws and is not kept
+ok 7 a header asked for alone (MAKE_EPHEM NO) needs no table to be kept
+ok 8 a failed request is tried again, up to retries times
+ok 9 an answer its check rejects is not tried again
+net: 9 passed
+
 >>> node src/app/tex.test.mjs
 ok 1 plain text of common forms
 ok 2 MathML structure

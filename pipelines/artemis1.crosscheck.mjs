@@ -22,7 +22,6 @@
 //    Horizons replies are cached in ~/.cache/digital-orrery/artemis1.
 
 import fs from 'node:fs';
-import dns from 'node:dns';
 import { sys, kt, helioOf, about } from '../validation/flown.lib.mjs';
 import { advance, accelHeliocentric } from '@digital-orrery/physics/nbody.js';
 import { createState } from '@digital-orrery/physics/nbody.js';
@@ -32,8 +31,8 @@ import { tdbSeconds } from '@digital-orrery/physics/timescale.js';
 import { massAfterBurns } from '../validation/artemis1.lib.mjs';
 import { ORION_CRAFT, ORION_ENGINE } from '@digital-orrery/physics/orion.js';
 import { norm, sub } from '@digital-orrery/physics/vec.js';
+import { cacheDir, cachedHorizons, soeRows } from './lib/net.mjs';
 
-dns.setDefaultResultOrder('ipv4first');
 const fx = JSON.parse(fs.readFileSync(new URL('../packages/physics/src/fixtures/artemis1.json', import.meta.url)));
 const row = (s) => ({ ms: Date.parse(s[0]), r: s.slice(1, 4), v: s.slice(4, 7) });
 const line = (s) => console.log(`${'='.repeat(72)}\n${s}\n${'='.repeat(72)}`);
@@ -132,8 +131,7 @@ line('2. THE NUMBERS: the full model by the kernel at four steps, and by RK4');
 
 line("3. THE DATA: fresh states from JPL Horizons, asked for in TDB");
 {
-  const API = 'https://ssd.jpl.nasa.gov/api/horizons.api', CACHE = `${process.env.HOME}/.cache/digital-orrery/artemis1`;
-  fs.mkdirSync(CACHE, { recursive: true });
+  const CACHE = cacheDir('artemis1');
   // A dozen instants spread over the flight, on the fixture's half-hours.
   const picks = fx.track30.filter((_, i) => i % 100 === 37).map((s) => row(s));
   const jd = (ms) => 2451545.0 + tdbSeconds(ms) / 86400;
@@ -142,17 +140,8 @@ line("3. THE DATA: fresh states from JPL Horizons, asked for in TDB");
     const q = { format: 'text', COMMAND: `'${target}'`, EPHEM_TYPE: "'VECTORS'", CENTER: `'${center}'`, REF_PLANE: "'FRAME'", REF_SYSTEM: "'ICRF'",
       VEC_TABLE: "'2'", OUT_UNITS: "'KM-S'", CSV_FORMAT: "'YES'", VEC_LABELS: "'NO'", TIME_TYPE: "'TDB'", TLIST: `'${tlist}'`, TLIST_TYPE: "'JD'" };
     const name = `${CACHE}/spot_${target}_${center}.txt`.replace(/@/g, 'at');
-    let text;
-    if (fs.existsSync(name)) text = fs.readFileSync(name, 'utf8');
-    else {
-      const url = `${API}?${Object.entries(q).map(([k, v]) => `${k}=${encodeURIComponent(v)}`).join('&')}`;
-      const res = await fetch(url, { headers: { 'User-Agent': 'digital-orrery trajectory validation' } });
-      if (!res.ok) throw new Error(`Horizons: HTTP ${res.status}`);
-      text = await res.text();
-      if (!text.includes('$$SOE')) throw new Error(`Horizons gave no data:\n${text.slice(-400)}`);
-      fs.writeFileSync(name, text);
-    }
-    return text.slice(text.indexOf('$$SOE') + 5, text.indexOf('$$EOE')).trim().split('\n').map((l) => l.split(',').map((x) => x.trim())).map((f) => ({ jd: Number(f[0]), r: f.slice(2, 5).map(Number), v: f.slice(5, 8).map(Number) }));
+    const text = await cachedHorizons(name, q, { headers: { 'User-Agent': 'digital-orrery trajectory validation' } });
+    return soeRows(text).map((f) => ({ jd: Number(f[0]), r: f.slice(2, 5).map(Number), v: f.slice(5, 8).map(Number) }));
   }
   const orion = await vectors('-1023', '500@399'), moon = await vectors('301', '500@399'), sun = await vectors('10', '500@399');
   let dO = 0, dM = 0, dS = 0, dJ = 0;

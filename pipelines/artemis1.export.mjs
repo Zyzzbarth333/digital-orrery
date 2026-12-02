@@ -27,8 +27,8 @@
 
 import '@digital-orrery/physics/deNode.js';
 import fs from 'node:fs';
-import { ARTEMIS1_BURNS, parseHorizons } from '../validation/artemis1.lib.mjs';
-import { coast as coastAbout, vnb, hermiteMid } from '../validation/flown.lib.mjs';
+import { ARTEMIS1_BURNS } from '../validation/artemis1.lib.mjs';
+import { coast as coastAbout, vnb, hermiteMid, parseHorizons } from '../validation/flown.lib.mjs';
 import { helioStateEqj } from '@digital-orrery/physics/ephemeris.js';
 import { RealMission } from '@digital-orrery/physics/realMission.js';
 import { dot, norm, add, sub } from '@digital-orrery/physics/vec.js';

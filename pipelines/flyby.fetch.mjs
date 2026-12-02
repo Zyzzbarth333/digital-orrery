@@ -44,16 +44,11 @@
 //   npm run fetch:flyby -- io titan  (some)
 
 import fs from 'node:fs';
-import os from 'node:os';
 import path from 'node:path';
-import dns from 'node:dns';
 import { execFileSync } from 'node:child_process';
+import { cacheDir, cachedHorizons, soeRows } from './lib/net.mjs';
 
-dns.setDefaultResultOrder('ipv4first');
-const CACHE = path.join(os.homedir(), '.cache', 'digital-orrery', 'flyby');
-fs.mkdirSync(CACHE, { recursive: true });
-const API = 'https://ssd.jpl.nasa.gov/api/horizons.api';
-const UA = { 'User-Agent': 'digital-orrery data fetch' };
+const CACHE = cacheDir('flyby');
 const STEP = '10 m';
 
 const JUPITER = { bary: 5, centre: 599, moons: [['io', 501], ['europa', 502], ['ganymede', 503], ['callisto', 504]] };
@@ -105,28 +100,14 @@ function spkTable(name, kernels, target, centre, start, stop, step) {
   return text;
 }
 
-async function horizons(name, q) {
-  const file = path.join(CACHE, name);
-  if (fs.existsSync(file)) return fs.readFileSync(file, 'utf8');
-  const query = { format: 'text', EPHEM_TYPE: "'VECTORS'", REF_PLANE: "'FRAME'", REF_SYSTEM: "'ICRF'", VEC_TABLE: "'2'",
-    OUT_UNITS: "'KM-S'", CSV_FORMAT: "'YES'", VEC_LABELS: "'NO'", TIME_TYPE: "'TDB'", VEC_CORR: "'NONE'", ...q };
-  const url = `${API}?${Object.entries(query).map(([k, v]) => `${k}=${encodeURIComponent(v)}`).join('&')}`;
-  const text = await (await fetch(url, { headers: UA })).text();
-  fs.writeFileSync(file, text);
-  await new Promise((r) => setTimeout(r, 1200));
-  return text;
-}
+const horizons = (name, q) => cachedHorizons(path.join(CACHE, name), {
+  format: 'text', EPHEM_TYPE: "'VECTORS'", REF_PLANE: "'FRAME'", REF_SYSTEM: "'ICRF'", VEC_TABLE: "'2'",
+  OUT_UNITS: "'KM-S'", CSV_FORMAT: "'YES'", VEC_LABELS: "'NO'", TIME_TYPE: "'TDB'", VEC_CORR: "'NONE'", ...q,
+}, { delayMs: 1200 });
 
 // Rows of [JD TDB, x, y, z, vx, vy, vz], rounded to 1e-4 km and 1e-7 km/s
 // (Horizons prints more digits than that).
-function vectors(text) {
-  const i0 = text.indexOf('$$SOE'), i1 = text.indexOf('$$EOE');
-  if (i0 < 0) throw new Error(`no vectors:\n${text.slice(-600)}`);
-  return text.slice(i0 + 5, i1).trim().split('\n').map((l) => {
-    const f = l.split(',').map((s) => s.trim());
-    return [Number(f[0]), ...[2, 3, 4].map((i) => Number(Number(f[i]).toFixed(4))), ...[5, 6, 7].map((i) => Number(Number(f[i]).toFixed(7)))];
-  });
-}
+const vectors = (text) => soeRows(text).map((f) => [Number(f[0]), ...[2, 3, 4].map((i) => Number(Number(f[i]).toFixed(4))), ...[5, 6, 7].map((i) => Number(Number(f[i]).toFixed(7)))]);
 const jd = (d) => Date.parse(`${d.replace(' ', 'T')}Z`) / 86400000 + 2440587.5;
 
 const want = process.argv.slice(2);

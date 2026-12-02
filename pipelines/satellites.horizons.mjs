@@ -19,9 +19,9 @@ import { readFile, writeFile } from 'node:fs/promises';
 import { join, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { parseGpCsv, epochMs } from '@digital-orrery/physics/satellites.js';
+import { fetchText, HORIZONS_API, soeRows } from './lib/net.mjs';
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..');
-const API = 'https://ssd.jpl.nasa.gov/api/horizons.api';
 
 const rows = parseGpCsv(await readFile(join(ROOT, 'public', 'data', 'satellites.csv'), 'utf8'));
 const iss = rows.find((r) => r.NORAD_CAT_ID === 25544);
@@ -36,14 +36,8 @@ const params = new URLSearchParams({
   CENTER: "'500@399'", REF_PLANE: 'FRAME', REF_SYSTEM: 'ICRF', VEC_TABLE: '2', OUT_UNITS: 'KM-S',
   TIME_TYPE: 'UT', CSV_FORMAT: 'YES', VEC_LABELS: 'NO', TLIST_TYPE: 'JD', TLIST: times.map(jd).join(' '),
 });
-const res = await fetch(`${API}?${params}`);
-if (res.status !== 200) throw new Error(`Horizons answered HTTP ${res.status}`);
-const out = (await res.json()).result;
-const body = out.slice(out.indexOf('$$SOE') + 5, out.indexOf('$$EOE')).trim().split('\n');
-const vectors = body.map((l) => {
-  const f = l.split(',').map((s) => s.trim());
-  return { jdUt: Number(f[0]), r: f.slice(2, 5).map(Number), v: f.slice(5, 8).map(Number) };
-});
+const out = JSON.parse(await fetchText(`${HORIZONS_API}?${params}`)).result;
+const vectors = soeRows(out).map((f) => ({ jdUt: Number(f[0]), r: f.slice(2, 5).map(Number), v: f.slice(5, 8).map(Number) }));
 if (vectors.length !== times.length) throw new Error(`Horizons gave ${vectors.length} vectors for ${times.length} times:\n${out.slice(0, 3000)}`);
 const revised = /Revised:\s*([A-Za-z]{3} \d+, \d{4})/.exec(out)?.[1] ?? null;
 await writeFile(join(ROOT, 'packages', 'physics', 'src', 'fixtures', 'iss_horizons.json'), `${JSON.stringify({

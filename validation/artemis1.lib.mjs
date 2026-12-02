@@ -1,8 +1,7 @@
 // validation/artemis1.lib.mjs
 //
 // What the Artemis I validation (artemis1.validate.mjs) and the app's
-// mission file (artemis1.export.mjs) share: NASA's as-flown burns, and a
-// reader for JPL Horizons' vector tables as artemis1.fetch.mjs caches them.
+// mission file (artemis1.export.mjs) share: NASA's as-flown burns.
 
 const FT = 0.3048;
 
@@ -31,16 +30,4 @@ export const ARTEMIS1_BURNS = [
 export function massAfterBurns(ve) {
   let f = 1;
   return ARTEMIS1_BURNS.map((b) => ({ ms: b.ms + b.s * 1000, ratio: (f *= Math.exp(-b.dv / ve)) }));
-}
-
-// The rows of a Horizons vector table (CSV, JDUT first): [ISO UTC, x, y, z,
-// vx, vy, vz], km and km/s.
-export function parseHorizons(text) {
-  const i0 = text.indexOf('$$SOE'), i1 = text.indexOf('$$EOE');
-  if (i0 < 0 || i1 < 0) throw new Error('not a Horizons vector table');
-  return text.slice(i0 + 5, i1).trim().split('\n').map((line) => {
-    const f = line.split(',').map((s) => s.trim());
-    const ms = (Number(f[0]) - 2440587.5) * 86400e3;
-    return [new Date(Math.round(ms)).toISOString(), ...f.slice(2, 8).map(Number)];
-  });
 }

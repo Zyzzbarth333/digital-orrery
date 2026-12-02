@@ -11,18 +11,13 @@
 // Times are Unix ms, UTC.
 
 import '@digital-orrery/physics/deNode.js';
-import fs from 'node:fs';
-import dns from 'node:dns';
 import { createState, advance } from '@digital-orrery/physics/nbody.js';
 import { solarSystemBodies } from '@digital-orrery/physics/bodies.js';
 import { KERNEL_EPOCH_MS, kernelSeconds, aimTo, stepCraft } from '@digital-orrery/physics/kernelHost.js';
 import { makeEnvironment } from '@digital-orrery/physics/environment.js';
 import { helioStateEqj } from '@digital-orrery/physics/ephemeris.js';
 import { dot, cross, norm, unit, add, sub } from '@digital-orrery/physics/vec.js';
-
-dns.setDefaultResultOrder('ipv4first');
-const API = 'https://ssd.jpl.nasa.gov/api/horizons.api';
-const CACHE_ROOT = `${process.env.HOME}/.cache/digital-orrery/missions`;
+import { cacheDir, cachedHorizons, soeRows } from '../pipelines/lib/net.mjs';
 
 export const sys = solarSystemBodies({ epochMs: KERNEL_EPOCH_MS });
 export const kt = (ms) => kernelSeconds(new Date(ms));
@@ -65,11 +60,8 @@ export function vnb(r, v) {
 
 // The rows of a Horizons vector table (CSV, JDUT first): [ISO UTC, x, y, z,
 // vx, vy, vz], km and km/s.
-function parseHorizons(text) {
-  const i0 = text.indexOf('$$SOE'), i1 = text.indexOf('$$EOE');
-  if (i0 < 0 || i1 < 0) throw new Error('not a Horizons vector table');
-  return text.slice(i0 + 5, i1).trim().split('\n').map((line) => {
-    const f = line.split(',').map((s) => s.trim());
+export function parseHorizons(text) {
+  return soeRows(text).map((f) => {
     const ms = (Number(f[0]) - 2440587.5) * 86400e3;
     return [new Date(Math.round(ms)).toISOString(), ...f.slice(2, 8).map(Number)];
   });
@@ -79,10 +71,10 @@ export const toRow = (s) => ({ ms: Date.parse(s[0]), r: s.slice(1, 4), v: s.slic
 // Horizons vectors for command about centre, start to stop ('YYYY-MM-DD
 // HH:MM', UTC), every step ('10m', '1h', or 's10' for every 10 s, which
 // Horizons is asked for as that many equal intervals). Cached in
-// CACHE_ROOT/<dir>; a span over maxRows rows is asked for in pieces.
+// ~/.cache/digital-orrery/missions/<dir>; a span over maxRows rows is asked
+// for in pieces.
 export async function vectors(dir, command, centre, start, stop, step, { maxRows = 80000 } = {}) {
-  const cache = `${CACHE_ROOT}/${dir}`;
-  fs.mkdirSync(cache, { recursive: true });
+  const cache = cacheDir('missions', dir);
   const t0 = Date.parse(start.replace(' ', 'T') + 'Z'), t1 = Date.parse(stop.replace(' ', 'T') + 'Z');
   const stepS = step.startsWith('s') ? Number(step.slice(1)) : step.endsWith('m') ? 60 * Number(step.slice(0, -1)) : step.endsWith('h') ? 3600 * Number(step.slice(0, -1)) : NaN;
   if (!(stepS > 0)) throw new Error(`step ${step}`);
@@ -105,18 +97,7 @@ export async function vectors(dir, command, centre, start, stop, step, { maxRows
     START_TIME: `'${start}'`, STOP_TIME: `'${stop}'`, STEP_SIZE: `'${stepSize}'`,
   };
   const name = `${cache}/${command}@${centre}_${start}_${stop}_${step}.txt`.replace(/[ :]/g, '-');
-  let text;
-  if (fs.existsSync(name)) text = fs.readFileSync(name, 'utf8');
-  else {
-    const url = `${API}?${Object.entries(q).map(([k, v]) => `${k}=${encodeURIComponent(v)}`).join('&')}`;
-    const res = await fetch(url, { headers: { 'User-Agent': 'digital-orrery trajectory validation' } });
-    if (!res.ok) throw new Error(`HTTP ${res.status}`);
-    text = await res.text();
-    if (!text.includes('$$SOE')) throw new Error(`no data from Horizons for ${command} ${start} to ${stop}:\n${text.slice(-800)}`);
-    fs.writeFileSync(name, text);
-    await new Promise((r) => setTimeout(r, 1500));
-  }
-  return parseHorizons(text);
+  return parseHorizons(await cachedHorizons(name, q, { headers: { 'User-Agent': 'digital-orrery trajectory validation' }, delayMs: 1500 }));
 }
 // 'YYYY-MM-DD HH:MM', with the seconds when there are any.
 export const iso = (ms) => new Date(ms).toISOString().slice(0, ms % 60e3 ? 19 : 16).replace('T', ' ');

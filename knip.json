@@ -8,6 +8,7 @@
         "src/**/*.test.mjs",
         "scripts/*.{mjs,js,tsx}",
         "scripts/lib/*.test.mjs",
+        "pipelines/lib/*.test.mjs",
         "pipelines/*.mjs",
         "validation/*.mjs",
         "validation/browser/*.mjs",

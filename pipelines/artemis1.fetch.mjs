@@ -27,14 +27,11 @@
 
 import '@digital-orrery/physics/deNode.js';
 import fs from 'node:fs';
-import dns from 'node:dns';
 import { norm, sub } from '@digital-orrery/physics/vec.js';
-import { coast } from '../validation/flown.lib.mjs';
+import { coast, parseHorizons } from '../validation/flown.lib.mjs';
+import { cacheDir, cachedHorizons } from './lib/net.mjs';
 
-dns.setDefaultResultOrder('ipv4first');
-const API = 'https://ssd.jpl.nasa.gov/api/horizons.api';
-const CACHE = `${process.env.HOME}/.cache/digital-orrery/artemis1`;
-fs.mkdirSync(CACHE, { recursive: true });
+const CACHE = cacheDir('artemis1');
 
 // Windows (UTC) around the six large burns found in the minute data,
 // sampled every 5 s: the outbound correction (16 Nov), the outbound powered
@@ -58,25 +55,7 @@ async function vectors(start, stop, step) {
     START_TIME: `'${start}'`, STOP_TIME: `'${stop}'`, STEP_SIZE: `'${stepSize}'`,
   };
   const name = `${CACHE}/${start}_${stop}_${step}.txt`.replace(/[ :]/g, '-');
-  let text;
-  if (fs.existsSync(name)) text = fs.readFileSync(name, 'utf8');
-  else {
-    const url = `${API}?${Object.entries(q).map(([k, v]) => `${k}=${encodeURIComponent(v)}`).join('&')}`;
-    const res = await fetch(url, { headers: { 'User-Agent': 'digital-orrery trajectory validation' } });
-    if (!res.ok) throw new Error(`HTTP ${res.status}`);
-    text = await res.text();
-    fs.writeFileSync(name, text);
-    await new Promise((r) => setTimeout(r, 2000));
-  }
-  const i0 = text.indexOf('$$SOE'), i1 = text.indexOf('$$EOE');
-  if (i0 < 0 || i1 < 0) { fs.unlinkSync(name); throw new Error(`no data from Horizons for ${start} to ${stop}:\n${text.slice(-500)}`); }
-  const body = text.slice(i0 + 5, i1).trim();
-  // JDUT, calendar, X, Y, Z, VX, VY, VZ
-  return body.split('\n').map((line) => {
-    const f = line.split(',').map((s) => s.trim());
-    const ms = (Number(f[0]) - 2440587.5) * 86400e3;
-    return [new Date(Math.round(ms)).toISOString(), ...f.slice(2, 8).map(Number)];
-  });
+  return parseHorizons(await cachedHorizons(name, q, { headers: { 'User-Agent': 'digital-orrery trajectory validation' }, delayMs: 2000 }));
 }
 
 const SOURCE = 'JPL Horizons, Artemis I (-1023): NASA/JSC navigation as-flown ephemeris Post_TLI_Orion_AsFlown_20221213_EPH_OEM';

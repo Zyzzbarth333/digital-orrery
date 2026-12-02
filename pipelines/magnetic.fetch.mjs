@@ -33,21 +33,12 @@
 // Raw downloads are cached in ~/.cache/digital-orrery.
 
 import fs from 'node:fs';
-import dns from 'node:dns';
+import { cacheDir, cachedFetch, fetchText } from './lib/net.mjs';
 
-dns.setDefaultResultOrder('ipv4first');
-const CACHE = `${process.env.HOME}/.cache/digital-orrery`;
+const CACHE = cacheDir();
 fs.mkdirSync(`${CACHE}/magnetic`, { recursive: true });
-
-async function cached(url, file) {
-  const path = `${CACHE}/${file}`;
-  if (!fs.existsSync(path)) {
-    const res = await fetch(url, { headers: { 'User-Agent': 'digital-orrery magnetic model' } });
-    if (!res.ok) throw new Error(`${url}: HTTP ${res.status}`);
-    fs.writeFileSync(path, await res.text());
-  }
-  return fs.readFileSync(path, 'utf8');
-}
+const UA = { 'User-Agent': 'digital-orrery magnetic model' };
+const cached = (url, file) => cachedFetch(`${CACHE}/${file}`, url, { headers: UA });
 
 // ---- IGRF-14 ----
 const IGRF_URL = 'https://www.ngdc.noaa.gov/IAGA/vmod/coeffs/igrf14coeffs.txt';
@@ -139,7 +130,7 @@ console.log(`magnetic.data.js: IGRF-14 ${epochs[0]}-${epochs.at(-1)}, JRM33 to 1
   const { parseWso } = await import('@digital-orrery/physics/sunField.js');
   const WSO = 'http://wso.stanford.edu/Harmonic.rad';
   fs.mkdirSync(`${CACHE}/magnetic/wso`, { recursive: true });
-  const index = await (await fetch(`${WSO}/`, { headers: { 'User-Agent': 'digital-orrery magnetic model' } })).text();
+  const index = await fetchText(`${WSO}/`, { headers: UA });
   const crs = [...new Set([...index.matchAll(/CR(\d{4})/g)].map((m) => Number(m[1])))].filter((c) => c >= 1958).sort((a, b) => a - b);
   const rows = [];
   let first = null;

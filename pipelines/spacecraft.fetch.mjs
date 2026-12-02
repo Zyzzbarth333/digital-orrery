@@ -24,17 +24,16 @@
 import '@digital-orrery/physics/deNode.js';
 import { mkdir, readFile, writeFile, rm } from 'node:fs/promises';
 import { existsSync } from 'node:fs';
-import { homedir } from 'node:os';
 import { join, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { helioStateEqj } from '@digital-orrery/physics/ephemeris.js';
 import { bodyConstants, PLANET_GM, MU_SUN } from '@digital-orrery/physics/bodies.js';
 import { stateIn, KEPLER, HERMITE } from '@digital-orrery/physics/spacecraft.js';
+import { cacheDir, fetchText, HORIZONS_API, sleep, soeRows } from './lib/net.mjs';
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..');
-const CACHE = join(homedir(), '.cache', 'digital-orrery', 'horizons-craft');
+const CACHE = cacheDir('horizons-craft');
 const OUT = join(ROOT, 'public', 'data', 'spacecraft');
-const API = 'https://ssd.jpl.nasa.gov/api/horizons.api';
 const START = Date.UTC(2026, 0, 1), END = Date.UTC(2028, 0, 1);
 const DAY = 86400e3;
 const TOL_KM = 2;
@@ -87,7 +86,6 @@ export const CRAFT = [
 ];
 
 const iso = (ms) => new Date(ms).toISOString().slice(0, 16).replace('T', ' ');
-const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 const MONTHS = { JAN: 0, FEB: 1, MAR: 2, APR: 3, MAY: 4, JUN: 5, JUL: 6, AUG: 7, SEP: 8, OCT: 9, NOV: 10, DEC: 11 };
 // "A.D. 2026-JAN-05 12:00:00.0000" -> ms
 function horizonsDate(s) {
@@ -110,10 +108,7 @@ async function ask(id, centre, fine, t0, t1) {
       START_TIME: `'${iso(t0)}'`, STOP_TIME: `'${iso(t1)}'`, STEP_SIZE: `'${fine} m'`,
     });
     await sleep(1000);
-    const res = await fetch(`${API}?${p}`);
-    if (res.status !== 200) throw new Error(`Horizons HTTP ${res.status} for ${id}`);
-    const body = await res.json();
-    text = body.result ?? '';
+    text = JSON.parse(await fetchText(`${HORIZONS_API}?${p}`)).result ?? '';
     await writeFile(file, JSON.stringify({ result: text }));
   }
   const prior = /No ephemeris for target .* prior to A\.D\. ([^\n]+)/.exec(text);
@@ -128,10 +123,8 @@ async function ask(id, centre, fine, t0, t1) {
     const e = Date.UTC(+gap[1], MONTHS[gap[2]], +gap[3], +gap[4], +gap[5]) - 130e3;
     return e > t0 + DAY ? { before: NaN, after: e, text } : { before: NaN, after: t0, text };
   }
-  const i = text.indexOf('$$SOE'), j = text.indexOf('$$EOE');
-  if (i < 0 || j < 0) throw new Error(`Horizons gave no states for ${id} ${iso(t0)} to ${iso(t1)}:\n${text.slice(0, 1500)}`);
-  const samples = text.slice(i + 5, j).trim().split('\n').map((l) => {
-    const f = l.split(',').map((x) => x.trim());
+  if (!text.includes('$$SOE') || !text.includes('$$EOE')) throw new Error(`Horizons gave no states for ${id} ${iso(t0)} to ${iso(t1)}:\n${text.slice(0, 1500)}`);
+  const samples = soeRows(text).map((f) => {
     const t = Math.round(((Number(f[0]) - 2440587.5) * DAY) / 60e3) * 60e3;
     return { t, r: f.slice(2, 5).map(Number), v: f.slice(5, 8).map(Number) };
   });

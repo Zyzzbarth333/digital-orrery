@@ -19,16 +19,12 @@
 //   npm run fetch:moons
 
 import fs from 'node:fs';
-import os from 'node:os';
 import path from 'node:path';
-import dns from 'node:dns';
+import { cacheDir, cachedFetch, cachedHorizons, soeRows } from './lib/net.mjs';
 
-dns.setDefaultResultOrder('ipv4first');
-const CACHE = path.join(os.homedir(), '.cache', 'digital-orrery', 'moons');
-fs.mkdirSync(path.join(CACHE, 'horizons'), { recursive: true });
+const CACHE = cacheDir('moons');
+const HORIZONS = cacheDir('moons', 'horizons');
 const ELEM_URL = 'https://ssd.jpl.nasa.gov/sats/elem/';
-const API = 'https://ssd.jpl.nasa.gov/api/horizons.api';
-const UA = { 'User-Agent': 'digital-orrery data fetch' };
 
 // key, NAIF id, planet (key and NAIF centre id), in order out from each
 // planet. The twenty major moons pull on spacecraft in the kernel
@@ -73,16 +69,8 @@ const MONTH = ['2026-11-01', '2026-12-01'];
 const YEARS = Array.from({ length: 51 }, (_, k) => `${2000 + k}-01-01`);
 const G = 6.6743e-20;                 // km^3 / (kg s^2), CODATA 2018
 
-async function cached(name, url) {
-  const file = path.join(CACHE, name);
-  if (fs.existsSync(file)) return fs.readFileSync(file, 'utf8');
-  const text = await (await fetch(url, { headers: UA })).text();
-  fs.writeFileSync(file, text);
-  await new Promise((r) => setTimeout(r, 1200));
-  return text;
-}
-const horizons = (name, q) => cached(path.join('horizons', name),
-  `${API}?${Object.entries({ format: 'text', ...q }).map(([k, v]) => `${k}=${encodeURIComponent(v)}`).join('&')}`);
+const cached = (name, url) => cachedFetch(path.join(CACHE, name), url, { delayMs: 1200 });
+const horizons = (name, q) => cachedHorizons(path.join(HORIZONS, name), { format: 'text', ...q }, { delayMs: 1200 });
 
 // The elements table, as text lines (one cell per line).
 function cells(html) {
@@ -132,14 +120,7 @@ function parseHeader(text) {
     gm, gmNote: gmM ? undefined : gm === null ? 'not measured' : 'G x mass', geometricAlbedo: alb ? Number(alb[1]) : null };
 }
 
-function vectors(text) {
-  const i0 = text.indexOf('$$SOE'), i1 = text.indexOf('$$EOE');
-  if (i0 < 0) throw new Error(`no vectors:\n${text.slice(-600)}`);
-  return text.slice(i0 + 5, i1).trim().split('\n').map((l) => {
-    const f = l.split(',').map((s) => s.trim());
-    return [Number(f[0]), Number(Number(f[2]).toFixed(3)), Number(Number(f[3]).toFixed(3)), Number(Number(f[4]).toFixed(3))];
-  });
-}
+const vectors = (text) => soeRows(text).map((f) => [Number(f[0]), Number(Number(f[2]).toFixed(3)), Number(Number(f[3]).toFixed(3)), Number(Number(f[4]).toFixed(3))]);
 const VEC = { EPHEM_TYPE: "'VECTORS'", REF_PLANE: "'FRAME'", REF_SYSTEM: "'ICRF'", VEC_TABLE: "'1'", OUT_UNITS: "'KM-S'", CSV_FORMAT: "'YES'", VEC_LABELS: "'NO'", TIME_TYPE: "'TDB'" };
 
 const fetched = new Date().toISOString().slice(0, 10);
