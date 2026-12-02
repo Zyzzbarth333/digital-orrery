@@ -234,7 +234,7 @@ flown with no fixes, is flown a day past the Earth flyby. After that it is
 lost and shows nothing more, and it was 30 s of its six-year flight
 (`blindFlybys` in `missions.data.mjs`).
 
-Measured on 18 November 2026: main at c827a24, one file after another
+Measured on 18 November 2026: main at c1e4fff, one file after another
 as `npm test` ran them, against this runner straight after, on a 32-thread
 machine shared with other sessions (load average about 3), each run
 capped at 4 GB:
@@ -259,7 +259,7 @@ at the Earth flyby.
 ## Rendering
 
 Measured on 14 November 2026 for the [overhaul](ux/overhaul-plan.md),
-before (main at f5273e6) and after (feat/ui-overhaul), both as production
+before (main at 86cf55a) and after (feat/ui-overhaul), both as production
 builds.
 
 **Method.**
@@ -357,7 +357,7 @@ above); on a quiet machine Mars and the Moon showed none.
 
 ### The belt's haze and the load
 
-Measured on 14 November 2026, before (main at fcbee79) and after
+Measured on 14 November 2026, before (main at 4d09c8f) and after
 (feat/perf-pass), production builds, interleaved, Sun view, everything on,
 the point budget held at full quality. `?debug` exposes the scene as
 `window.orrery`, so each layer can be switched off in turn.
@@ -533,7 +533,7 @@ work on the CPU. The Intel's LEO rounds ran 20.3–20.6 ms before and
 
 ### Earth satellites
 
-Measured on 18 November 2026: main at the branch point (39fd9ca) and
+Measured on 18 November 2026: main at the branch point (cc1932d) and
 feat/satellites, production builds, interleaved, headless as above at
 1920 × 1080 and DPR 1. The view is the Earth from 51,000 km, at real time
 unless marked, with the layer switched off and on in the same page. Median
@@ -565,7 +565,7 @@ each). They are now sent at most ten times a second.
 in three more draw calls, and 0.2 MB a refresh. Measured on 18 November
 2026 with `npm run bench:frames` (scenarios `sats`, `sats-hour`, `sats-all`
 and `sats-all-hour`): the Earth from 20,000 km on 10 November 2026, main
-before #147 (40e236b) against its branch (82937fc), production builds,
+before #147 (9ede945) against its branch (82937fc), production builds,
 1920 × 1080 at DPR 1, three rounds. On the Intel GPU each sample had a
 browser of its own, one page load; on the RTX, one browser a run. Median
 frame, ms (the Intel range over the rounds in brackets):
@@ -587,7 +587,7 @@ second throughout; its frame cost there is mostly the CPU's.
 The focused satellite's close-up orbit ([satellites.md](frontend/satellites.md#drawing):
 65 SGP4 calls a frame within a tenth of its distance from the Earth)
 costs nothing measurable. `npm run bench:frames -- sats sat-near earth`
-on 18 November 2026, main (e271722) against the branch, 4 rounds
+on 18 November 2026, main (01b60a4) against the branch, 4 rounds
 interleaved, load average 2–6, median frame, ms:
 
 | Scenario | Intel | RTX |
@@ -610,7 +610,7 @@ Earth, resampled by SGP4 on the main thread (241 calls, about 2 ms) once
 the clock has moved a two-hundredth of a period, at most every 50 ms
 ([satellites.md](frontend/satellites.md#passes-over-a-place)).
 `npm run bench:frames -- --gpu intel,nvidia sat-track sat-track-warp earth`
-on 18 November 2026, main (52a371f) against the branch, 3 rounds
+on 18 November 2026, main (e6bcdc3) against the branch, 3 rounds
 interleaved, load average 11–15, median frame, ms:
 
 | Scenario | Intel | RTX |
@@ -631,7 +631,7 @@ recover. #168 switched every layer on and off three times at the Earth
 and found the frame back at 13 ms each time. `npm run bench:soak`
 ([measuring](#measuring)) runs for 25 minutes instead, doing the other
 things a user does in between, on the Intel GPU (19 November 2026, main
-at 311be9b, a production build, 1440 × 900).
+at 3f73084, a production build, 1440 × 900).
 
 **What stayed flat.** With every layer off, at the reference view, the
 frame (14.6 → 15.0 ms), the GPU and page processes' memory (about
@@ -807,7 +807,7 @@ takes 10 ms.
 
 ### The Moon's landing sites
 
-Measured on 18 November 2026 with `npm run bench:frames`: main (`52a371f`,
+Measured on 18 November 2026 with `npm run bench:frames`: main (`e6bcdc3`,
 #130) against feat/moon-landing-sites, production builds,
 interleaved, headless at 1920 × 1080 and DPR 1, the Moon from 20,000 km at
 real time ([landing sites](frontend/landing-sites.md)). On main the layer
@@ -831,7 +831,7 @@ patch and the near ground ([camera](frontend/camera.md)), not the layer.
 
 ### The chart view
 
-Measured on 25 November 2026 with `npm run bench:frames`: main (`0d5ab3b`,
+Measured on 25 November 2026 with `npm run bench:frames`: main (`1e3c90a`,
 #220) against feat/chart-view, production builds, interleaved, headless at
 1920 × 1080 and DPR 1, the default scenarios ([chart](frontend/chart.md)).
 The chart is not open in any of them: this is what the branch costs the 3D
@@ -939,7 +939,7 @@ since its numbers do change.
 The frame rate holds (4 ms a frame on the NVIDIA GPU, 15–19 ms on the
 Intel, flat over long runs); what was slow is the loading. Measured on 20
 November 2026 with `npm run bench:load` ([measuring](#measuring)): main
-at 14d4483 against this change, local production builds served as Pages
+at 6c4e94d against this change, local production builds served as Pages
 serves them, interleaved, two rounds, medians, 1920 × 1080 at DPR 1.
 
 **The live site loads as the local build does.** Interleaved with the

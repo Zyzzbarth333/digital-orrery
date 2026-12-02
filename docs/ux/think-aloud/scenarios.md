@@ -14,7 +14,7 @@ gravity guides), and keep the personas: Mia (a student, no jargon), Dev
 
 Start links assume the build is served at `http://localhost:4173/` (see the
 [README](README.md#running-it-in-firefox-on-the-laptop)). Labels in the notes
-are the app's own, as written in the source on main at 1c7c75c, and were
+are the app's own, as written in the source on main at c502a8e, and were
 checked on a build of it.
 
 ---
