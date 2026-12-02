@@ -19,7 +19,6 @@ import { readFileSync } from 'node:fs';
 import { ommFromTle, satrecOf, stateTeme, stateEqj, temeToEqj, apply, parseGpCsv, epochMs, inShadow, sunFraction, meanOrbit, groundSpeeds, R_EARTH_KM } from './satellites.js';
 import { earthFixedMatrix } from './earthRotation.js';
 import { sgp4 } from './sgp4.js';
-import { sgp4 as sgp4Unwrapped } from 'satellite.js';
 
 let failed = 0;
 function check(ok, what) {
@@ -33,10 +32,11 @@ const fixture = (f) => JSON.parse(readFileSync(new URL(`./fixtures/${f}`, import
 console.log('SGP4/SDP4 against Vallado et al. 2006 (AIAA 2006-6753), 33 cases, opsmode a, WGS-72');
 {
   const { cases } = fixture('sgp4_verification.json');
-  // Near-Earth (SGP4) and deep-space (SDP4) apart: satellite.js reads an
-  // OMM's EPOCH through a Date, to the whole millisecond, for SDP4's
-  // lunar-solar set-up (the time since epoch here is exact), which moves a
-  // deep-space state by up to a few centimetres (WIND, epoch 11:59:59.999136).
+  // Near-Earth (SGP4) and deep-space (SDP4) apart: before 7.2.0,
+  // satellite.js read an OMM's EPOCH through a Date, to the whole
+  // millisecond, for SDP4's lunar-solar set-up, which moved a deep-space
+  // state by up to a few centimetres (WIND, epoch 11:59:59.999136). 7.2.0
+  // keeps the microseconds (satellite.js #186).
   const worst = { n: { r: 0, v: 0, at: '', rows: 0 }, d: { r: 0, v: 0, at: '', rows: 0 } };
   let failedAt = null;
   for (const c of cases) {
@@ -231,8 +231,9 @@ console.log("The Earth's and the Moon's shadows (cones)");
 }
 
 // ----- SDP4's resonance integrator kept between calls (sgp4.js) -----
-// The wrapped sgp4 against satellite.js's own, which integrates from the
-// epoch at every call: the same states to the last bit for each 12- and
+// satellite.js 7.2.0 keeps the integrator's state on the record (#184).
+// Carried on from the last call, against integrated from the epoch at
+// every call (atime 0): the same states to the last bit for each 12- and
 // 24-hour orbit in Vallado's set, at times years either side of the epoch
 // taken out of order (a time warp, a reversal, a jump), and a call three
 // years on costs a few steps, not 2,200.
@@ -245,7 +246,7 @@ console.log('SDP4 resonance kept between calls (sgp4.js)');
   let same = 0, total = 0, worst = 0;
   for (const r of recs) {
     for (const t of times) {
-      const a = sgp4(r, t), b = sgp4Unwrapped({ ...r, atime: 0 }, t);
+      const a = sgp4(r, t), b = sgp4({ ...r, atime: 0 }, t);
       total++;
       if (!a.position || !b.position) { if (!a.position === !b.position) same++; continue; }
       const d = dist([a.position.x, a.position.y, a.position.z], [b.position.x, b.position.y, b.position.z]);
@@ -262,7 +263,7 @@ console.log('SDP4 resonance kept between calls (sgp4.js)');
   for (let i = 0; i < n; i++) sgp4(r, t0 + i * 0.0167 / 60 * 3600);
   w = performance.now() - w;
   let u = performance.now();
-  for (let i = 0; i < n; i++) sgp4Unwrapped({ ...r, atime: 0 }, t0 + i * 0.0167 / 60 * 3600);
+  for (let i = 0; i < n; i++) sgp4({ ...r, atime: 0 }, t0 + i * 0.0167 / 60 * 3600);
   u = performance.now() - u;
   check(w * 20 < u, `three years on, ${n} calls take ${w.toFixed(1)} ms kept against ${u.toFixed(1)} ms from the epoch`);
 }
