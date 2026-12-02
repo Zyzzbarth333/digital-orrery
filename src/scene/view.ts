@@ -34,3 +34,15 @@ export function makeMarker(overlay: HTMLElement, m: { cls: string; title: string
   overlay.appendChild(el);
   return el;
 }
+
+// A field's legend (app.css .field-legend): its title, the colour bar (its
+// class), the ticks under the bar, the unit line and the source.
+export interface Legend { title: string; bar: string; ticks: string[]; unit: string; source: string }
+export function fillLegend(el: HTMLElement, l: Legend): void {
+  el.innerHTML = '';
+  const p = (cls: string, text: string) => { const e = document.createElement('p'); e.className = cls; e.textContent = text; return e; };
+  const bar = document.createElement('div'); bar.className = l.bar;
+  const ticks = document.createElement('p'); ticks.className = 'field-ticks';
+  for (const t of l.ticks) { const s = document.createElement('span'); s.textContent = t; ticks.appendChild(s); }
+  el.append(p('field-title', l.title), bar, ticks, p('field-unit', l.unit), p('field-source', l.source));
+}
