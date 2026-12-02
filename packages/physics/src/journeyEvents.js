@@ -379,6 +379,7 @@ function land(craft, e, t) {
   craft.landingOn = null; craft.touch = null;
   if (speed > TOUCHDOWN_SPEED) { out.impact = { body: e.body, t: craft.s.t, speed }; craft.held = null; out.log.push(`descent to ${e.body}: hit the ground at ${(speed * 1000).toFixed(1)} m/s`); return true; }
   out.log.push(`landed on ${e.body}: ${(speed * 1000).toFixed(1)} m/s at touchdown, ${(dv * 1000).toFixed(0)} m/s for the descent (descent orbit ${(Math.abs(d1) * 1000).toFixed(0)}, braking ${(br.dv * 1000).toFixed(0)} at ${(br.accel * 1000).toFixed(2)} m/s^2, across ${(match * 1000).toFixed(1)}, last ${((term?.dv ?? 0) * 1000).toFixed(0)})`);
+  return undefined;
 }
 
 // Up from the surface into the low orbit the next departure leaves.
@@ -418,6 +419,7 @@ function liftoff(craft, e, t) {
   burn(tA, [Math.sign(circ), 0, 0], Math.abs(circ), 'vnb', e.body);
   L.ascentDv = accel * (a.rise + a.dur) + Math.abs(circ);
   out.log.push(`liftoff from ${e.body}: ${(L.ascentDv * 1000).toFixed(0)} m/s into orbit (tilt ${(a.kick * 180 / Math.PI).toFixed(1)} deg, climb ${(a.rise + a.dur).toFixed(0)} s, circularise ${(circ * 1000).toFixed(0)} m/s at ${(norm(xa?.r ?? [R, 0, 0]) - R).toFixed(0)} km)`);
+  return undefined;
 }
 
 // An orbit change's burn along the velocity.
@@ -545,6 +547,7 @@ function capture(craft, e, t) {
   const orbit = flownDv > 0 ? shapeAt(tEnd + 1) : null;
   out.captures.push({ body: e.body, dv: flownDv, impulsive: Math.max(0, dv), steered: !!cap, pitchDeg: cap ? cap.pitch.map((/** @type {number} */ p) => p * 180 / Math.PI) : null, hohmann: moved, rc, ...(orbit ? { a: orbit.aMean, e: orbit.e } : {}), ...(turned ? { yawDeg: turned.yaw * 180 / Math.PI } : {}) });
   out.log.push(`capture at ${e.body}: ${(flownDv * 1000).toFixed(0)} m/s (impulsive ${(Math.max(0, dv) * 1000).toFixed(0)}), ${cap ? `steered from ${rp.toFixed(0)} km${accel > PLAN_ACCEL ? ` at ${accel.toFixed(0)} m/s^2` : ''} (pitch ${cap.pitch.map((/** @type {number} */ p) => (p * 180 / Math.PI).toFixed(1)).join(' then ')} deg)${turned ? `, yawed ${(turned.yaw * 180 / Math.PI).toFixed(2)} deg to the plan's plane (${(turned.from * 180 / Math.PI).toFixed(2)} to ${(turned.to * 180 / Math.PI).toFixed(3)} deg off)` : ''}${moved ? `, then Hohmann from a mean ${moved.from.toFixed(1)} km for ${(moved.dv * 1000).toFixed(1)} m/s` : ''}` : `retrograde from ${rp.toFixed(0)} km${accel > PLAN_ACCEL ? ` at ${accel.toFixed(0)} m/s^2` : ''}`}${orbit ? `; the orbit's mean a ${orbit.aMean.toFixed(1)} km (planned ${rc.toFixed(1)}), e ${orbit.e.toFixed(4)}` : ''}`);
+  return undefined;
 }
 
 // A planned burn, as a vector (a craft's first burn, a burn node).
