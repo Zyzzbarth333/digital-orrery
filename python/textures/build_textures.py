@@ -34,12 +34,12 @@ import numpy as np
 from PIL import Image
 
 import masters
+from net import DEFAULT_SRC
 
 Image.MAX_IMAGE_PIXELS = None
 
 REPO = Path(__file__).resolve().parents[2]
 OUT = REPO / "public" / "textures"
-DEFAULT_SRC = Path.home() / ".cache" / "digital-orrery" / "textures-src"
 
 
 # ---------------------------------------------------------------- helpers
