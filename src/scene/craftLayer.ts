@@ -30,6 +30,7 @@
 
 import * as THREE from 'three';
 import { toRender } from './units';
+import { pxPerRad } from './view';
 import { CraftModels, type CraftModelSpec, type ModelLight, type ModelPose } from './craftModels';
 import { orbitTrailMaterial, reachOf } from './orbitTrail';
 import { conicAround } from './craftPaths';
@@ -305,7 +306,7 @@ export class CraftLayer {
     if (!show) { if (d.att) d.att.style.display = 'none'; return; }
     if (!d.att) { d.att = attitudeSvg(); this.overlay.insertBefore(d.att, d.marker); }
     const A = v.attitude!, fov = (camera as THREE.PerspectiveCamera).fov ?? 45;
-    const f = h / (2 * Math.tan((fov * Math.PI) / 360)), eps = dist * 1e-3, k = 1 / (1e-3 * f);
+    const f = pxPerRad(fov, h), eps = dist * 1e-3, k = 1 / (1e-3 * f);
     const p0 = toRender(rel, this.tmp, unitKm).project(camera).clone();
     const look = [rel[0] / dist, rel[1] / dist, rel[2] / dist];
     // Screen offset (px per unit length on screen) and depth of a direction.

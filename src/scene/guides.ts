@@ -30,6 +30,8 @@ import { GravityFlowLayer, type FlowFrame, type FlowPlane } from './gravityFlow'
 import { spinRate } from '@digital-orrery/physics/spin.js';
 import { ScreenLines } from './screenLines';
 import { UNIT_KM } from './units';
+import { pxPerRad } from './view';
+import { TagPool } from './tagPool';
 import { norm } from '@digital-orrery/physics/vec.js';
 
 export type GuideKey = 'axes' | 'field' | 'spheres' | 'lagrange' | 'pulls' | 'flow';
@@ -140,16 +142,16 @@ export class GuideLayer {
   private arrows: [ScreenLines, ScreenLines];      // prograde, retrograde
   readonly flow: GravityFlowLayer;
   private reduced = matchMedia('(prefers-reduced-motion: reduce)');
-  private tags: HTMLDivElement[] = [];
-  private tagCount = 0;
+  private tags: TagPool;
   private sunAxis = new THREE.Vector3(0, 1, 0);
   private sunAxisT = NaN;
   private v = new THREE.Vector3();
   private w = new THREE.Vector3();
 
-  constructor(private scene: THREE.Scene, private overlay: HTMLElement,
+  constructor(private scene: THREE.Scene, overlay: HTMLElement,
     private toRender: (km: Vec3, out: THREE.Vector3) => THREE.Vector3,
     private sunAxisRender: (date: Date) => THREE.Vector3) {
+    this.tags = new TagPool(overlay);
     this.field = new GravityFieldLayer(scene, overlay);
     this.flow = new GravityFlowLayer(scene, overlay);
     // Spin axes: two segments a body (south half, north half).
@@ -195,11 +197,11 @@ export class GuideLayer {
     pivot: Vec3;
   }): void {
     const { camera, meshes, width, height } = f;
-    this.tagCount = 0;
-    const pxPerRad = height / (2 * Math.tan((camera.fov * Math.PI) / 360));
+    this.tags.begin();
+    const scale = pxPerRad(camera.fov, height);
     const radiusPx = (k: BodyKey) => {
       const d = meshes.get(k)!.position.length();
-      return (BODY_BY_KEY[k].radiusKm / UNIT_KM / d) * pxPerRad;
+      return (BODY_BY_KEY[k].radiusKm / UNIT_KM / d) * scale;
     };
     const screen = (p: THREE.Vector3): [number, number] | null => {
       const n = this.w.copy(p).project(camera);
@@ -230,7 +232,7 @@ export class GuideLayer {
         this.axes.set(2 * i, south, c, STROKE, STROKE, 0.22, 0.22);
         this.axes.set(2 * i + 1, c, north, STROKE, STROKE, 0.6, 0.6);
         // Pixels per render unit at the body, for the head's size.
-        const pxPerUnit = pxPerRad / Math.max(c.length(), 1e-9);
+        const pxPerUnit = scale / Math.max(c.length(), 1e-9);
         if (px > 10) this.drawArrow(this.arrows[spin.retro ? 1 : 0], i, c, e, BODY_BY_KEY[k].radiusKm / UNIT_KM, spin.sense * spin.shown * t, spin.sense, pxPerUnit);
         if (px > 12) {
           const s = screen(this.w.set(c.x + e.x * L, c.y + e.y * L, c.z + e.z * L));
@@ -259,7 +261,7 @@ export class GuideLayer {
       radii.forEach((rKm, j) => {
         const mesh = pair![j];
         const R = rKm / UNIT_KM;
-        const rPx = (R / Math.max(d, R)) * pxPerRad;
+        const rPx = (R / Math.max(d, R)) * scale;
         // Rings a few pixels across, or ones the camera is inside, say nothing.
         mesh.visible = rPx > 8 && d > R * 1.02;
         if (!mesh.visible) return;
@@ -336,7 +338,7 @@ export class GuideLayer {
       pos.needsUpdate = true;
     }
 
-    for (let i = this.tagCount; i < this.tags.length; i++) this.tags[i].style.display = 'none';
+    this.tags.end();
   }
 
   // Which way a body turns about its drawn pole e (render frame): +1
@@ -421,17 +423,8 @@ export class GuideLayer {
     return pair;
   }
 
-  // A small label at a screen point, reusing the pool.
-  private tag(at: [number, number], text: string, cls: string, title: string, dy = 0): void {
-    let el = this.tags[this.tagCount];
-    if (!el) { el = document.createElement('div'); this.overlay.appendChild(el); this.tags.push(el); }
-    this.tagCount++;
-    if (el.textContent !== text) el.textContent = text;
-    if (el.className !== cls) el.className = cls;
-    if (el.title !== title) el.title = title;
-    el.style.display = '';
-    el.style.transform = `translate(${Math.round(at[0])}px, ${Math.round(at[1] + dy)}px)`;
-  }
+  // A small label at a screen point (tagPool.ts).
+  private tag(at: [number, number], text: string, cls: string, title: string, dy = 0): void { this.tags.tag(at, text, cls, title, dy); }
 
   dispose(): void {
     this.field.dispose();
@@ -440,6 +433,6 @@ export class GuideLayer {
     this.shellGeometry.dispose();
     for (const l of [this.axes, ...this.arrows]) { this.scene.remove(l.mesh); l.dispose(); }
     this.scene.remove(this.pulls); this.pulls.geometry.dispose(); (this.pulls.material as THREE.Material).dispose();
-    for (const t of this.tags) t.remove();
+    this.tags.dispose();
   }
 }

@@ -24,6 +24,7 @@ import { eqjToEcl } from '@digital-orrery/physics/ephemeris.js';
 import { LANDING_SITES, SITE_BY_KEY, siteBody, onSmallBody, siteFixedKm, siteNormal, siteRadii, type LandingSite } from '@digital-orrery/physics/landingSites.js';
 import { dot, cross, norm, unit } from '@digital-orrery/physics/vec.js';
 import { UNIT_KM } from './units';
+import { makeMarker } from './view';
 
 type Vec3 = [number, number, number];
 // Within this many of a body's radii of its centre (for the Moon 43,000
@@ -73,16 +74,7 @@ export class LandingSiteLayer {
 
   constructor(overlay: HTMLElement) {
     for (const s of DRAWN) {
-      const el = document.createElement('div');
-      el.className = `body-marker site ${s.kind}`;
-      el.title = `${s.name}: ${KIND_TITLE[s.kind]}, ${s.place}`;
-      const mark = document.createElement('span'), name = document.createElement('span');
-      mark.className = 'dot'; name.className = 'name'; name.textContent = s.name;
-      el.append(mark, name);
-      el.style.display = 'none';
-      el.addEventListener('click', () => this.onPick(s.key));
-      overlay.appendChild(el);
-      this.markers.set(s.key, el);
+      this.markers.set(s.key, makeMarker(overlay, { cls: `site ${s.kind}`, title: `${s.name}: ${KIND_TITLE[s.kind]}, ${s.place}`, text: s.name, onClick: () => this.onPick(s.key) }));
     }
   }
 

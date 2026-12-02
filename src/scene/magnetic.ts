@@ -31,6 +31,8 @@ import * as THREE from 'three';
 import { BODY_BY_KEY, type BodyKey } from './catalogue';
 import { getBuffer, getJson } from '../browser/fetchData.js';
 import { UNIT_KM } from './units';
+import { pxPerRad } from './view';
+import { TagPool } from './tagPool';
 import { norm } from '@digital-orrery/physics/vec.js';
 import { AU_KM, SUN_RADIUS_KM } from '@digital-orrery/physics/constants.js';
 
@@ -309,8 +311,7 @@ export class MagneticLayer {
   private groups = new Map<BodyKey, THREE.Group>();
   private legend: HTMLDivElement;
   private legendFor: string | null = null;
-  private tags: HTMLDivElement[] = [];
-  private tagCount = 0;
+  private tags: TagPool;
   private m3 = new THREE.Matrix3();
   private m4 = new THREE.Matrix4();
   private v = new THREE.Vector3();
@@ -336,7 +337,8 @@ export class MagneticLayer {
   private spots = new Map<string, { table: { north: (V3 | null)[]; south: (V3 | null)[] }; next: number; mesh: THREE.Mesh | null; key: number }>();
   private kpNow: { kp: number; source: string } = { kp: 2, source: 'assumed' };
 
-  constructor(private scene: THREE.Scene, private overlay: HTMLElement, private baseUrl: string, private sunAxes: (date: Date) => THREE.Matrix3) {
+  constructor(private scene: THREE.Scene, overlay: HTMLElement, private baseUrl: string, private sunAxes: (date: Date) => THREE.Matrix3) {
+    this.tags = new TagPool(overlay);
     this.legend = document.createElement('div');
     this.legend.className = 'field-legend mag-legend';
     this.legend.hidden = true;
@@ -372,7 +374,7 @@ export class MagneticLayer {
     camera: THREE.PerspectiveCamera; meshes: Map<BodyKey, THREE.Mesh>; materials: Map<BodyKey, THREE.ShaderMaterial>;
     focus: BodyKey | null; width: number; height: number; level: number; date: Date; running: boolean;
   }): void {
-    this.tagCount = 0;
+    this.tags.begin();
     const any = this.on.magnetic || this.on.aurora || this.on.belts;
     if (!any || !this.mag || !this.aur || !this.belts || !this.ov || !this.rc || !this.sf || !this.t89 || !this.bnd) {
       for (const g of this.groups.values()) g.visible = false;
@@ -383,7 +385,7 @@ export class MagneticLayer {
       return;
     }
     const mag = this.mag, aur = this.aur;
-    const pxPerRad = f.height / (2 * Math.tan((f.camera.fov * Math.PI) / 360));
+    const scale = pxPerRad(f.camera.fov, f.height);
     const sunPos = f.meshes.get('sun')?.position;
     const order = [...BODIES].sort((a, b) => (a === f.focus ? -1 : b === f.focus ? 1 : 0));
     const t0 = performance.now();
@@ -397,7 +399,7 @@ export class MagneticLayer {
       const g = this.groups.get(k)!, mesh = f.meshes.get(k), mat = f.materials.get(k);
       if (!mesh || !mat) { g.visible = false; continue; }
       const body = BODY_BY_KEY[k];
-      const d = mesh.position.length(), px = (body.radiusKm / UNIT_KM / d) * pxPerRad;
+      const d = mesh.position.length(), px = (body.radiusKm / UNIT_KM / d) * scale;
       g.visible = px > 1.5;
       if (!g.visible) continue;
       // Ganymede's lines in Jupiter's field at its place: retraced when that
@@ -1138,17 +1140,9 @@ export class MagneticLayer {
     return s[0] > -20 && s[0] < width + 20 && s[1] > -20 && s[1] < height + 20 ? s : null;
   }
 
-  private tag(at: [number, number], text: string, cls: string, title: string): void {
-    let el = this.tags[this.tagCount];
-    if (!el) { el = document.createElement('div'); this.overlay.appendChild(el); this.tags.push(el); }
-    this.tagCount++;
-    if (el.textContent !== text) el.textContent = text;
-    if (el.className !== cls) el.className = cls;
-    if (el.title !== title) el.title = title;
-    el.style.display = '';
-    el.style.transform = `translate(${Math.round(at[0])}px, ${Math.round(at[1])}px)`;
-  }
-  private hideTags(): void { for (let i = this.tagCount; i < this.tags.length; i++) this.tags[i].style.display = 'none'; }
+  // A small label at a screen point (tagPool.ts); the rest hidden at the end of update().
+  private tag(at: [number, number], text: string, cls: string, title: string): void { this.tags.tag(at, text, cls, title); }
+  private hideTags(): void { this.tags.end(); }
 
   private drawLegend(k: BodyKey, L: BodyLines): void {
     const d = L.model.dipole;
@@ -1179,7 +1173,7 @@ export class MagneticLayer {
     const mesh = f.meshes.get('sun');
     if (!this.sun) { if (!this.on.magnetic || !mesh) return; const group = new THREE.Group(); group.matrixAutoUpdate = false; this.scene.add(group); this.sun = { data: null, asked: false, cr: NaN, jobs: [], pos: [], str: [], idx: [], bRef: 1, mesh: null, group, axesAt: NaN, m: new THREE.Matrix3(), hcs: null, tilt: null }; }
     const S = this.sun, sf = this.sf!;
-    const px = mesh ? ((BODY_BY_KEY.sun.radiusKm / UNIT_KM / mesh.position.length()) * f.height) / (2 * Math.tan((f.camera.fov * Math.PI) / 360)) : 0;
+    const px = mesh ? (BODY_BY_KEY.sun.radiusKm / UNIT_KM / mesh.position.length()) * pxPerRad(f.camera.fov, f.height) : 0;
     // The lines once the Sun is more than a dot; the current sheet and the
     // spiral out to 6 AU whenever the Sun is focused.
     S.group.visible = this.on.magnetic && !!mesh && (px > 1.5 || f.focus === 'sun');
@@ -1365,7 +1359,7 @@ export class MagneticLayer {
     for (const b of this.bnds.values()) { b.mesh.geometry.dispose(); (b.mesh.material as THREE.Material).dispose(); }
     this.lineMat.dispose(); this.axisMat.dispose(); this.bndMat.dispose();
     this.legend.remove();
-    for (const t of this.tags) t.remove();
+    this.tags.dispose();
   }
 }
 

@@ -22,6 +22,7 @@ import { IRREGULAR_DATA as RAW, IRREGULAR_KEYS, IRREGULARS_OF, irregularPosition
 import { moonTablesVersionOf, wantIrregularTables } from '@digital-orrery/physics/moonTables.js';
 import { makeBodyMaterial } from './bodyMaterial';
 import { toRender, UNIT_KM } from './units';
+import { makeMarker, pxPerRad, type ViewSize } from './view';
 import { AU_KM, SUN_RADIUS_KM } from '@digital-orrery/physics/constants.js';
 
 type Vec3 = [number, number, number];
@@ -137,7 +138,7 @@ export class IrregularMoonLayer {
   private sunRender = new THREE.Vector3();
   onPick: (key: string) => void = () => {};
 
-  constructor(private scene: THREE.Scene, private overlay: HTMLElement) {
+  constructor(private scene: THREE.Scene, overlay: HTMLElement, private view: ViewSize) {
     const g = new THREE.BufferGeometry();
     g.setAttribute('position', new THREE.BufferAttribute(this.positions, 3));
     g.setDrawRange(0, 0);
@@ -173,16 +174,10 @@ export class IrregularMoonLayer {
     this.focusMesh.visible = false;
     scene.add(this.focusMesh);
     for (const m of IRREGULAR_MOONS) {
-      const el = document.createElement('div');
-      el.className = 'body-marker small-body irregular';
-      el.title = `${m.name}: ${m.retrograde ? 'retrograde' : 'prograde'} irregular moon of ${m.planet[0].toUpperCase()}${m.planet.slice(1)}`;
-      const dot = document.createElement('span'), name = document.createElement('span');
-      dot.className = 'dot'; name.className = 'name'; name.textContent = m.name;
-      el.append(dot, name);
-      el.style.display = 'none';
-      el.addEventListener('click', () => this.onPick(m.key));
-      overlay.appendChild(el);
-      this.markers.set(m.key, el);
+      this.markers.set(m.key, makeMarker(overlay, {
+        cls: 'small-body irregular', text: m.name, onClick: () => this.onPick(m.key),
+        title: `${m.name}: ${m.retrograde ? 'retrograde' : 'prograde'} irregular moon of ${m.planet[0].toUpperCase()}${m.planet.slice(1)}`,
+      }));
     }
   }
 
@@ -353,19 +348,12 @@ export class IrregularMoonLayer {
     u.invExposure.value = level;
   }
 
-  // The overlay's size in CSS pixels, from the scene's resize(), so the
-  // labels need not read clientWidth each frame (which forces a layout after
-  // other layers' style writes). 0 until it is set: then the overlay is read.
-  private viewW = 0;
-  private viewH = 0;
-  setViewSize(w: number, h: number): void { this.viewW = w; this.viewH = h; }
-
   // Labels for the moons near the camera (and the focused one), in whole
   // device pixels, hidden behind the camera or over another label.
   private label(camera: THREE.Camera): void {
-    const w = this.viewW || this.overlay.clientWidth, h = this.viewH || this.overlay.clientHeight, px = window.devicePixelRatio || 1;
+    const w = this.view.w, h = this.view.h, px = window.devicePixelRatio || 1;
     const placed: [number, number][] = [];
-    const pxPerRad = h / (2 * Math.tan(((camera as THREE.PerspectiveCamera).fov * Math.PI) / 360));
+    const scale = pxPerRad((camera as THREE.PerspectiveCamera).fov, h);
     // Only the moons placed this frame, and those shown last frame (to hide).
     const keys = new Set([...this.labelled, ...this.rel.keys()]);
     this.labelled.clear();
@@ -380,7 +368,7 @@ export class IrregularMoonLayer {
       const x = Math.round(((ndc.x + 1) / 2) * w * px) / px, y = Math.round(((1 - ndc.y) / 2) * h * px) / px;
       if (!focused && placed.some(([qx, qy]) => Math.abs(qx - x) < 40 && Math.abs(qy - y) < 12)) { el.style.display = 'none'; continue; }
       placed.push([x, y]);
-      el.classList.toggle('resolved', focused && (this.radiusKm(key) / d) * pxPerRad > 2);
+      el.classList.toggle('resolved', focused && (this.radiusKm(key) / d) * scale > 2);
       el.style.display = '';
       el.style.transform = `translate(${x}px, ${y}px)`;
       this.labelled.add(key);

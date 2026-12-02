@@ -30,7 +30,8 @@ import { orbitTrailMaterial } from './orbitTrail';
 import { BODY_BY_KEY, type BodyKey } from './catalogue';
 import { probeModelKey } from './probeModels';
 import type { ModelPose } from './craftModels';
-import { UNIT_KM } from './units';
+import { eqjToRenderMatrix, UNIT_KM } from './units';
+import { makeMarker } from './view';
 import { norm } from '@digital-orrery/physics/vec.js';
 import { SUN_RADIUS_KM } from '@digital-orrery/physics/constants.js';
 
@@ -60,13 +61,6 @@ interface Path { line: THREE.Line; tc: number; span: number; at: number }
 // A path is resampled at most this often (ms of real time): at a day a
 // second a low orbiter's quarter period passes every frame.
 const PATH_MIN_MS = 250;
-
-// J2000 equatorial -> render axes (through the ecliptic: render (x, y, z) =
-// ecliptic (x, z, -y)).
-function eqjToRenderMatrix(): THREE.Matrix3 {
-  const c = [[1, 0, 0], [0, 1, 0], [0, 0, 1]].map((b) => eqjToEcl(b) as V3);
-  return new THREE.Matrix3().set(c[0][0], c[1][0], c[2][0], c[0][2], c[1][2], c[2][2], -c[0][1], -c[1][1], -c[2][1]);
-}
 
 export class SpacecraftLayer {
   private on = false;
@@ -203,16 +197,8 @@ export class SpacecraftLayer {
   }
 
   private makeMarker(c: Probe): void {
-    const el = document.createElement('div');
-    el.className = 'body-marker spacecraft';
-    el.title = `${c.name}: ${GROUP[c.group].label.toLowerCase()} (JPL Horizons ${c.id})`;
+    const el = makeMarker(this.overlay, { cls: 'spacecraft', title: `${c.name}: ${GROUP[c.group].label.toLowerCase()} (JPL Horizons ${c.id})`, text: c.short, onClick: () => this.onPick(c.key) });
     el.style.setProperty('--probe', GROUP[c.group].colour);
-    const dot = document.createElement('span'), name = document.createElement('span');
-    dot.className = 'dot'; name.className = 'name'; name.textContent = c.short;
-    el.append(dot, name);
-    el.style.display = 'none';
-    el.addEventListener('click', () => this.onPick(c.key));
-    this.overlay.appendChild(el);
     this.markers.set(c.key, el);
   }
 

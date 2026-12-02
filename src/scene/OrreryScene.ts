@@ -67,6 +67,7 @@ import { HdrPipeline } from './post';
 import { makeCorona, makeSunMaterial, SunGlare, visibleFraction } from './sun';
 import { RenderScale } from './renderScale';
 import { UNIT_KM, toRender } from './units';
+import { pxPerRad, ViewSize } from './view';
 import { add, clampUnit, cross, dot, norm, sub } from '@digital-orrery/physics/vec.js';
 import { AU_KM, SUN_RADIUS_KM } from '@digital-orrery/physics/constants.js';
 
@@ -228,6 +229,24 @@ interface OrbitLine {
   sampledAt: number;    // performance.now() of the last resample
 }
 
+// An orbit line: a faint whole orbit with a glowing trail behind the body
+// (orbitTrail.ts), from its render-unit points, each point's time from the
+// line's centre in periods (us), and the distance its fade reaches.
+function makeTrail(pts: Float32Array, us: Float32Array, colour: number, reach: number): THREE.Line<THREE.BufferGeometry, THREE.ShaderMaterial> {
+  const geom = new THREE.BufferGeometry();
+  geom.setAttribute('position', new THREE.BufferAttribute(pts, 3));
+  geom.setAttribute('u', new THREE.BufferAttribute(us, 1));
+  const line = new THREE.Line(geom, orbitTrailMaterial(colour));
+  line.material.uniforms.reach.value = reach;
+  line.frustumCulled = false;
+  return line;
+}
+function removeTrail(line: THREE.Line): void {
+  line.removeFromParent();
+  line.geometry.dispose();
+  (line.material as THREE.Material).dispose();
+}
+
 // Every geometry, material and texture (a map, or one in a shader's
 // uniforms) under an object.
 function disposeTree(root: THREE.Object3D): void {
@@ -351,12 +370,13 @@ export class OrreryScene {
   private insetBottom = 0;
   setInsetRight(px: number): void { this.insetGoal = px; }
   setInsetBottom(px: number): void { this.insetBottomGoal = px; }
-  // The sky's size in CSS pixels, as resize() last measured it.
-  // The sky's size in CSS pixels, from resize(). The frame reads these, not
+  // The sky's size in CSS pixels, from resize(), shared with the layers
+  // that place labels as they are drawn (view.ts). The frame reads it, not
   // the container's clientWidth and clientHeight, which force the browser to
   // lay out again after the label layers have written their styles.
-  private viewW = 1;
-  private viewH = 1;
+  private view: ViewSize;
+  // Pixels per radian at the view's centre, this frame.
+  private pxScale = 1;
   // Read once: a live MediaQueryList follows the setting as it changes.
   private reduceMotion = matchMedia('(prefers-reduced-motion: reduce)');
   craftSource: () => CraftView[] = () => [];
@@ -641,6 +661,7 @@ export class OrreryScene {
   viewFromSun(phase = 0.35): void { this.sunViewPending = true; this.sunViewPhase = phase; }
 
   constructor(private container: HTMLElement, private overlay: HTMLElement, private clock: SceneClock) {
+    this.view = new ViewSize(overlay);
     // HDR (post.ts): the scene renders linear light into a half-float
     // target (4x multisampled below 1.5 device pixels per CSS pixel; above
     // that the pixels are small enough), and one final pass mixes in the
@@ -794,7 +815,7 @@ export class OrreryScene {
     this.craftLayer = new CraftLayer(this.scene, this.overlay, (id) => this.onCraftPick(id));
     this.craftLayer.shade = (r) => this.sunlightAt(r);
     this.journeyLayer = new JourneyLayer(this.scene, this.overlay, () => this.journeyHandlers);
-    this.smallBodies = new SmallBodyLayer(this.scene, this.overlay, import.meta.env.BASE_URL);
+    this.smallBodies = new SmallBodyLayer(this.scene, this.overlay, this.view, import.meta.env.BASE_URL);
     // The Sun's pole, and its body-fixed (Carrington) axes as a render ->
     // body rotation for its field lines (each layer copies them).
     const sunAxes = [new THREE.Vector3(), new THREE.Vector3(), new THREE.Vector3()], sunToBody = new THREE.Matrix3();
@@ -804,7 +825,7 @@ export class OrreryScene {
       return sunToBody.set(X.x, X.y, X.z, Y.x, Y.y, Y.z, Z.x, Z.y, Z.z);
     });
     this.smallBodies.onPick = (pdes) => this.focusOnSmall(pdes);
-    this.irregulars = new IrregularMoonLayer(this.scene, this.overlay);
+    this.irregulars = new IrregularMoonLayer(this.scene, this.overlay, this.view);
     const eqjToRender = renderToEqj().transpose();
     this.sky = new SkyLayer(this.scene, this.overlay, import.meta.env.BASE_URL, (d) => this.behindDisc(d));
     this.sky.eqjToRender = (v) => v.applyMatrix3(eqjToRender).normalize();
@@ -812,7 +833,7 @@ export class OrreryScene {
     this.irregulars.onPick = (key) => this.focusOnSmall(`irr:${key}`);
     this.sites = new LandingSiteLayer(this.overlay);
     this.sites.onPick = (key) => this.focusOnSite(key);
-    this.satellites = new SatelliteLayer(this.scene, this.overlay, import.meta.env.BASE_URL);
+    this.satellites = new SatelliteLayer(this.scene, this.overlay, this.view, import.meta.env.BASE_URL);
     this.satellites.onPick = (id) => this.focusOnSatellite(id);
     this.groundTrack = new GroundTrack(BODY_BY_KEY.earth.radiiKm);
     this.spacecraft = new SpacecraftLayer(this.scene, this.overlay,
@@ -1142,7 +1163,7 @@ export class OrreryScene {
   // so the point under it stays under it at the pivot's depth.
   private panPixels(dx: number, dy: number): void {
     if (!dx && !dy) return;
-    const h = this.viewH;
+    const h = this.view.h;
     const kmPerPx = (this.camDist * 2 * Math.tan((this.camera.fov * Math.PI) / 360)) / h;
     const m = this.camera.matrixWorld.elements;
     // The camera's right and up (render frame) in the ecliptic: render
@@ -1226,13 +1247,9 @@ export class OrreryScene {
   private resize(): void {
     const w = this.container.clientWidth, h = this.container.clientHeight;
     if (!w || !h) return;
-    this.viewW = w;
-    this.viewH = h;
-    this.skyPx = parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--t-sky')) || 11;
     // The overlay fills the sky (inset 0), so its label layers share the size.
-    this.irregulars?.setViewSize(w, h);
-    this.satellites?.setViewSize(w, h);
-    this.smallBodies?.setViewSize(w, h);
+    this.view.set(w, h);
+    this.skyPx = parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--t-sky')) || 11;
     this.renderer.setSize(w, h, false);
     this.renderer.getDrawingBufferSize(this.buffer);
     this.post.setSize(this.buffer.x, this.buffer.y, this.renderer.getPixelRatio());
@@ -1269,7 +1286,7 @@ export class OrreryScene {
   // Shift the projection so the pivot sits in the middle of the uncovered
   // part of the sky.
   private applyInset(): void {
-    const w = this.viewW, h = this.viewH;
+    const w = this.view.w, h = this.view.h;
     if (this.inset > 0.5 || this.insetBottom > 0.5) this.camera.setViewOffset(w, h, this.inset / 2, this.insetBottom / 2, w, h);
     else this.camera.clearViewOffset();
     this.camera.updateProjectionMatrix();
@@ -1290,14 +1307,7 @@ export class OrreryScene {
       pts.set([this.tmp.x, this.tmp.y, this.tmp.z], i * 3);
       us[i] = i / ORBIT_SAMPLES - 0.5;          // time offset from the centre, in periods
     }
-    const geom = new THREE.BufferGeometry();
-    geom.setAttribute('position', new THREE.BufferAttribute(pts, 3));
-    geom.setAttribute('u', new THREE.BufferAttribute(us, 1));
-    // A faint whole orbit with a glowing trail behind the body (orbitTrail.ts).
-    const line = new THREE.Line(geom, orbitTrailMaterial(b.colour));
-    line.material.uniforms.reach.value = reachOf(pts);     // fades close in (orbitTrail.ts)
-    line.frustumCulled = false;
-    return line;
+    return makeTrail(pts, us, b.colour, reachOf(pts));     // fades close in (orbitTrail.ts)
   }
 
   // The fine stretches: the focused body's, and its planet's when it is a
@@ -1344,12 +1354,7 @@ export class OrreryScene {
         pts.set([this.tmp.x, this.tmp.y, this.tmp.z], i * 3);
         us[i] = (t - o.epochMs) / period;
       }
-      const geom = new THREE.BufferGeometry();
-      geom.setAttribute('position', new THREE.BufferAttribute(pts, 3));
-      geom.setAttribute('u', new THREE.BufferAttribute(us, 1));
-      const line = new THREE.Line(geom, orbitTrailMaterial(b.colour));
-      line.material.uniforms.reach.value = (o.line.material as THREE.ShaderMaterial).uniforms.reach.value;
-      line.frustumCulled = false;
+      const line = makeTrail(pts, us, b.colour, (o.line.material as THREE.ShaderMaterial).uniforms.reach.value);
       this.scene.add(line);
       this.nearOrbits.set(key, { key, line, centreMs: tMs, centreKm, epochMs: o.epochMs, frame });
       // The coarse line leaves this stretch to it.
@@ -1360,7 +1365,7 @@ export class OrreryScene {
   private dropNearOrbit(key: BodyKey): void {
     const n = this.nearOrbits.get(key);
     if (!n) return;
-    this.scene.remove(n.line); n.line.geometry.dispose(); (n.line.material as THREE.Material).dispose();
+    removeTrail(n.line);
     const o = this.orbits.get(key);
     if (o) (o.line.material as THREE.ShaderMaterial).uniforms.gap.value.set(0, -1);
     this.nearOrbits.delete(key);
@@ -1388,7 +1393,7 @@ export class OrreryScene {
       if (!line) continue;
       if (o) {
         this.dropNearOrbit(b.key);
-        this.scene.remove(o.line); o.line.geometry.dispose(); (o.line.material as THREE.Material).dispose();
+        removeTrail(o.line);
       }
       this.scene.add(line);
       this.orbits.set(b.key, { line, epochMs: tMs, sampledAt: now });
@@ -1405,7 +1410,7 @@ export class OrreryScene {
       if (b.parent !== 'sun' && b.key !== 'sun') continue;
       const o = this.orbits.get(b.key);
       if (!o) continue;
-      this.scene.remove(o.line); o.line.geometry.dispose(); (o.line.material as THREE.Material).dispose();
+      removeTrail(o.line);
       this.orbits.delete(b.key);
     }
   }
@@ -1548,7 +1553,8 @@ export class OrreryScene {
       n.line.visible = this.orbits.get(n.key)!.line.visible;
     }
 
-    this.craftLayer.setView(this.viewH / (2 * Math.tan((this.camera.fov * Math.PI) / 360)));
+    this.pxScale = pxPerRad(this.camera.fov, this.view.h);
+    this.craftLayer.setView(this.pxScale);
     const probe = this.focusProbe !== null ? this.spacecraft.modelPose(tMs) : null;
     this.craftLayer.place(crafts, cam, UNIT_KM, { sunEcl: this.states.sun.r as Vec3, earthEcl: this.states.earth.r as Vec3 }, probe ? [probe] : []);
     this.spacecraft.modelled = probe !== null && this.craftLayer.shownKey(probe.key);
@@ -1581,31 +1587,32 @@ export class OrreryScene {
     for (const fm of [this.smallBodies.focusSphere, this.irregulars.focusSphere]) {
       if (fm) this.shadowOn(fm.material as THREE.ShaderMaterial, fm.position, Math.max(fm.scale.x, fm.scale.y, fm.scale.z), this.meshes.get('sun')!.position);
     }
-    this.satellites.setView(this.viewH / (2 * Math.tan((this.camera.fov * Math.PI) / 360)));
+    this.satellites.setView(this.pxScale);
     this.satellites.craftLit = this.craftLayer.modelsLit;
     this.satellites.update(tMs, cam, this.states.earth.r, 1 / this.renderer.toneMappingExposure, this.adapt, this.states.moon.r);
     this.groundTrack.update(tMs, this.meshes.get('earth'), 1 / this.renderer.toneMappingExposure);
     this.spacecraft.update(tMs, cam, 1 / this.renderer.toneMappingExposure);
     this.guides.update({ camera: this.camera, states: this.states, cam, meshes: this.meshes, materials: this.materials,
       // A barycentre has no surface, axis or pulls of its own: no focus for the guides.
-      focus: this.focusCraftId === null && !isBary(this.focus) ? this.focus : null, width: this.viewW, height: this.viewH,
+      focus: this.focusCraftId === null && !isBary(this.focus) ? this.focus : null, width: this.view.w, height: this.view.h,
       level: 1 / this.renderer.toneMappingExposure, date, pivot: f });
     this.guides.render(this.renderer);
     this.magnetic.update({ camera: this.camera, meshes: this.meshes, materials: this.materials,
-      focus: this.focusCraftId === null && !isBary(this.focus) ? this.focus : null, width: this.viewW, height: this.viewH,
+      focus: this.focusCraftId === null && !isBary(this.focus) ? this.focus : null, width: this.view.w, height: this.view.h,
       level: 1 / this.renderer.toneMappingExposure, date, running: this.clock.snapshot.playing });
 
     this.smallBodies.renderHaze(this.renderer, this.camera);
     // Each atmosphere's view table, from where the camera is now.
     for (const shell of this.atmospheres.values()) renderViewTable(this.renderer, shell, this.camera, shell.position, shell.userData.sunDir, UNIT_KM);
     this.surfacePatch.update(SurfacePatch.nearest(this.meshes, (k) => k === 'sun'));
-    this.sky.update(this.camera, this.viewW, this.viewH, 1 / this.renderer.toneMappingExposure, this.adapt);
+    this.sky.update(this.camera, this.view.w, this.view.h, 1 / this.renderer.toneMappingExposure, this.adapt);
     this.post.render(this.renderer, this.scene, this.camera);
     this.placeLabels();
-    this.craftLayer.label(crafts, cam, UNIT_KM, this.camera, this.viewW, this.viewH);
-    this.spacecraft.label(this.camera, this.viewW, this.viewH);
-    this.sites.update(cam, (b) => (this.states[b as BodyKey]?.r as Vec3 | undefined) ?? null, this.sitePlace, this.camera, this.viewW, this.viewH);
-    this.journeyLayer.label(this.journeyCentral, cam, UNIT_KM, this.camera, this.viewW, this.viewH);
+    const { w, h } = this.view;
+    this.craftLayer.label(crafts, cam, UNIT_KM, this.camera, w, h);
+    this.spacecraft.label(this.camera, w, h);
+    this.sites.update(cam, (b) => (this.states[b as BodyKey]?.r as Vec3 | undefined) ?? null, this.sitePlace, this.camera, w, h);
+    this.journeyLayer.label(this.journeyCentral, cam, UNIT_KM, this.camera, w, h);
   };
 
   // Turn the camera's up towards `goal` (ecliptic): at once with reduced
@@ -1656,15 +1663,14 @@ export class OrreryScene {
     // The Sun's disc in frame would blind an eye to faint stars outright;
     // it is tempered to a third so the overview keeps a sky.
     let light = 0.35 * this.sunVisible * Math.max(0, Math.min(1, (35 - thetaSun) / 20));
-    const h = this.viewH, w = this.viewW;
-    const pxPerRad = h / (2 * Math.tan((this.camera.fov * Math.PI) / 360));
+    const h = this.view.h, w = this.view.w;
     for (const b of BODIES) {
       if (b.key === 'sun') continue;
       const p = this.meshes.get(b.key)!.position;
       const d = p.length();
       const ndc = this.tmp2.copy(p).project(this.camera);
       if (ndc.z > 1 || ndc.z < -1 || Math.abs(ndc.x) > 1.5 || Math.abs(ndc.y) > 1.5) continue;
-      const rPx = (b.radiusKm / UNIT_KM / d) * pxPerRad;
+      const rPx = (b.radiusKm / UNIT_KM / d) * this.pxScale;
       const share = Math.min(1, (Math.PI * rPx * rPx) / (w * h));
       if (share < 1e-3) continue;
       const toSun = this.tmp2.copy(sunPos).sub(p).normalize();
@@ -1919,8 +1925,7 @@ export class OrreryScene {
   // Markers and labels at each body's projected position. The dot hides once
   // the body itself is bigger than a few pixels.
   private placeLabels(): void {
-    const w = this.viewW, h = this.viewH;
-    const pxPerRad = h / (2 * Math.tan((this.camera.fov * Math.PI) / 360));
+    const w = this.view.w, h = this.view.h, pxPerRad = this.pxScale;
     const dpr = window.devicePixelRatio || 1;     // the screen's pixels, not the render scale
     const screen = new Map<BodyKey, [number, number]>();
     // Discs big enough to hide what lies behind them: x, y, radius in px,

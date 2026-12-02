@@ -44,7 +44,9 @@ import { VISIBLE_FRACTION } from './bodyMaterial';
 import { orbitTrailMaterial } from './orbitTrail';
 import { SatelliteModel } from './satelliteModels';
 import { getJson, getText } from '../browser/fetchData.js';
-import { toRender, UNIT_KM } from './units';
+import { eqjToRenderMatrix, toRender, UNIT_KM } from './units';
+import { makeMarker, type ViewSize } from './view';
+import { gaussianPoint } from './pointSprite';
 
 type V3 = [number, number, number];
 const REFRESH_S = 5;
@@ -256,7 +258,7 @@ export class SatelliteLayer {
   private timeMs = 0;
   private cam: V3 = [0, 0, 0];
   private earth: V3 = [0, 0, 0];
-  private toRenderM = new THREE.Matrix3();
+  private toRenderM = eqjToRenderMatrix();      // J2000 equatorial -> render
   private sunEqj: V3 = [1, 0, 0];
   private moonEqj: V3 | null = null;
   private fade = 1;
@@ -280,7 +282,7 @@ export class SatelliteLayer {
   // The debris clouds, once the debris is loaded.
   onClouds: (clouds: readonly SatCloud[]) => void = () => {};
 
-  constructor(private scene: THREE.Scene, private overlay: HTMLElement, private baseUrl = '') {
+  constructor(private scene: THREE.Scene, private overlay: HTMLElement, private view: ViewSize, private baseUrl = '') {
     this.model = new SatelliteModel(scene);
     // The uniforms every set shares (the same objects in each material);
     // uDt, uFade, uLit, uDark, uGain and uPick are each set's own.
@@ -288,14 +290,6 @@ export class SatelliteLayer {
       uEarth: { value: new THREE.Vector3() }, uToRender: { value: new THREE.Matrix3() }, uSun: { value: new THREE.Vector3(1, 0, 0) }, uMoon: { value: new THREE.Vector3(384400, 0, 0) },
       uLevel: { value: 1 }, uVis: { value: 1 }, uSigma: { value: 1 }, uSize: { value: 7 }, uPeakScale: { value: 1 }, uHide: { value: 0 },
     };
-    // J2000 equatorial -> render: through the ecliptic (eqjToEcl), then
-    // render (x, y, z) = ecliptic (x, z, -y).
-    const cols = [[1, 0, 0], [0, 1, 0], [0, 0, 1]].map((b) => eqjToEcl(b) as V3);
-    this.toRenderM.set(
-      cols[0][0], cols[1][0], cols[2][0],
-      cols[0][2], cols[1][2], cols[2][2],
-      -cols[0][1], -cols[1][1], -cols[2][1],
-    );
     (this.uniforms.uToRender.value as THREE.Matrix3).copy(this.toRenderM);
   }
 
@@ -561,26 +555,17 @@ export class SatelliteLayer {
   }
 
   private makeMarker(n: NamedSat): void {
-    const el = document.createElement('div');
-    el.className = 'body-marker satellite';
-    el.title = `${n.name} (NORAD ${n.id})`;
+    const el = makeMarker(this.overlay, { cls: 'satellite', title: `${n.name} (NORAD ${n.id})`, text: n.name, onClick: () => this.onPick(n.id) });
     el.style.setProperty('--sat', COLOUR_OF[n.group]);
-    const dot = document.createElement('span'), name = document.createElement('span');
-    dot.className = 'dot'; name.className = 'name'; name.textContent = n.name;
-    el.append(dot, name);
-    el.style.display = 'none';
-    el.addEventListener('click', () => this.onPick(n.id));
-    this.overlay.appendChild(el);
     this.markers.set(n.id, el);
   }
 
-  // The width of the points, as the small bodies' (smallBodies.ts setScale).
+  // The points' width, as the small bodies' (pointSprite.ts).
   setScale(deviceRatio: number, renderRatio: number): void {
-    const u = this.uniforms;
-    const want = (0.55 + 0.35 * deviceRatio) * (renderRatio / deviceRatio), sigma = Math.max(0.8, want);
-    u.uSigma.value = sigma;
-    u.uSize.value = Math.ceil(7 * sigma) + 1;
-    u.uPeakScale.value = (want / sigma) ** 2;
+    const u = this.uniforms, g = gaussianPoint(deviceRatio, renderRatio);
+    u.uSigma.value = g.sigma;
+    u.uSize.value = g.size;
+    u.uPeakScale.value = g.peakScale;
   }
 
   // Each frame, before the render: the time (UTC ms), the camera's and the
@@ -881,19 +866,12 @@ export class SatelliteLayer {
     return view;
   }
 
-  // The overlay's size in CSS pixels, from the scene's resize(), so the
-  // labels need not read clientWidth each frame (which forces a layout after
-  // other layers' style writes). 0 until it is set: then the overlay is read.
-  private viewW = 0;
-  private viewH = 0;
-  setViewSize(w: number, h: number): void { this.viewW = w; this.viewH = h; }
-
   // ----- Labels -----
   // The named ones' markers, placed where SGP4 puts them: hidden behind the
   // Earth, beyond the camera's reach (a station within 60,000 km, the rest
   // while the camera is within 200,000 km of the Earth) or on another label.
   private label(camera: THREE.Camera): void {
-    const w = this.viewW || this.overlay.clientWidth, h = this.viewH || this.overlay.clientHeight, px = window.devicePixelRatio || 1;
+    const w = this.view.w, h = this.view.h, px = window.devicePixelRatio || 1;
     const placed: [number, number][] = [];
     const cam = this.cam, e = this.earth;
     const M = temeToEqj(this.timeMs);

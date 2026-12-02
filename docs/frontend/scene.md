@@ -212,8 +212,9 @@ runs. Audited 18 November 2026:
 The guide and orbit plates ([`guide-plate.tsx`](../../src/app/guide-plate.tsx))
 show until the view changes or a body is chosen. An orbit line is picked
 within 6 px of a click, from its vertices projected as the last frame
-drew them (`pickOrbit`); a tag is the pooled element the guides layer
-drew, read for what it shows. The Sun's path about the barycentre is
+drew them (`pickOrbit`); a tag is the pooled element
+([`tagPool.ts`](../../src/scene/tagPool.ts)) the guides or the magnetic
+layer drew, read for what it shows. The Sun's path about the barycentre is
 not picked.
 
 | | |
