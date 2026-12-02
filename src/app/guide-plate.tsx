@@ -8,8 +8,7 @@
 // as the clock runs, with its source tag, as on the bodies' plate.
 
 import { useClock, type SimClock } from './clock';
-import { Readout, fmtGroup, type Row } from './readout';
-import { usePeek } from './peek';
+import { PlateBody, fmtGroup, type Row } from './readout';
 import { bodyState } from '../scene/OrreryScene';
 import { BODIES, BODY_BY_KEY, type BodyKey, type FocusKey } from '../scene/catalogue';
 import { bodyAxesEqj } from '@digital-orrery/physics/orientation.js';
@@ -45,20 +44,9 @@ function aboutParent(key: BodyKey, date: Date) {
   return { b, p, pk, r: sub(s.r, ps.r), v: sub(s.v, ps.v), s, ps };
 }
 
+// A guide's plate: the phone's peek shows its first two values.
 function Head({ title, kind, rows, notes }: { title: string; kind: string; rows: Row[]; notes: string[] }) {
-  // The phone's peek: its first two values.
-  usePeek(rows.slice(0, 2));
-  return (
-    <div className="tab-body">
-      <div className="plate-head">
-        <h2>{title}</h2>
-        <p className="engraved">{kind}</p>
-      </div>
-      <p className="strip" aria-hidden="true">Readout · source</p>
-      <Readout rows={rows} />
-      <div className="plate-notes">{notes.map((n) => <p key={n}>{n}</p>)}</div>
-    </div>
-  );
+  return <PlateBody title={title} kind={kind} rows={rows} peek={rows.slice(0, 2)}>{notes.map((n) => <p key={n}>{n}</p>)}</PlateBody>;
 }
 
 export function GuidePlate({ clock, pick }: { clock: SimClock; pick: GuidePick }) {

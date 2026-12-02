@@ -35,11 +35,11 @@ import { stateOf, bodyInfo, applyOption, legPhase } from '@digital-orrery/physic
 import { assess } from '@digital-orrery/physics/feasibility.js';
 import { AU_KM as AU } from '@digital-orrery/physics/constants.js';
 import type { V3 } from '@digital-orrery/physics/vec.js';
+import { fmt } from './readout';
 
 type P2 = [number, number];
 const DAY_MS = 86400e3;
 const iso = (ms: number) => new Date(ms).toISOString().slice(0, 10);
-const fmt = (n: number, d = 2) => n.toLocaleString('en-AU', { minimumFractionDigits: d, maximumFractionDigits: d });
 const nameOf = (k: string) => { try { return bodyInfo(k).name as string; } catch { return k; } };
 interface Lamp { key: string; level: 'off' | 'go' | 'caution' | 'warn'; text: string; leg?: number }
 const LAMP_NAME: Record<string, string> = { window: 'Window', phase: 'Phase', wait: 'Wait', dv: 'Delta-v', nowindow: 'No window', plane: 'Plane', parking: 'Parking orbit', lowOrbit: 'Low orbit', miss: 'Miss', flyby: 'Flyby', kernel: 'Kernel' };

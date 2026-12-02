@@ -12,8 +12,8 @@ import { useJourney, type JourneyStore, type Vehicle } from './journey';
 import { SourceTag } from './source-tag';
 import { sizeLauncher, launchBudget, launcherFor, STAGE_TECH } from '@digital-orrery/physics/staging.js';
 import { LAUNCHERS } from '@digital-orrery/physics/launchers.js';
+import { fmt } from './readout';
 
-const fmt = (n: number, d = 2) => n.toLocaleString('en-AU', { minimumFractionDigits: d, maximumFractionDigits: d });
 type Tech = keyof typeof STAGE_TECH;
 interface Stage { isp: number; eps: number; prop: number; dry: number; step: number; dv: number }
 interface Option { n: number; feasible: boolean; reason?: string; liftoff?: number; payloadFraction?: number; stages?: Stage[] }

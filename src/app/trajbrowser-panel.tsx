@@ -16,6 +16,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { transfer } from '@digital-orrery/physics/trajsearch.js';
 import { helioStateEcl } from '@digital-orrery/physics/ephemeris.js';
 import { getJson } from '../browser/fetchData.js';
+import { fmt } from './readout';
 
 export interface TbTransfer { depMs: number; arrMs: number; c3: number; injectionDv: number; postDv: number; route: string }
 interface TbBody { spk: number; muKm3s2: number; radiusKm: number; rPeriKm: number }
@@ -24,7 +25,6 @@ interface Ours { totalDv: number; c3: number; revs: number; edge?: boolean }
 
 const DAY_MS = 86400e3;
 const iso = (ms: number) => new Date(ms).toISOString().slice(0, 10);
-const fmt = (n: number, d = 2) => n.toLocaleString('en-AU', { minimumFractionDigits: d, maximumFractionDigits: d });
 // NASA's route letters for each destination.
 const LETTER: Record<string, string> = { mercury: 'Me', venus: 'V', mars: 'M', jupiter: 'J', saturn: 'S', uranus: 'U', neptune: 'N' };
 // NASA's Earth (from its own pages): GM, and the 200 km parking orbit.

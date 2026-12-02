@@ -25,7 +25,7 @@ import { baryGm } from '@digital-orrery/physics/barycentres.js';
 import { MU_SUN } from '@digital-orrery/physics/bodies.js';
 import { ROTATION } from '@digital-orrery/physics/pck.data.js';
 import { helioStateEcl, fromDe442 } from '@digital-orrery/physics/ephemeris.js';
-import { Readout, fmtGroup, sig10, type Row } from './readout';
+import { PlateBody, fmtGroup, sig10, type Row } from './readout';
 import { SmallBodyPlate } from './small-body-plate';
 import { FindField, type FindApi } from './find';
 import { KEYS_TOGGLE } from './key-sheet';
@@ -39,7 +39,7 @@ import type { GuideKey } from '../scene/guides';
 import type { FlowFrame, FlowPlane } from '../scene/gravityFlow';
 import type { MagneticKey } from '../scene/magnetic';
 import { PhoneContext } from './phone';
-import { usePeek, byLabel } from './peek';
+import { byLabel } from './peek';
 import { norm, sub } from '@digital-orrery/physics/vec.js';
 import { AU_KM } from '@digital-orrery/physics/constants.js';
 
@@ -373,6 +373,17 @@ export function RailGroup({ title, note, children }: { title: string; note: stri
     </details>
   );
 }
+// A layer's switch in the rail: its lamp, lit in the layer's colour while
+// it is on, its name, and ON or OFF.
+export function SwitchRow({ on, onToggle, label, colour, title }: { on: boolean; onToggle: (on: boolean) => void; label: string; colour: string; title: string }) {
+  return (
+    <button className="body-row" role="switch" aria-checked={on} onClick={() => onToggle(!on)} title={title}>
+      <span className="lamp-sq" style={{ background: on ? colour : 'transparent', borderColor: colour }} />
+      <span>{label}</span>
+      <span className="dist">{on ? 'on' : 'off'}</span>
+    </button>
+  );
+}
 // "Main belt, Comets" or "none".
 export const onNote = (labels: string[]) => labels.length ? labels.join(', ') : 'none shown';
 
@@ -384,12 +395,8 @@ function IrregularMoonsRail({ on, onToggle }: IrregularRail) {
     <RailGroup title="Irregular moons" note={on ? `${IRREGULAR_MOONS.length} shown` : 'none shown'}>
       <ul className="body-list small-bodies">
         <li>
-          <button className="body-row" role="switch" aria-checked={on} onClick={() => onToggle(!on)}
-            title={`Jupiter's, Saturn's and Neptune's ${IRREGULAR_MOONS.length} small outer moons, as points with their orbits; most go round backwards`}>
-            <span className="lamp-sq" style={{ background: on ? 'var(--phosphor-dim)' : 'transparent', borderColor: 'var(--phosphor-dim)' }} />
-            <span>{IRREGULAR_MOONS.length} moons</span>
-            <span className="dist">{on ? 'on' : 'off'}</span>
-          </button>
+          <SwitchRow on={on} onToggle={onToggle} label={`${IRREGULAR_MOONS.length} moons`} colour="var(--phosphor-dim)"
+            title={`Jupiter's, Saturn's and Neptune's ${IRREGULAR_MOONS.length} small outer moons, as points with their orbits; most go round backwards`} />
         </li>
       </ul>
     </RailGroup>
@@ -403,13 +410,7 @@ export interface SkyRail { lines: boolean; names: boolean; onToggle: (k: 'lines'
 function SkyRailGroup({ lines, names, onToggle }: SkyRail) {
   const shown = [lines && 'lines', names && 'names'].filter(Boolean) as string[];
   const row = (k: 'lines' | 'names', on: boolean, label: string, title: string) => (
-    <li>
-      <button className="body-row" role="switch" aria-checked={on} onClick={() => onToggle(k, !on)} title={title}>
-        <span className="lamp-sq" style={{ background: on ? 'var(--sky-line)' : 'transparent', borderColor: 'var(--sky-line)' }} />
-        <span>{label}</span>
-        <span className="dist">{on ? 'on' : 'off'}</span>
-      </button>
-    </li>
+    <li><SwitchRow on={on} onToggle={(v) => onToggle(k, v)} label={label} colour="var(--sky-line)" title={title} /></li>
   );
   return (
     <RailGroup title="Sky" note={shown.length ? `constellation ${shown.join(' and ')}` : 'none shown'}>
@@ -437,12 +438,8 @@ function LandingSitesRail({ on, onToggle, current, onFly }: SitesRail) {
     <RailGroup title="Landings" note={on ? `${LANDING_SITES.length} sites shown` : 'none shown'}>
       <ul className="body-list small-bodies">
         <li>
-          <button className="body-row" role="switch" aria-checked={on} onClick={() => onToggle(!on)}
-            title={`${LANDING_SITES.length} places on ${SITE_BODY_COUNT} worlds where spacecraft came down, struck or went in, from Luna 2 to RESILIENCE: shown near each body, from the measured coordinates`}>
-            <span className="lamp-sq" style={{ background: on ? 'var(--phosphor)' : 'transparent', borderColor: 'var(--phosphor)' }} />
-            <span>Landing sites</span>
-            <span className="dist">{on ? 'on' : 'off'}</span>
-          </button>
+          <SwitchRow on={on} onToggle={onToggle} label="Landing sites" colour="var(--phosphor)"
+            title={`${LANDING_SITES.length} places on ${SITE_BODY_COUNT} worlds where spacecraft came down, struck or went in, from Luna 2 to RESILIENCE: shown near each body, from the measured coordinates`} />
         </li>
       </ul>
       <label className="sb-pick">
@@ -631,20 +628,11 @@ export function BodyRail({ clock, focus, onSelect, frame = 'sun', onFrame, find,
         <RailGroup title="Small bodies" note={onNote(SMALL_BODY_ROWS.filter((g) => smallBodies[g.key]).map((g) => g.label))}>
           <ul className="body-list small-bodies">
             {SMALL_BODY_ROWS.map((g) => (
-              <li key={g.key}>
-                <button className="body-row" role="switch" aria-checked={!!smallBodies[g.key]} onClick={() => onSmallBodies(g.key, !smallBodies[g.key])} title={g.title}>
-                  <span className="lamp-sq" style={{ background: smallBodies[g.key] ? g.colour : 'transparent', borderColor: g.colour }} />
-                  <span>{g.label}</span>
-                  <span className="dist">{smallBodies[g.key] ? 'on' : 'off'}</span>
-                </button>
-              </li>
+              <li key={g.key}><SwitchRow on={!!smallBodies[g.key]} onToggle={(v) => onSmallBodies(g.key, v)} label={g.label} colour={g.colour} title={g.title} /></li>
             ))}
             <li>
-              <button className="body-row" role="switch" aria-checked={!!smallBodies.colours} onClick={() => onSmallBodies('colours', !smallBodies.colours)} title="Colour each population as its swatch; off, asteroids are drawn a natural grey and comets pale blue">
-                <span className="lamp-sq" style={{ background: smallBodies.colours ? 'var(--phosphor)' : 'transparent', borderColor: 'var(--phosphor)' }} />
-                <span>Colour by kind</span>
-                <span className="dist">{smallBodies.colours ? 'on' : 'off'}</span>
-              </button>
+              <SwitchRow on={!!smallBodies.colours} onToggle={(v) => onSmallBodies('colours', v)} label="Colour by kind" colour="var(--phosphor)"
+                title="Colour each population as its swatch; off, asteroids are drawn a natural grey and comets pale blue" />
             </li>
           </ul>
           {/* The named ones, to fly to: the same as clicking a marker in the
@@ -672,11 +660,7 @@ export function BodyRail({ clock, focus, onSelect, frame = 'sun', onFrame, find,
           <ul className="body-list small-bodies guides">
             {GUIDE_ROWS.map((g) => (
               <li key={g.key}>
-                <button className="body-row" role="switch" aria-checked={guides[g.key]} onClick={() => onGuides(g.key, !guides[g.key])} title={g.title}>
-                  <span className="lamp-sq" style={{ background: guides[g.key] ? g.colour : 'transparent', borderColor: g.colour }} />
-                  <span>{g.label}</span>
-                  <span className="dist">{guides[g.key] ? 'on' : 'off'}</span>
-                </button>
+                <SwitchRow on={guides[g.key]} onToggle={(v) => onGuides(g.key, v)} label={g.label} colour={g.colour} title={g.title} />
                 {/* The field's frame and plane, while it is shown. */}
                 {g.key === 'flow' && guides.flow && flow && onFlow && (
                   <div className="flow-opts">
@@ -972,24 +956,12 @@ function DataPlate({ clock, focus, frame = 'sun' }: { clock: SimClock; focus: Bo
     const src = moonSource(focus as MoonKey, date);
     fromParent = { label: `From ${parent.name}`, value: fmtGroup(norm(sub(st.r, bodyState(parent.key, date).r))), unit: 'km', src: src === 'table' ? 'JPL' : src === 'theory' ? 'AE' : 'JPL', info: 'moon-orbit' };
   }
-  usePeek(fromParent ? [fromParent, row('Orbital period')]
+  const peek = fromParent ? [fromParent, row('Orbital period')]
     : focus === 'moon' ? byLabel(rows, 'From Earth', 'Orbital period')
       : focus === 'earth' ? byLabel(rows, ssb ? 'From the SSB' : 'From the Sun', 'Speed')
-        : byLabel(rows, 'From Earth', 'Light time'));
+        : byLabel(rows, 'From Earth', 'Light time');
   const kind = focus === 'sun' ? (ssb ? 'Star, swinging about the barycentre' : 'Star, at the centre of the frame') : b.parent && b.parent !== 'sun' ? `Moon of ${BODY_BY_KEY[b.parent].name}` : focus === 'pluto' ? 'Dwarf planet' : 'Planet';
-  return (
-    <div className="tab-body">
-      <div className="plate-head">
-        <h2>{b.name}</h2>
-        <p className="engraved">{kind}</p>
-      </div>
-      <p className="strip" aria-hidden="true">Readout · source</p>
-      <Readout rows={rows} />
-      <div className="plate-notes">
-        <p>Each tag names its value&apos;s source; a dashed one is worked out here. Hover, focus or tap a tag for its equation.</p>
-      </div>
-    </div>
-  );
+  return <PlateBody title={b.name} kind={kind} rows={rows} peek={peek} />;
 }
 
 // The plate for a barycentre: where it is, what it is the centre of, and
@@ -1020,20 +992,7 @@ function BaryPlate({ clock, bary, frame = 'sun' }: { clock: SimClock; bary: Bary
     label: `${body.name}'s centre`, value: fmtGroup(off, off < 100 ? 3 : 0), unit: 'km', alt: `${(off / body.radiusKm).toFixed(3)} ${body.name} radii from it${off > body.radiusKm ? ', outside the body' : ''}`,
     src: bary === 'ssb' ? eph : bary === 'emb' ? 'DE442' : 'JPL', derived: true, info: bary === 'ssb' ? 'ssb-offset' : 'bary-offset',
   });
-  // The phone's peek: how far from Earth, and from the frame's centre.
-  usePeek(byLabel(rows, 'From Earth', ssb ? 'From the SSB' : 'From the Sun'));
   const kind = bary === 'ssb' ? 'Centre of mass of the solar system' : bary === 'emb' ? 'Centre of mass of Earth and the Moon' : `Centre of mass of the ${body.name} system`;
-  return (
-    <div className="tab-body">
-      <div className="plate-head">
-        <h2>{b.name}</h2>
-        <p className="engraved">{kind}</p>
-      </div>
-      <p className="strip" aria-hidden="true">Readout · source</p>
-      <Readout rows={rows} />
-      <div className="plate-notes">
-        <p>Each tag names its value&apos;s source; a dashed one is worked out here. Hover, focus or tap a tag for its equation.</p>
-      </div>
-    </div>
-  );
+  // The phone's peek: how far from Earth, and from the frame's centre.
+  return <PlateBody title={b.name} kind={kind} rows={rows} peek={byLabel(rows, 'From Earth', ssb ? 'From the SSB' : 'From the Sun')} />;
 }

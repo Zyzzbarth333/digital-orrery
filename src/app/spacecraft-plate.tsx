@@ -7,8 +7,8 @@
 // app holds it. Each value carries its source tag.
 
 import { useClock, type SimClock } from './clock';
-import { Readout, fmtGroup, type Row } from './readout';
-import { usePeek, byLabel } from './peek';
+import { PlateBody, fmtGroup, type Row } from './readout';
+import { byLabel } from './peek';
 import { bodyState } from '../scene/OrreryScene';
 import { BODY_BY_KEY, type BodyKey } from '../scene/catalogue';
 import { PROBE_GROUPS, type Probe, type SpacecraftLayer } from '../scene/spacecraftLayer';
@@ -63,22 +63,13 @@ export function SpacecraftPlate({ clock, probe: c, layer }: { clock: SimClock; p
   const group = PROBE_GROUPS.find((g) => g.key === c.group);
   const model = probeModelKey(c.key);
   // The phone's peek: how far from Earth, and how fast.
-  usePeek(byLabel(rows, 'From Earth', 'Speed'));
   return (
-    <div className="tab-body">
-      <div className="plate-head">
-        <h2>{c.short}</h2>
-        <p className="engraved">{c.short !== c.name ? `${c.name} · ` : ''}{KIND[c.group] ?? group?.label}</p>
-      </div>
-      <p className="strip" aria-hidden="true">Readout · source</p>
-      <Readout rows={rows} />
-      <div className="plate-notes">
-        <p>{predicted
-          ? `The clock is past Horizons' last update of this craft (${c.revised ?? 'no date given'}): its trajectory here is a prediction, and manoeuvres planned since are not in it.`
-          : `The clock is before Horizons' last update of this craft (${c.revised}): its trajectory here is fitted to tracking.`} The app places it where Horizons does, and flies none of it. Choose a body in the rail to leave it.</p>
-        <p>{model ? probeNote(model) : 'Not modelled close up: NASA publishes no model of it, so it stays a marker at any distance.'}</p>
-        {c.conicDays > 0 && <p>On {c.conicDays} of its days Horizons' prediction follows a plain conic, a simplified forecast: its place there is a guide, not a fix.</p>}
-      </div>
-    </div>
+    <PlateBody title={c.short} kind={<>{c.short !== c.name ? `${c.name} · ` : ''}{KIND[c.group] ?? group?.label}</>} rows={rows} peek={byLabel(rows, 'From Earth', 'Speed')}>
+      <p>{predicted
+        ? `The clock is past Horizons' last update of this craft (${c.revised ?? 'no date given'}): its trajectory here is a prediction, and manoeuvres planned since are not in it.`
+        : `The clock is before Horizons' last update of this craft (${c.revised}): its trajectory here is fitted to tracking.`} The app places it where Horizons does, and flies none of it. Choose a body in the rail to leave it.</p>
+      <p>{model ? probeNote(model) : 'Not modelled close up: NASA publishes no model of it, so it stays a marker at any distance.'}</p>
+      {c.conicDays > 0 && <p>On {c.conicDays} of its days Horizons' prediction follows a plain conic, a simplified forecast: its place there is a guide, not a fix.</p>}
+    </PlateBody>
   );
 }

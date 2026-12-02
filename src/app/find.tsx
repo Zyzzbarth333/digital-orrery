@@ -16,8 +16,9 @@
 // Choosing one whose layer is off switches the layer on (the hit's pick
 // says so, and the line under the field repeats it), then flies there.
 
-import { useEffect, useId, useLayoutEffect, useRef, useState } from 'react';
+import { useEffect, useId, useRef, useState } from 'react';
 import { fold, keepDesignation, rank } from './find-rank';
+import { usePlaced } from './use-placed';
 
 type FindGroup = 'bodies' | 'irregular' | 'small' | 'satellites' | 'spacecraft' | 'sites' | 'stars' | 'constellations';
 const FIND_GROUPS: { key: FindGroup; label: string }[] = [
@@ -137,29 +138,20 @@ export function FindField({ api, inputId = 'find' }: { api: FindApi; inputId?: s
 
   // Placed on the screen (position: fixed), so neither the rail's scroll
   // nor its strip on a phone clips it; kept there as panels scroll.
-  useLayoutEffect(() => {
-    if (!shown) return;
-    const place = () => {
-      const i = input.current, l = list.current;
-      if (!i || !l) return;
-      const r = i.getBoundingClientRect();
-      const vw = document.documentElement.clientWidth, vh = window.innerHeight;
-      const w = Math.min(Math.max(r.width, MIN_W), vw - 2 * EDGE);
-      const below = vh - r.bottom - GAP - EDGE, above = r.top - GAP - EDGE;
-      const down = below >= Math.min(l.scrollHeight, 240) || below >= above;
-      l.style.left = `${Math.min(Math.max(EDGE, r.left), vw - w - EDGE)}px`;
-      l.style.width = `${w}px`;
-      l.style.maxHeight = `${Math.max(96, down ? below : above)}px`;
-      l.style.top = down ? `${r.bottom + GAP}px` : 'auto';
-      l.style.bottom = down ? 'auto' : `${vh - r.top + GAP}px`;
-    };
-    place();
-    let raf = 0;
-    const soon = () => { cancelAnimationFrame(raf); raf = requestAnimationFrame(place); };
-    window.addEventListener('scroll', soon, true);
-    window.addEventListener('resize', soon);
-    return () => { cancelAnimationFrame(raf); window.removeEventListener('scroll', soon, true); window.removeEventListener('resize', soon); };
-  }, [shown, hits]);
+  usePlaced(shown, () => {
+    const i = input.current, l = list.current;
+    if (!i || !l) return;
+    const r = i.getBoundingClientRect();
+    const vw = document.documentElement.clientWidth, vh = window.innerHeight;
+    const w = Math.min(Math.max(r.width, MIN_W), vw - 2 * EDGE);
+    const below = vh - r.bottom - GAP - EDGE, above = r.top - GAP - EDGE;
+    const down = below >= Math.min(l.scrollHeight, 240) || below >= above;
+    l.style.left = `${Math.min(Math.max(EDGE, r.left), vw - w - EDGE)}px`;
+    l.style.width = `${w}px`;
+    l.style.maxHeight = `${Math.max(96, down ? below : above)}px`;
+    l.style.top = down ? `${r.bottom + GAP}px` : 'auto';
+    l.style.bottom = down ? 'auto' : `${vh - r.top + GAP}px`;
+  }, [hits]);
 
   // The marked one stays in the list's view.
   useEffect(() => {

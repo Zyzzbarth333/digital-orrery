@@ -8,8 +8,8 @@
 // the plate says so.
 
 import { useEffect, useState } from 'react';
-import { Readout, fmtGroup, type Row } from './readout';
-import { usePeek, byLabel } from './peek';
+import { PlateBody, fmtGroup, type Row } from './readout';
+import { byLabel } from './peek';
 import type { SkyCatalogue, SkyLayer } from '../scene/skyLayer';
 import { bayerLabel, bvToKelvin, distanceOf, flamsteedLabel, GREEK, PC_LY, starTitle, type Distance } from '../scene/skyCatalogue';
 import { bvToRgb } from '../scene/stars';
@@ -104,20 +104,11 @@ export function StarPlate({ index, sky }: { index: number; sky: SkyLayer }) {
       rows.push({ label: 'Proper motion', value: fmtGroup(Math.hypot(pmA, pmD), 1), unit: 'mas/yr', alt: `μα* ${signed(pmA, 1)}, μδ ${signed(pmD, 1)}`, src: 'Hipparcos', info: 'star-pm' });
     }
   }
-  usePeek(byLabel(rows, 'Magnitude', 'Distance'));
   const kind = info ? (info.spTypes[info.sp[index]] ? `${info.spTypes[info.sp[index]]} star` : 'Star') : 'Star';
   return (
-    <div className="tab-body">
-      <div className="plate-head">
-        <h2><span className="star-swatch" style={{ background: swatch(ph?.bv ?? null) }} aria-hidden="true" />{title}</h2>
-        <p className="engraved">{kind}{cons ? ` in ${cons.name}` : ''}</p>
-      </div>
-      <p className="strip" aria-hidden="true">Readout · source</p>
-      {info ? <Readout rows={rows} />
-        : <p className="plate-notes">{failed ? 'The star catalogue did not load: the sky data set (public/sky/) is missing. Run npm run data.' : 'Loading the star catalogue…'}</p>}
-      <div className="plate-notes">
-        <p>Drawn where Hipparcos measured it, at its catalogue brightness and colour. Choose a body in the rail to leave it; click empty sky to close this plate.</p>
-      </div>
-    </div>
+    <PlateBody title={<><span className="star-swatch" style={{ background: swatch(ph?.bv ?? null) }} aria-hidden="true" />{title}</>} kind={<>{kind}{cons ? ` in ${cons.name}` : ''}</>} rows={rows} peek={byLabel(rows, 'Magnitude', 'Distance')}
+      readout={info ? undefined : <p className="plate-notes">{failed ? 'The star catalogue did not load: the sky data set (public/sky/) is missing. Run npm run data.' : 'Loading the star catalogue…'}</p>}>
+      <p>Drawn where Hipparcos measured it, at its catalogue brightness and colour. Choose a body in the rail to leave it; click empty sky to close this plate.</p>
+    </PlateBody>
   );
 }

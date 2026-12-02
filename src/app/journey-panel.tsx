@@ -18,9 +18,9 @@ import { SourceTag } from './source-tag';
 import { journeyBodies, legOptions, applyOption, assistFrame, bodyInfo, defaultArrival } from '@digital-orrery/physics/journey.js';
 import { assess } from '@digital-orrery/physics/feasibility.js';
 import { eqjToEcl } from '@digital-orrery/physics/ephemeris.js';
+import { fmt } from './readout';
 
 const DAY_MS = 86400e3;
-const fmt = (n: number, d = 2) => n.toLocaleString('en-AU', { minimumFractionDigits: d, maximumFractionDigits: d });
 const iso = (ms: number) => new Date(ms).toISOString().slice(0, 10);
 const nameOf = (k: string) => { try { return bodyInfo(k).name as string; } catch { return k; } };
 const KINDS: [Waypoint['kind'], string][] = [['flyby', 'Flyby'], ['orbit', 'Orbit'], ['land', 'Land']];

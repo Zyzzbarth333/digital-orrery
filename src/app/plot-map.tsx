@@ -22,8 +22,8 @@ import { useJourney, type JourneyStore } from './journey';
 import { SourceTag } from './source-tag';
 import { referenceMap, journeyMap, fromLeo, MAP_ROUTES } from '@digital-orrery/physics/dvMap.js';
 import { bodyInfo } from '@digital-orrery/physics/journey.js';
+import { fmt } from './readout';
 
-const fmt = (n: number, d = 2) => n.toLocaleString('en-AU', { minimumFractionDigits: d, maximumFractionDigits: d });
 const iso = (ms: number) => new Date(ms).toISOString().slice(0, 10);
 const km = (n: number) => `${Math.round(n).toLocaleString('en-AU')} km`;
 

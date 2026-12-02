@@ -1,11 +1,13 @@
 // src/app/readout.tsx
 //
 // The readout table every plate draws (label, value, unit, source tag), its
-// row type, the plain-language hints on its labels, and the number
-// formatters the plates share. panels.tsx and each plate import it, so no
-// plate imports panels.tsx back.
+// row type, the plain-language hints on its labels, the plate's body round
+// it (PlateBody), and the number formatters the plates and the console
+// share. Each plate imports it, and it imports no plate.
 
+import type { ReactNode } from 'react';
 import { SourceTag, type TagInfoKey } from './source-tag';
+import { usePeek } from './peek';
 
 // Formatters are built once: toLocaleString builds a new one on every call,
 // and the plate formats a dozen numbers ten times a second.
@@ -17,6 +19,9 @@ export const fmtGroup = (n: number, digits = 0) => {
   if (!f) { f = new Intl.NumberFormat('en-AU', { minimumFractionDigits: digits, maximumFractionDigits: digits }); GROUP.set(digits, f); }
   return f.format(n);
 };
+// A number with d places (two unless said), grouped by thousands: the
+// console's and the plotting table's figures.
+export const fmt = (n: number, d = 2) => fmtGroup(n, d);
 
 export interface Row { label: string; value: string; unit?: string; alt?: string; src: string; derived?: boolean; info: TagInfoKey; detail?: string; hint?: string }
 
@@ -69,3 +74,26 @@ export function Readout({ rows }: { rows: Row[] }) {
     </table>
   );
 }
+
+// The plate's body: the name and kind of what is in view, the readout under
+// its strip, and the notes. peek: the two values the phone's peek shows
+// (peek.tsx). readout: what goes under the strip instead of the plain
+// table (the star plate while its catalogue loads, the satellite plate
+// with its passes). The notes, unless given, say what the tags are.
+export function PlateBody({ title, kind, rows, peek, readout, children = SOURCE_NOTE }: {
+  title: ReactNode; kind: ReactNode; rows: Row[]; peek: Parameters<typeof usePeek>[0]; readout?: ReactNode; children?: ReactNode;
+}) {
+  usePeek(peek);
+  return (
+    <div className="tab-body">
+      <div className="plate-head">
+        <h2>{title}</h2>
+        <p className="engraved">{kind}</p>
+      </div>
+      <p className="strip" aria-hidden="true">Readout · source</p>
+      {readout ?? <Readout rows={rows} />}
+      <div className="plate-notes">{children}</div>
+    </div>
+  );
+}
+const SOURCE_NOTE = <p>Each tag names its value&apos;s source; a dashed one is worked out here. Hover, focus or tap a tag for its equation.</p>;

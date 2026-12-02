@@ -6,7 +6,7 @@
 // 1 MB) loads the first time it is switched on.
 
 import { PROBE_GROUPS, type Probe } from '../scene/spacecraftLayer';
-import { RailGroup } from './panels';
+import { RailGroup, SwitchRow } from './panels';
 
 export interface SpacecraftApi {
   on: boolean;
@@ -22,12 +22,8 @@ export function SpacecraftRail({ api }: { api: SpacecraftApi }) {
     <RailGroup title="Beyond Earth" note={api.on ? 'Spacecraft shown' : 'none shown'}>
       <ul className="body-list small-bodies">
         <li>
-          <button className="body-row" role="switch" aria-checked={api.on} onClick={() => api.setOn(!api.on)}
-            title="Working spacecraft at Mercury, the Moon, Mars and Jupiter, near the Sun-Earth L1 and L2 points, and in cruise, where JPL Horizons places them">
-            <span className="lamp-sq" style={{ background: api.on ? 'var(--phosphor)' : 'transparent', borderColor: 'var(--phosphor)' }} />
-            <span>Spacecraft</span>
-            <span className="dist">{api.on ? 'on' : 'off'}</span>
-          </button>
+          <SwitchRow on={api.on} onToggle={api.setOn} label="Spacecraft" colour="var(--phosphor)"
+            title="Working spacecraft at Mercury, the Moon, Mars and Jupiter, near the Sun-Earth L1 and L2 points, and in cruise, where JPL Horizons places them" />
         </li>
       </ul>
       {api.on && api.fetched && (

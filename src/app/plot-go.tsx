@@ -15,8 +15,8 @@ import { useStack } from './plot-stack';
 import { assess } from '@digital-orrery/physics/feasibility.js';
 import { assistFrame, bodyInfo, type Journey } from '@digital-orrery/physics/journey.js';
 import { flightVerdict } from '@digital-orrery/physics/remedies.js';
+import { fmt } from './readout';
 
-const fmt = (n: number, d = 2) => n.toLocaleString('en-AU', { minimumFractionDigits: d, maximumFractionDigits: d });
 const iso = (ms: number) => new Date(ms).toISOString().slice(0, 10);
 type State = 'go' | 'nogo' | 'standby' | 'na';
 // fix: what to do, in words, where nothing can be worked out (a row
