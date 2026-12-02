@@ -11,6 +11,7 @@
 // A stack: stages bottom first (the first burns first), and a payload (kg).
 
 import { density, standardAtmosphere } from './atmosphere.js';
+import { dot, cross, matTVec } from './vec.js';
 
 export const G0 = 9.80665;           // m/s^2, standard gravity (defines Isp)
 
@@ -341,15 +342,14 @@ export function ascentToState(result, opts) {
 function launchFrame({ lat, lon, az, earthFixedAtLiftoff, omega = EARTH.omega, R = EARTH.R }) {
   const la = lat * Math.PI / 180, lo = lon * Math.PI / 180, A = az * Math.PI / 180;
   const M = earthFixedAtLiftoff;
-  const toJ2000 = (e) => [0, 1, 2].map((i) => M[0][i] * e[0] + M[1][i] * e[1] + M[2][i] * e[2]);
   // Up, east and north at the pad (geocentric latitude for the plane).
-  const up = toJ2000([Math.cos(la) * Math.cos(lo), Math.cos(la) * Math.sin(lo), Math.sin(la)]);
-  const east = toJ2000([-Math.sin(lo), Math.cos(lo), 0]);
-  const north = toJ2000([-Math.sin(la) * Math.cos(lo), -Math.sin(la) * Math.sin(lo), Math.cos(la)]);
+  const up = matTVec(M, [Math.cos(la) * Math.cos(lo), Math.cos(la) * Math.sin(lo), Math.sin(la)]);
+  const east = matTVec(M, [-Math.sin(lo), Math.cos(lo), 0]);
+  const north = matTVec(M, [-Math.sin(la) * Math.cos(lo), -Math.sin(la) * Math.sin(lo), Math.cos(la)]);
   const dir = [0, 1, 2].map((i) => Math.sin(A) * east[i] + Math.cos(A) * north[i]);
-  const normal = [up[1] * dir[2] - up[2] * dir[1], up[2] * dir[0] - up[0] * dir[2], up[0] * dir[1] - up[1] * dir[0]];
+  const normal = cross(up, dir);
   // The pad's speed across the plane: omega R cos(lat) times east . normal.
-  const crossSpeed = Math.abs(omega * R * Math.cos(la) * (east[0] * normal[0] + east[1] * normal[1] + east[2] * normal[2]));
+  const crossSpeed = Math.abs(omega * R * Math.cos(la) * dot(east, normal));
   const state = (r, theta, vr, vt) => {
     const radial = [0, 1, 2].map((i) => Math.cos(theta) * up[i] + Math.sin(theta) * dir[i]);
     const along = [0, 1, 2].map((i) => -Math.sin(theta) * up[i] + Math.cos(theta) * dir[i]);

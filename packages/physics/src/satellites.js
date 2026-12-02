@@ -39,6 +39,7 @@ import { sunlight } from './discs.js';
 import { json2satrec, sgp4 } from './sgp4.js';
 import { precession1976, nutation1980, meanObliquity1980, R1, R3 } from './earthRotation.js';
 import { ttMinusUtc, J2000_UTC_MS } from './timescale.js';
+import { norm, sub, scale, matMul, matVec, transpose } from './vec.js';
 
 const NUMERIC = new Set(['MEAN_MOTION', 'ECCENTRICITY', 'INCLINATION', 'RA_OF_ASC_NODE', 'ARG_OF_PERICENTER', 'MEAN_ANOMALY',
   'EPHEMERIS_TYPE', 'NORAD_CAT_ID', 'ELEMENT_SET_NO', 'REV_AT_EPOCH', 'BSTAR', 'MEAN_MOTION_DOT', 'MEAN_MOTION_DDOT']);
@@ -133,9 +134,6 @@ export function stateTeme(sat, utcMs) {
   return { r: [p.x, p.y, p.z], v: [v.x, v.y, v.z] };
 }
 
-const mul = (a, b) => a.map((row) => [0, 1, 2].map((j) => row[0] * b[0][j] + row[1] * b[1][j] + row[2] * b[2][j]));
-const transpose = (a) => [0, 1, 2].map((i) => [a[0][i], a[1][i], a[2][i]]);
-
 // TT days from J2000 at a UTC instant (before 1972, 2017's offset: a
 // second's difference turns the frame by 0.00002").
 const ttDays = (utcMs) => ((utcMs - J2000_UTC_MS) / 1000 + (ttMinusUtc(utcMs) ?? 69.184)) / 86400;
@@ -146,23 +144,20 @@ const ttDays = (utcMs) => ((utcMs - J2000_UTC_MS) / 1000 + (ttMinusUtc(utcMs) ??
 export function temeToEqj(utcMs) {
   const d = ttDays(utcMs), T = d / 36525;
   const P = precession1976(T), eps = meanObliquity1980(T), { dpsi, deps } = nutation1980(d);
-  const N = mul(R1(-(eps + deps)), mul(R3(-dpsi), R1(eps)));
+  const N = matMul(R1(-(eps + deps)), matMul(R3(-dpsi), R1(eps)));
   const eqGeo = dpsi * Math.cos(eps + deps);
-  return transpose(mul(R3(eqGeo), mul(N, P)));
+  return transpose(matMul(R3(eqGeo), matMul(N, P)));
 }
 
-export const apply = (M, x) => [
-  M[0][0] * x[0] + M[0][1] * x[1] + M[0][2] * x[2],
-  M[1][0] * x[0] + M[1][1] * x[1] + M[1][2] * x[2],
-  M[2][0] * x[0] + M[2][1] * x[1] + M[2][2] * x[2],
-];
+// M x (vec.js matVec), under the name the scene and the plates import.
+export const apply = matVec;
 
 // Geocentric J2000 equatorial state (km, km/s). The frame's own turn (the
 // precession and nutation rates, 1e-11 rad/s) is left out of v: 0.4 mm/s.
 // M: temeToEqj's matrix, when the caller has it for many satellites.
 export function stateEqj(sat, utcMs, M = temeToEqj(utcMs)) {
   const s = stateTeme(sat, utcMs);
-  return s && { r: apply(M, s.r), v: apply(M, s.v) };
+  return s && { r: matVec(M, s.r), v: matVec(M, s.v) };
 }
 
 // Speeds against the turning Earth (the data plate's ground speed). TEME's
@@ -179,7 +174,7 @@ export function groundSpeeds(s) {
   const vr = [s.v[0] + EARTH_RATE * y, s.v[1] - EARTH_RATE * x, s.v[2]];
   const d = Math.hypot(x, y, z);
   const radial = (vr[0] * x + vr[1] * y + vr[2] * z) / d;
-  const rel = Math.hypot(...vr);
+  const rel = norm(vr);
   const horiz = Math.sqrt(Math.max(0, rel * rel - radial * radial));
   return { relative: rel, track: (horiz * R_MEAN_KM) / d };
 }
@@ -211,9 +206,9 @@ export const R_MOON_KM = 1737.4;
 const AU_KM = 149597870.7;
 /** @param {number[]} r @param {number[]} sunDir @param {number[] | null} [moon] */
 export function sunFraction(r, sunDir, moon = null) {
-  const sunRel = [sunDir[0] * AU_KM - r[0], sunDir[1] * AU_KM - r[1], sunDir[2] * AU_KM - r[2]];
+  const sunRel = sub(scale(sunDir, AU_KM), r);
   const bodies = [{ key: 'earth', rel: [-r[0], -r[1], -r[2]], radius: R_EARTH_KM }];
-  if (moon) bodies.push({ key: 'moon', rel: [moon[0] - r[0], moon[1] - r[1], moon[2] - r[2]], radius: R_MOON_KM });
+  if (moon) bodies.push({ key: 'moon', rel: sub(moon, r), radius: R_MOON_KM });
   return sunlight(sunRel, bodies);
 }
 

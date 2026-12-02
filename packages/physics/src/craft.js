@@ -34,7 +34,7 @@ import { bodyAxesEqj } from './orientation.js';
 import { vnbDirection, SUN_AT_ORIGIN } from './kernelHost.js';
 import { CraftAttitude } from './craftAttitude.js';
 import { thrustAxis } from './attitude.js';
-import { dot, cross, norm, unit } from './vec.js';
+import { dot, cross, norm, unit, sub, scale } from './vec.js';
 
 /** @import { CraftRequest, CraftResult, CraftFailure } from './kernelHost.js' */
 /**
@@ -65,11 +65,6 @@ const MAX_CARRY_S = 30 * 86400;
 // Craft.airCarry.
 const ENTRY_INTERFACE_R = 6378.137 + 121.92;
 const AIR_CARRY_S = 2;
-
-/** @param {number[]} a @param {number[]} b */
-const sub = (a, b) => [a[0] - b[0], a[1] - b[1], a[2] - b[2]];
-/** @param {number[]} a @param {number} k */
-const scale = (a, k) => [a[0] * k, a[1] * k, a[2] * k];
 
 let nextId = 1;
 
@@ -708,8 +703,7 @@ export class Craft {
     const E = this.body('earth', t);
     if (!E?.eph) return Infinity;
     const d = sub(r, E.eph.position(t)), w = E.pole ?? [0, 0, 1], om = 7.2921158553e-5, ve = E.eph.velocity(t);
-    const spin = [om * (w[1] * d[2] - w[2] * d[1]), om * (w[2] * d[0] - w[0] * d[2]), om * (w[0] * d[1] - w[1] * d[0])];
-    return norm([v[0] - ve[0] - spin[0], v[1] - ve[1] - spin[1], v[2] - ve[2] - spin[2]]);
+    return norm(sub(sub(v, ve), scale(cross(w, d), om)));
   }
 
   // The impact point in the body's own frame (orientation.js), so it can be
@@ -823,7 +817,7 @@ export class Craft {
     let n = 1;
     if (P?.eph) {
       const d = sub(from.r, P.eph.position(from.t)), w = sub(from.v, P.eph.velocity(from.t));
-      const r = norm(d), h = norm([d[1] * w[2] - d[2] * w[1], d[2] * w[0] - d[0] * w[2], d[0] * w[1] - d[1] * w[0]]);
+      const r = norm(d), h = norm(cross(d, w));
       const e = Math.sqrt(Math.max(0, 1 + (dot(w, w) - 2 * P.mu / r) * h * h / (P.mu * P.mu)));
       const closest = dot(d, w) < 0 ? Math.min(r, h * h / P.mu / (1 + e)) : r;
       const piece = 0.25 * Math.sqrt(closest ** 3 / P.mu);

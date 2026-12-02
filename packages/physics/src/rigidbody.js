@@ -1,7 +1,8 @@
 // packages/physics/src/rigidbody.js
 //
 // Rigid-body attitude: a unit quaternion and the body's angular velocity,
-// driven by Euler's equations. Pure ES module, no dependencies.
+// driven by Euler's equations. Pure ES module; the vector and 3x3 matrix
+// helpers are vec.js's.
 //
 // Conventions
 //   q = [w, x, y, z], scalar first, rotating body-frame vectors into the
@@ -15,6 +16,8 @@
 // Equations
 //   q'     = 1/2 q (x) [0, omega]
 //   I w'   = tau - omega x (I omega)          (tau: torque, body axes, N m)
+
+import { dot, cross, sub, matVec } from './vec.js';
 
 export function quatMul(a, b) {
   return [
@@ -64,19 +67,6 @@ export function matrixToQuat(m) {
   return quatNormalize(q);
 }
 
-export const matVec = (m, v) => [
-  m[0][0] * v[0] + m[0][1] * v[1] + m[0][2] * v[2],
-  m[1][0] * v[0] + m[1][1] * v[1] + m[1][2] * v[2],
-  m[2][0] * v[0] + m[2][1] * v[1] + m[2][2] * v[2],
-];
-export const matTVec = (m, v) => [
-  m[0][0] * v[0] + m[1][0] * v[1] + m[2][0] * v[2],
-  m[0][1] * v[0] + m[1][1] * v[1] + m[2][1] * v[2],
-  m[0][2] * v[0] + m[1][2] * v[1] + m[2][2] * v[2],
-];
-export const matMul = (a, b) => a.map((row) => [0, 1, 2].map((j) => row[0] * b[0][j] + row[1] * b[1][j] + row[2] * b[2][j]));
-export const transpose = (m) => [0, 1, 2].map((i) => [m[0][i], m[1][i], m[2][i]]);
-
 // The inverse of a symmetric 3x3 matrix (the inertia tensor).
 export function invert3(m) {
   const [[a, b, c], [d, e, f], [g, h, k]] = m;
@@ -92,8 +82,7 @@ export function invert3(m) {
 // The rates of the attitude state: q' and omega'. torque in body axes, N m.
 export function attitudeRates(q, omega, inertia, inertiaInv, torque) {
   const Iw = matVec(inertia, omega);
-  const gyro = [omega[1] * Iw[2] - omega[2] * Iw[1], omega[2] * Iw[0] - omega[0] * Iw[2], omega[0] * Iw[1] - omega[1] * Iw[0]];
-  const wDot = matVec(inertiaInv, [torque[0] - gyro[0], torque[1] - gyro[1], torque[2] - gyro[2]]);
+  const wDot = matVec(inertiaInv, sub(torque, cross(omega, Iw)));
   const qDot = quatMul(q, [0, omega[0], omega[1], omega[2]]).map((c) => c / 2);
   return { qDot, wDot };
 }
@@ -102,5 +91,5 @@ export function attitudeRates(q, omega, inertia, inertiaInv, torque) {
 // invariants of torque-free motion, for checks.
 export function rotationalInvariants(q, omega, inertia) {
   const Iw = matVec(inertia, omega);
-  return { energy: (omega[0] * Iw[0] + omega[1] * Iw[1] + omega[2] * Iw[2]) / 2, momentum: matVec(quatToMatrix(q), Iw) };
+  return { energy: dot(omega, Iw) / 2, momentum: matVec(quatToMatrix(q), Iw) };
 }

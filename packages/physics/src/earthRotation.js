@@ -20,6 +20,8 @@
 // then d_psi's coefficient and its rate, and d_eps's coefficient and its
 // rate, in units of 0.0001" and 0.0001" per Julian millennium.
 
+import { matMul } from './vec.js';
+
 const AS2R = Math.PI / (180 * 3600);
 const D2R = Math.PI / 180;
 const DAY_S = 86400;
@@ -161,14 +163,13 @@ export const meanObliquity1980 = (T) => (84381.448 - 46.8150 * T - 0.00059 * T *
 export const R1 = (a) => { const c = Math.cos(a), s = Math.sin(a); return [[1, 0, 0], [0, c, s], [0, -s, c]]; };
 export const R2 = (a) => { const c = Math.cos(a), s = Math.sin(a); return [[c, 0, -s], [0, 1, 0], [s, 0, c]]; };
 export const R3 = (a) => { const c = Math.cos(a), s = Math.sin(a); return [[c, s, 0], [-s, c, 0], [0, 0, 1]]; };
-const mul = (a, b) => a.map((row) => [0, 1, 2].map((j) => row[0] * b[0][j] + row[1] * b[1][j] + row[2] * b[2][j]));
 
 // IAU 1976 precession, J2000 to mean of date. T: Julian centuries TT.
 export function precession1976(T) {
   const zeta = (2306.2181 * T + 0.30188 * T * T + 0.017998 * T * T * T) * AS2R;
   const theta = (2004.3109 * T - 0.42665 * T * T - 0.041833 * T * T * T) * AS2R;
   const z = (2306.2181 * T + 1.09468 * T * T + 0.018203 * T * T * T) * AS2R;
-  return mul(R3(-z), mul(R2(theta), R3(-zeta)));
+  return matMul(R3(-z), matMul(R2(theta), R3(-zeta)));
 }
 
 // GMST, IAU 1982, radians in [0, 2 pi). du: days of UT1 from J2000
@@ -205,12 +206,12 @@ export function earthFixedMatrix(utcMs, { leapSeconds = 37, dut1 = 0, xp = 0, yp
   const eps = meanObliquity1980(T);
   const nut = nutation1980(dTt);
   const dpsi = nut.dpsi + ddpsi * AS2R, deps = nut.deps + ddeps * AS2R;
-  const N = mul(R1(-(eps + deps)), mul(R3(-dpsi), R1(eps)));
+  const N = matMul(R1(-(eps + deps)), matMul(R3(-dpsi), R1(eps)));
   // Equation of the equinoxes.
   const omega = nut.omega;
   const eqeq = dpsi * Math.cos(eps + deps) + (eqeq1994 ? (0.00264 * Math.sin(omega) + 0.000063 * Math.sin(2 * omega)) * AS2R : 0);
   const gast = gmst1982(dUt1) + eqeq;
-  const pef = mul(R3(gast), mul(N, P));
-  const W = xp || yp ? mul(R1(-yp * AS2R), R2(-xp * AS2R)) : null;
-  return { M: W ? mul(W, pef) : pef, pef, W, gast, pole: pef[2] };
+  const pef = matMul(R3(gast), matMul(N, P));
+  const W = xp || yp ? matMul(R1(-yp * AS2R), R2(-xp * AS2R)) : null;
+  return { M: W ? matMul(W, pef) : pef, pef, W, gast, pole: pef[2] };
 }

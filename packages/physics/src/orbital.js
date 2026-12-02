@@ -20,36 +20,30 @@
 
 const TWO_PI = 2.0 * Math.PI;
 
-// ---------------- small vector helpers (plain arrays) ----------------
-import { dot, cross } from './vec.js';
-
-function add(a, b) { return [a[0] + b[0], a[1] + b[1], a[2] + b[2]]; }
-function sub(a, b) { return [a[0] - b[0], a[1] - b[1], a[2] - b[2]]; }
-function scale(a, s) { return [a[0] * s, a[1] * s, a[2] * s]; }
-// The length as a square root of the dot product, not vec.js's Math.hypot:
-// several times faster, for the Lambert solver's loops.
-function norm(a) { return Math.sqrt(a[0] * a[0] + a[1] * a[1] + a[2] * a[2]); }
-function clamp(x, lo, hi) { return x < lo ? lo : (x > hi ? hi : x); }
+// Vector helpers from vec.js. Lengths are len, the square root of the dot
+// product, not norm's Math.hypot: several times faster, for the Lambert
+// solver's loops.
+import { dot, cross, len, add, sub, scale, clampUnit, matVec } from './vec.js';
 
 // -------- state vectors -> classical orbital elements (Curtis Algorithm 4.1) --------
 // Returns { a, e, i, raan, argp, nu, M, h, period }. Angles in radians.
 // Robust to equatorial (node undefined) and circular (perigee undefined) orbits
 // via the standard fallbacks (argument of latitude / true longitude).
 export function rvToElements(rVec, vVec, mu) {
-  const r = norm(rVec);
-  const v = norm(vVec);
+  const r = len(rVec);
+  const v = len(vVec);
   const vr = dot(rVec, vVec) / r;                 // radial velocity
   const hVec = cross(rVec, vVec);
-  const h = norm(hVec);
+  const h = len(hVec);
   // inclination
-  const i = Math.acos(clamp(hVec[2] / h, -1.0, 1.0));
+  const i = Math.acos(clampUnit(hVec[2] / h));
   // node line n = k x h
   const nVec = cross([0.0, 0.0, 1.0], hVec);
-  const n = norm(nVec);
+  const n = len(nVec);
   // RAAN
   let raan;
   if (n > 1e-12) {
-    raan = Math.acos(clamp(nVec[0] / n, -1.0, 1.0));
+    raan = Math.acos(clampUnit(nVec[0] / n));
     if (nVec[1] < 0.0) raan = TWO_PI - raan;
   } else {
     raan = 0.0;                                   // equatorial: node undefined
@@ -59,11 +53,11 @@ export function rvToElements(rVec, vVec, mu) {
     sub(scale(rVec, v * v - mu / r), scale(vVec, r * vr)),
     1.0 / mu
   );
-  const e = norm(eVec);
+  const e = len(eVec);
   // argument of perigee
   let argp;
   if (n > 1e-12 && e > 1e-12) {
-    argp = Math.acos(clamp(dot(nVec, eVec) / (n * e), -1.0, 1.0));
+    argp = Math.acos(clampUnit(dot(nVec, eVec) / (n * e)));
     if (eVec[2] < 0.0) argp = TWO_PI - argp;
   } else if (e > 1e-12) {
     // equatorial non-circular: longitude of perigee from x-axis
@@ -76,15 +70,15 @@ export function rvToElements(rVec, vVec, mu) {
   // true anomaly
   let nu;
   if (e > 1e-12) {
-    nu = Math.acos(clamp(dot(eVec, rVec) / (e * r), -1.0, 1.0));
+    nu = Math.acos(clampUnit(dot(eVec, rVec) / (e * r)));
     if (vr < 0.0) nu = TWO_PI - nu;
   } else if (n > 1e-12) {
     // circular inclined: argument of latitude, measured from node
-    nu = Math.acos(clamp(dot(nVec, rVec) / (n * r), -1.0, 1.0));
+    nu = Math.acos(clampUnit(dot(nVec, rVec) / (n * r)));
     if (rVec[2] < 0.0) nu = TWO_PI - nu;
   } else {
     // circular equatorial: true longitude, measured from x-axis
-    nu = Math.acos(clamp(rVec[0] / r, -1.0, 1.0));
+    nu = Math.acos(clampUnit(rVec[0] / r));
     if (rVec[1] < 0.0) nu = TWO_PI - nu;
   }
   // semi-major axis from vis-viva / energy
@@ -135,12 +129,7 @@ export function elementsToRv(el, mu) {
     [sr * cw + cr * sw * ci, -sr * sw + cr * cw * ci, -cr * si],
     [sw * si, cw * si, ci],
   ];
-  const apply = (Qm, x) => [
-    Qm[0][0] * x[0] + Qm[0][1] * x[1] + Qm[0][2] * x[2],
-    Qm[1][0] * x[0] + Qm[1][1] * x[1] + Qm[1][2] * x[2],
-    Qm[2][0] * x[0] + Qm[2][1] * x[1] + Qm[2][2] * x[2],
-  ];
-  return { r: apply(Q, rp), v: apply(Q, vp) };
+  return { r: matVec(Q, rp), v: matVec(Q, vp) };
 }
 
 // -------- two-body propagation (Curtis Algorithms 3.3 and 3.4) --------
@@ -159,8 +148,8 @@ export function elementsToRv(el, mu) {
 // propagation keeps full precision. Negative dt propagates backwards.
 // Returns { r, v }, or null if the solve fails (not seen in testing).
 export function propagate(rVec, vVec, dt, mu) {
-  const r0 = norm(rVec);
-  const v0 = norm(vVec);
+  const r0 = len(rVec);
+  const v0 = len(vVec);
   const sqrtMu = Math.sqrt(mu);
   const vr0 = dot(rVec, vVec) / r0;
   const alpha = 2.0 / r0 - (v0 * v0) / mu;          // 1/a (0 for a parabola)
@@ -230,7 +219,7 @@ export function propagate(rVec, vVec, dt, mu) {
   const f = 1.0 - (x * x / r0) * Cz;
   const g = dt - (x * x * x / sqrtMu) * Sz;
   const r = add(scale(rVec, f), scale(vVec, g));
-  const rn = norm(r);
+  const rn = len(r);
   const fdot = (sqrtMu / (rn * r0)) * (alpha * x * x * x * Sz - x);
   const gdot = 1.0 - (x * x / rn) * Cz;
   const v = add(scale(rVec, fdot), scale(vVec, gdot));
@@ -282,10 +271,10 @@ const LAMBERT_ANGLE_EPS = 1e-8;                  // rad, from 0 or 180 deg
 
 export function lambert(r1Vec, r2Vec, tof, mu, prograde = true) {
   if (!(tof > 0.0)) return null;
-  const r1 = norm(r1Vec);
-  const r2 = norm(r2Vec);
+  const r1 = len(r1Vec);
+  const r2 = len(r2Vec);
   const cross12 = cross(r1Vec, r2Vec);
-  let dtheta = Math.acos(clamp(dot(r1Vec, r2Vec) / (r1 * r2), -1.0, 1.0));
+  let dtheta = Math.acos(clampUnit(dot(r1Vec, r2Vec) / (r1 * r2)));
   if (prograde) {
     if (cross12[2] < 0.0) dtheta = TWO_PI - dtheta;
   } else {
@@ -415,8 +404,8 @@ export function lambert(r1Vec, r2Vec, tof, mu, prograde = true) {
 export function lambertRevs(r1Vec, r2Vec, tof, mu, revs, prograde = true) {
   if (revs === 0) { const s = lambert(r1Vec, r2Vec, tof, mu, prograde); return s ? [{ ...s, branch: 'single', revs: 0 }] : []; }
   if (!(tof > 0.0) || !(revs >= 1)) return [];
-  const r1 = norm(r1Vec), r2 = norm(r2Vec), cross12 = cross(r1Vec, r2Vec);
-  let dtheta = Math.acos(clamp(dot(r1Vec, r2Vec) / (r1 * r2), -1.0, 1.0));
+  const r1 = len(r1Vec), r2 = len(r2Vec), cross12 = cross(r1Vec, r2Vec);
+  let dtheta = Math.acos(clampUnit(dot(r1Vec, r2Vec) / (r1 * r2)));
   if (prograde ? cross12[2] < 0.0 : cross12[2] >= 0.0) dtheta = TWO_PI - dtheta;
   if (dtheta < LAMBERT_ANGLE_EPS || TWO_PI - dtheta < LAMBERT_ANGLE_EPS || Math.abs(dtheta - Math.PI) < LAMBERT_ANGLE_EPS) return [];
   const A = Math.sin(dtheta) * Math.sqrt((r1 * r2) / (1.0 - Math.cos(dtheta)));
@@ -498,9 +487,9 @@ const CS = [0, 0];
 // the anomaly at each radius on the inbound branch, by Kepler's equation
 // (ellipse), its hyperbolic form, or Barker's equation (parabola).
 export function timeToRadius(rVec, vVec, mu, R) {
-  const r = norm(rVec);
+  const r = len(rVec);
   if (!(r > R)) return 0;
-  const rv = dot(rVec, vVec), h = norm(cross(rVec, vVec));
+  const rv = dot(rVec, vVec), h = len(cross(rVec, vVec));
   const alpha = 2 / r - dot(vVec, vVec) / mu;        // 1/a
   const p = h * h / mu, e = Math.sqrt(Math.max(0, 1 - p * alpha));
   if (!(p / (1 + e) < R)) return Infinity;
@@ -515,7 +504,7 @@ export function timeToRadius(rVec, vVec, mu, R) {
   if (alpha > 0) {
     const a = 1 / alpha, n = Math.sqrt(mu * alpha ** 3);
     const E0 = Math.atan2(rv / Math.sqrt(mu * a), 1 - r / a);
-    const ER = -Math.acos(clamp((1 - R / a) / e, -1, 1));
+    const ER = -Math.acos(clampUnit((1 - R / a) / e));
     let dM = (ER - e * Math.sin(ER)) - (E0 - e * Math.sin(E0));
     while (dM < 0) dM += TWO_PI;
     return dM / n;
@@ -533,10 +522,10 @@ export function timeToRadius(rVec, vVec, mu, R) {
 // dt is small), writing into rOut and vOut. Returns false if Newton does not
 // converge in 12 iterations; the caller then uses propagate().
 export function keplerStep(r0v, v0v, dt, mu, rOut, vOut) {
-  const r0 = Math.sqrt(r0v[0] * r0v[0] + r0v[1] * r0v[1] + r0v[2] * r0v[2]);
-  const vv = v0v[0] * v0v[0] + v0v[1] * v0v[1] + v0v[2] * v0v[2];
+  const r0 = len(r0v);
+  const vv = dot(v0v, v0v);
   const sqrtMu = Math.sqrt(mu);
-  const rv = (r0v[0] * v0v[0] + r0v[1] * v0v[1] + r0v[2] * v0v[2]);
+  const rv = dot(r0v, v0v);
   const alpha = 2.0 / r0 - vv / mu;
   const k1 = rv / sqrtMu, k2 = 1.0 - alpha * r0, target = sqrtMu * dt;
   let x = target / r0, z = 0, C = 0.5, S = 1 / 6, ok = false;
@@ -557,7 +546,7 @@ export function keplerStep(r0v, v0v, dt, mu, rOut, vOut) {
   const f = 1.0 - (x2 / r0) * C;
   const g = dt - (x2 * x / sqrtMu) * S;
   for (let i = 0; i < 3; i++) rOut[i] = f * r0v[i] + g * v0v[i];
-  const r = Math.sqrt(rOut[0] * rOut[0] + rOut[1] * rOut[1] + rOut[2] * rOut[2]);
+  const r = len(rOut);
   const fdot = (sqrtMu / (r * r0)) * (z * S - 1.0) * x;
   const gdot = 1.0 - (x2 / r) * C;
   for (let i = 0; i < 3; i++) vOut[i] = fdot * r0v[i] + gdot * v0v[i];

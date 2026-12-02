@@ -29,16 +29,15 @@
 // drogues, then the mains, to the descent rate of a splashdown.
 
 import { standardAtmosphere } from './atmosphere.js';
-import { dot, cross, norm, unit } from './vec.js';
+import { dot, cross, norm, unit, sub, scale, clampUnit, matVec, matTVec } from './vec.js';
 
 const OMEGA = 7.2921158553e-5;               // rad/s
 const MU = 398600.4418, J2 = 1.08262668e-3, RE = 6378.137;
-const sub = (a, b) => [a[0] - b[0], a[1] - b[1], a[2] - b[2]];
 
 // The lift's direction for a bank angle sigma (rad), at position r
 // (geocentric) and air-relative velocity vAir.
 export function liftDirection(r, vAir, sigma) {
-  const vh = unit(vAir), up = sub(unit(r), vh.map((x) => x * dot(unit(r), vh)));
+  const vh = unit(vAir), up = sub(unit(r), scale(vh, dot(unit(r), vh)));
   const u = unit(up), left = cross(u, vh);
   const c = Math.cos(sigma), s = Math.sin(sigma);
   return [c * u[0] + s * left[0], c * u[1] + s * left[1], c * u[2] + s * left[2]];
@@ -97,14 +96,14 @@ export function heightAbove(r, pole) {
 function accel(r, v, pole, sigma, ld, cdaPerMass, upper, chutes, mass, out, aero = null, areaPerMass = 0, level = false) {
   const rr = norm(r), z = dot(r, pole), k = MU / rr ** 3, f = 1.5 * J2 * (RE / rr) ** 2, zz = 5 * (z / rr) ** 2;
   for (let i = 0; i < 3; i++) out[i] = -k * r[i] * (1 + f * (1 - zz)) - k * f * 2 * z * pole[i];
-  const w = cross(pole, r).map((x) => x * OMEGA), vAir = sub(v, w), va = norm(vAir);
+  const w = scale(cross(pole, r), OMEGA), vAir = sub(v, w), va = norm(vAir);
   const hgt = heightAbove(r, pole), rho = predictDensity(hgt, upper);
   if (!(rho > 0) || !(va > 0)) return out;
   if (aero) { const c = aeroAt(aero, machAt(va, hgt)); ld = c.ld; cdaPerMass = c.cd * areaPerMass; }
   const d = 0.5 * rho * va * va * cdaPerMass * 1e3;               // km/s^2
   const dc = chutes && mass ? 0.5 * rho * va * va * chuteArea(chutes, hgt) / mass * 1e3 : 0;
   // level: the lift's vertical part only (cos sigma up), none sideways.
-  const L = level ? liftDirection(r, vAir, 0).map((x) => x * Math.cos(sigma)) : liftDirection(r, vAir, sigma);
+  const L = level ? scale(liftDirection(r, vAir, 0), Math.cos(sigma)) : liftDirection(r, vAir, sigma);
   for (let i = 0; i < 3; i++) out[i] += -(d + dc) * vAir[i] / va + ld * d * L[i];
   return out;
 }
@@ -168,29 +167,27 @@ export function makeEntryGuidance(cfg, state = {}) {
   const st = { sign: state.sign ?? 1, sigma: state.sigma ?? 0.6, cycle: state.cycle ?? null, held: state.held ?? false, reversed: state.reversed ?? null };
   const T_ef = earthFixedUnit(cfg.target.lat, cfg.target.lon);
   const cyc = cfg.cycle ?? 2, hold = cfg.hold ?? { speed: 0.3, height: 10 };
-  const toFixed = (M, x) => [dot(M[0], x), dot(M[1], x), dot(M[2], x)];
-  const toInertial = (M, x) => [0, 1, 2].map((j) => M[0][j] * x[0] + M[1][j] * x[1] + M[2][j] * x[2]);
   return {
     state: () => ({ ...st }),
     bank(t, r, v, M) {
       const k = Math.floor(t / cyc);
       if (k === st.cycle) return st.sign * st.sigma;
       st.cycle = k;
-      const pole = M[2], alt = heightAbove(r, pole), w = cross(pole, r).map((x) => x * OMEGA), va = norm(sub(v, w));
+      const pole = M[2], alt = heightAbove(r, pole), w = scale(cross(pole, r), OMEGA), va = norm(sub(v, w));
       if (st.held || va < hold.speed || alt < hold.height) { st.held = true; return st.sign * st.sigma; }
       // Range: the target's and a prediction's angle from here, the target
       // carried to inertial axes at the predicted landing time by the
       // Earth's turn meanwhile.
-      const ef = toFixed(M, r), here = { lat: Math.atan2(ef[2], Math.hypot(ef[0], ef[1])) * 180 / Math.PI, lon: Math.atan2(ef[1], ef[0]) * 180 / Math.PI };
+      const ef = matVec(M, r), here = { lat: Math.atan2(ef[2], Math.hypot(ef[0], ef[1])) * 180 / Math.PI, lon: Math.atan2(ef[1], ef[0]) * 180 / Math.PI };
       const p0 = unit(r), opts = { ld: cfg.ld, cdaPerMass: cfg.cdaPerMass, pole, upper: cfg.upper ? cfg.upper(t, here.lat, here.lon) : null, upperAt: cfg.upper ?? null, M0: M, t0: t, chutes: cfg.chutes ?? null, mass: cfg.mass ?? 0, aero: cfg.aero ?? null, areaPerMass: cfg.areaPerMass ?? 0 };
       const turn = (x, dt) => { const a = OMEGA * dt, c = Math.cos(a), s = Math.sin(a), px = cross(pole, x), pd = dot(pole, x); return x.map((xi, i) => xi * c + px[i] * s + pole[i] * pd * (1 - c)); };
-      const T0 = toInertial(M, T_ef);
+      const T0 = matTVec(M, T_ef);
       // Downrange along the great circle from here toward the target (the
       // target where the Earth will have turned it by the landing): the
       // straight angle to a landing counts its sideways distance too, which
       // a steep bank swings, so two banks could reach the same angle.
       const along = (T, L) => {
-        const tan = unit(sub(T, p0.map((x) => x * dot(T, p0))));
+        const tan = unit(sub(T, scale(p0, dot(T, p0))));
         return Math.atan2(dot(L, tan), dot(L, p0)) - Math.atan2(dot(T, tan), dot(T, p0));
       };
       // Bank size for a sign: miss(sigma) falls as the bank grows (less lift
@@ -259,7 +256,7 @@ export function makeEntryGuidance(cfg, state = {}) {
         const level = predict(r, v, st.sigma, { ...opts, level: true });
         if (level && canReverse) {
           const T = turn(T0, level.t), L = unit(level.r), n = unit(cross(p0, L));
-          const xr = Math.asin(Math.max(-1, Math.min(1, dot(n, T)))) * RE;
+          const xr = Math.asin(clampUnit(dot(n, T))) * RE;
           const [dbHi, dbLo] = cfg.deadband ?? [25, 2], band = dbLo + (dbHi - dbLo) * Math.min(1, Math.max(0, (va - 3) / 8));
           const want = xr > 0 ? 1 : -1;
           if (Math.abs(xr) > band && want !== st.sign) { st.sign = want; st.reversed = t; pick = solve(st.sign); }

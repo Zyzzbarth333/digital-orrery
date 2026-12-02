@@ -54,6 +54,7 @@ import { bodyAxesEqj, earthFixedAxes } from './orientation.js';
 import { makeVent } from './vent.js';
 import { density } from './atmosphere.js';
 import { makeEntryGuidance, liftDirection, chuteArea, chuteHeights, heightAbove, aeroAt, machAt } from './entry.js';
+import { clampUnit, matMul } from './vec.js';
 
 export const AU = 149597870.7;                 // km
 export const EARTH_ROTATION = 7.2921158553e-5;  // rad/s, sidereal (IERS)
@@ -115,7 +116,7 @@ export function earthFixedAt(epochMs, opts = {}) {
       P0[2],
     ];
     if (!W) return R;
-    return W.map((w) => [0, 1, 2].map((j) => w[0] * R[0][j] + w[1] * R[1][j] + w[2] * R[2][j]));
+    return matMul(W, R);
   };
 }
 
@@ -560,7 +561,7 @@ export function makeEnvironment(sys, craft = {}) {
         if (db <= b.radius) continue;
         const ds = Math.hypot(r[0], r[1], r[2]);
         const a = Math.asin(Math.min(1, SUN_RADIUS / ds)), bb = Math.asin(b.radius / db);
-        const c = Math.acos(Math.max(-1, Math.min(1, -(r[0] * bx + r[1] * by + r[2] * bz) / (ds * db))));
+        const c = Math.acos(clampUnit(-(r[0] * bx + r[1] * by + r[2] * bz) / (ds * db)));
         b.eph.velocity(t, vb);
         const w = Math.hypot(v[0] - vb[0], v[1] - vb[1], v[2] - vb[2]) / db + 1e-12;   // rad/s, roughly
         const inner = Math.abs(bb - a), outer = a + bb;

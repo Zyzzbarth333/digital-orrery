@@ -52,6 +52,9 @@
 import { keplerStep, propagate } from './orbital.js';
 import { addJ2, addTide, below } from './zonal.js';
 import { locateImpact, dp45Dense } from './impact.js';
+// Lengths are len and len3 (the square root of the dot product): Math.hypot
+// is several times slower in V8, and they run at every stage.
+import { len, len3 } from './vec.js';
 
 // Dormand-Prince 5(4) (Dormand & Prince 1980): nodes, stage weights, the
 // 5th-order solution b (= the last stage row, FSAL) and the error weights
@@ -73,8 +76,6 @@ export const DP45 = { C, A, E };
 export const ENCKE_IN = 1e-5;
 const ENCKE_OUT = 3e-5;
 const RECTIFY = 1e-4;
-// Math.hypot is several times slower than this in V8, and runs per stage.
-const len3 = (x, y, z) => Math.sqrt(x * x + y * y + z * z);
 const ZERO = [0, 0, 0];
 const SAFETY = 0.9;
 
@@ -143,7 +144,7 @@ function perturbationTidal(c, rP, key, bodies, muSun, out) {
 
 // The tidal ratio (above) at distance rho from the primary at rP.
 function tideRatio(rho, rP, key, mu, bodies, muSun, thrustMag) {
-  const dS = Math.max(len3(rP[0], rP[1], rP[2]) - rho, 1);
+  const dS = Math.max(len(rP) - rho, 1);
   let tide = 2 * muSun * rho / (dS * dS * dS);
   for (let j = 0; j < bodies.length; j++) {
     const b = bodies[j];
@@ -159,7 +160,7 @@ function tideRatio(rho, rP, key, mu, bodies, muSun, thrustMag) {
 export function perturbationRatio(r, t, P, bodies, muSun, thrust = null) {
   const rP = P.eph.position(t);
   const rho = len3(r[0] - rP[0], r[1] - rP[1], r[2] - rP[2]);
-  const th = thrust ? len3(thrust[0], thrust[1], thrust[2]) : 0;
+  const th = thrust ? len(thrust) : 0;
   return tideRatio(rho, rP, P.key, P.mu, bodies, muSun, th);
 }
 
@@ -290,7 +291,7 @@ export function advanceEncke(state, tEnd, opts) {
       extraAccel(t, cpos, extra, mid, cvel);
       pert[0] += extra[0]; pert[1] += extra[1]; pert[2] += extra[2];
     }
-    lastThrust = extraAccel ? len3(extra[0], extra[1], extra[2]) : 0;
+    lastThrust = extraAccel ? len(extra) : 0;
     out[0] = yy[3]; out[1] = yy[4]; out[2] = yy[5];
     out[3] = k * (oneMinusG * rx - dx) + pert[0];
     out[4] = k * (oneMinusG * ry - dy) + pert[1];
@@ -310,7 +311,7 @@ export function advanceEncke(state, tEnd, opts) {
   // The last step's start (deviation, first stage, conic), for its dense
   // output at an impact.
   const y0 = [0, 0, 0, 0, 0, 0], k1 = [0, 0, 0, 0, 0, 0], cR0 = [0, 0, 0], cV0 = [0, 0, 0];
-  let rhoN = len3(cR[0], cR[1], cR[2]);
+  let rhoN = len(cR);
   let h = Math.min(hMax, 0.01 * Math.sqrt(rhoN ** 3 / mu));
   let fsal = false;
   const D = P.eph.spacing;
@@ -331,7 +332,7 @@ export function advanceEncke(state, tEnd, opts) {
     const host = p.parent ? bs.find((b) => b.key === p.parent) : null;
     soiP = host
       ? len3(p.r[0] - host.r[0], p.r[1] - host.r[1], p.r[2] - host.r[2]) * Math.pow(mu / host.mu, 0.4)
-      : len3(p.r[0], p.r[1], p.r[2]) * Math.pow(mu / muSun, 0.4);
+      : len(p.r) * Math.pow(mu / muSun, 0.4);
     soiKids = kids.map((k) => {
       const b = bs.find((x) => x.key === k.key);
       return len3(b.r[0] - p.r[0], b.r[1] - p.r[1], b.r[2] - p.r[2]) * Math.pow(b.mu / mu, 0.4);
@@ -424,7 +425,7 @@ export function advanceEncke(state, tEnd, opts) {
     // stage (taken just inside the step that ended) is stale.
     if (last && state.t !== tEnd) { mid = state.t + 1e-9 * dir; fsal = false; }
 
-    if (len3(y[0], y[1], y[2]) > RECTIFY * rhoN) {
+    if (len(y) > RECTIFY * rhoN) {
       for (let i = 0; i < 3; i++) { cR[i] += y[i]; cV[i] += y[3 + i]; }
       y.fill(0);
       fsal = false;

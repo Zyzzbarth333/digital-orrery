@@ -20,7 +20,7 @@
 
 import * as Astronomy from 'astronomy-engine';
 import { eqjToEcl } from './ephemeris.js';
-import { cross, unit } from './vec.js';
+import { dot, cross, unit, clampUnit } from './vec.js';
 
 const BODY = {
   sun: Astronomy.Body.Sun, mercury: Astronomy.Body.Mercury, venus: Astronomy.Body.Venus,
@@ -60,7 +60,7 @@ function spinAxisEcl(key, date) {
   return eqjToEcl([ax.north.x * s, ax.north.y * s, ax.north.z * s]);
 }
 
-const angle = (a, b) => Math.acos(Math.max(-1, Math.min(1, a[0] * b[0] + a[1] * b[1] + a[2] * b[2]))) / DEG;
+const angle = (a, b) => Math.acos(clampUnit(dot(a, b))) / DEG;
 
 /** Axial tilt, deg: the spin axis against the orbit normal r × v (any frame
  *  r and v are in, as long as it is the ecliptic J2000 one). The Sun's is
