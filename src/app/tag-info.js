@@ -838,7 +838,7 @@ export const TAG_INFO = {
   },
   landing: {
     what: 'How a landing is paid for. Airless (the Moon, Mercury, most moons): capture into the orbit before, then a powered descent of that orbit\'s circular speed, ideal. Through an atmosphere (Venus, Earth, Mars, Titan): entry and parachutes, no propulsive delta-v. Lifting off costs the orbit\'s circular speed again.',
-    tex: ['\Delta v_\text{descent} = \sqrt{\mu / r_p}'],
+    tex: ['\\Delta v_\\text{descent} = \\sqrt{\\mu / r_p}'],
     where: 'r_p: the radius of the orbit before (the waypoint\'s altitude); the flight\'s own descent costs more (gravity losses, about 15 % at the Moon)',
     source: 'Curtis, 4th ed., eq. 8.58 (Example 8.10) · docs/physics/journey.md',
   },
@@ -862,7 +862,7 @@ export const TAG_INFO = {
   // staging.js sizeLauncher (rocket.js optimalStaging)
   'journey-stack': {
     what: 'The lightest stack of stages for the journey\'s delta-v and the climb to orbit, each stage sized by optimal staging.',
-    tex: ['\\sum_i c_i \\ln\\frac{c_i\\eta - 1}{c_i\\varepsilon_i\\eta} = \\Delta v', 'n_i = \\frac{c_i\\eta - 1}{c_i\\varepsilon_i\\eta},\\quad m_i = \\frac{n_i - 1}{1 - n_i\\varepsilon_i}\,m_\\text{above}'],
+    tex: ['\\sum_i c_i \\ln\\frac{c_i\\eta - 1}{c_i\\varepsilon_i\\eta} = \\Delta v', 'n_i = \\frac{c_i\\eta - 1}{c_i\\varepsilon_i\\eta},\\quad m_i = \\frac{n_i - 1}{1 - n_i\\varepsilon_i}\\,m_\\text{above}'],
     where: 'c_i = I_sp g₀; ε_i: structural ratio; η: the Lagrange multiplier',
     source: 'Curtis, 4th ed., §13.6, eqs. 13.83–13.86 (Example 13.7) · docs/physics/journey.md#the-rocket-it-needs',
   },
