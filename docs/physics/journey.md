@@ -8,8 +8,16 @@ The journey's delta-v is then turned into a stack of stages.
 
 The code:
 - **`packages/physics/src/transfers.js`:** closed-form transfers and flyby pieces.
-- **`packages/physics/src/journey.js`:** legs, chaining, options and drawing.
-- **`packages/physics/src/journeyFlight.js`:** the kernel's flight.
+- **`packages/physics/src/journey.js`:** the planner's public names, from
+  one file for each job: the bodies (`journeyBodies.js`), one leg
+  (`journeyLeg.js`), the parking orbit's plane over a stay
+  (`journeyPlane.js`), the delta-v ledger (`journeyLedger.js`), the
+  journey solved (`journeySolve.js`), a leg's options (`journeyOptions.js`)
+  and the drawing (`journeyPath.js`).
+- **`packages/physics/src/journeyFlight.js`:** the kernel's flight: the
+  schedule (`journeyPlan.js`), the craft as flown (`journeyCraft.js`), each
+  event flown (`journeyEvents.js`) and the two-body sums they share
+  (`journeyOrbit.js`).
 - **`packages/physics/src/staging.js`:** the rocket.
 - **`packages/physics/src/dvMap.js`:** the delta-v map.
 - **The app side:** `src/app/journey.ts` holds the store,
@@ -160,7 +168,7 @@ so the month's ripple shows. Two days into that week's stay, the departure
 is 1,647 m/s; thirteen days in, 3,240. A day later the cheaper way out
 swings by the Earth 3,700 km up (a 30 m/s margin), and it is 2,611. The
 planner suggests the best day
-(`journey.js phaseOption`):
+(`journeyOptions.js phaseOption`):
 
 - **The search:** every day's best flight time, from the arrival at the
   moon (or the start date) to the planned departure, or a whole turn of
@@ -275,7 +283,7 @@ moon. GO's stop in Jupiter orbit before an Io flyby (What to change) left
 910 min late, missed Io by 17,441 km and needed 5.15 km/s of corrections.
 
 Now, where the stop was reached by a capture, the plan leaves from where
-the craft is (`journey.js parkedContext`, `parkingPlane.js`
+the craft is (`journeyPlane.js parkedContext`, `parkingPlane.js`
 `flownParking` and `parkedAt`):
 - **the capture as the flight flies it:** the hyperbola from the way in,
   in the plane of the way in and the ecliptic's north, into the circular
@@ -290,7 +298,7 @@ the craft is (`journey.js parkedContext`, `parkingPlane.js`
 - **the leg's porkchop** tries a departure every sixth of a turn, since
   where the craft is sets the price.
 
-The flight phases the craft over the stay (`journeyFlight.js`, 'phase'):
+The flight phases the craft over the stay (`journeyEvents.js phase`):
 a turn and a half after the capture, and again half way, it measures how
 far the craft is from the plan's place on the orbit. It then makes a
 tangential burn onto a phasing orbit that gains or loses that angle in
@@ -298,9 +306,9 @@ as many whole turns as the stay allows, and the burn back. At departure it
 takes, within half a turn of the planned time, the point on its own orbit
 that costs least onto the arc to the moon's place at the arrival.
 
-The capture is put where and when the plan has it (`journeyFlight.js`,
-`planFlight` and 'capture'). The aims at a planet are at its B-plane
-point, without its pull, and the trims inside its sphere set the
+The capture is put where and when the plan has it (`journeyPlan.js
+planFlight`, `journeyEvents.js capture`). The aims at a planet are at its
+B-plane point, without its pull, and the trims inside its sphere set the
 periapsis radius alone. The kernel's way in is not the patched conics',
 so the craft reached its periapsis off the plan's place: 112° round at
 200,000 km over Jupiter, 65° at 344,000 km, and out of the plan's plane.
@@ -360,7 +368,7 @@ Figs. 1–2]. Leaving lunar orbit for Mars, arriving on 20 Aug 2027, after a
   m/s of corrections, where the deep-space burn and the broken plane need
   142 and 130.
 
-**The broken plane** (`journey.js brokenPlane`) is the way round it
+**The broken plane** (`journeyLeg.js brokenPlane`) is the way round it
 [5, Sec. I]:
 1. Take the target's place, turned into the departure body's orbit plane
    at its own distance.
@@ -391,9 +399,9 @@ there. At 182.4° (21 days at the Moon), flown, the deep-space burn takes
 **From a craft's own state.** A journey can start from the selected
 craft, where it is: its first leg leaves from the craft's own position
 and velocity, not a body's, and its first burn is the change from the
-craft's velocity onto the leg's arc (`journey.js solveCraftLeg`). To a
+craft's velocity onto the leg's arc (`journeyLeg.js solveCraftLeg`). To a
 body about the same central body (a planet, from a craft round the Sun)
-near 180°, that leg goes through the same search (`journey.js halfTurn`):
+near 180°, that leg goes through the same search (`journeyLeg.js halfTurn`):
 the broken plane, then the deep-space burn from it, taken by the same
 rules. The in-plane reference is the craft's own orbit plane, the plane of
 its position and velocity. A craft where the Earth was two days before,
@@ -422,7 +430,7 @@ The broken plane keeps $B$ on the arc in the departure body's plane, so
 its burn can only turn the plane. Set $B$ free, anywhere about the central
 body and at any time in the flight, and its burn reshapes the transfer as
 well: a deep-space manoeuvre, two Lambert arcs joined by one impulse
-(`journey.js deepSpaceBurn`). $B$ is four numbers: its angle along the
+(`journeyLeg.js deepSpaceBurn`). $B$ is four numbers: its angle along the
 departure body's orbit plane from $\mathbf r_1$, its distance and its
 height off that plane (each over $|\mathbf r_1|$), and the fraction of the
 flight time when it is reached. Nelder-Mead finds the cheapest leg, in
@@ -674,7 +682,7 @@ Here $i$ is the orbit's inclination to the planet's equator of date
 `ZONAL`). A prograde orbit's node goes west and a retrograde one's east.
 400 km over Mars, the node turns about 9° a day, so after a long stay the
 plane may no longer hold the way out. `parkingPlane.js` and
-`journey.js` `planeAt` price that.
+`journeyPlane.js` `planeAt` price that.
 
 - **The rate.** Eq. (4.52) is the rate of the mean orbit. A circular
   orbit started at the capture's radius is not quite that orbit. Its mean
@@ -1622,7 +1630,7 @@ $T_\text{syn} = 1 / \left|1/T_A - 1/T_B\right|$.
 - **Earth to Mars:** 259 days, with Mars 44.3° ahead, every 780 days.
 - **Earth to Venus:** 146 days, with Venus 54° behind, every 584 days.
 
-`journey.js legPhase` gives, for a leg between two bodies about one
+`journeySolve.js legPhase` gives, for a leg between two bodies about one
 central body:
 - the target's real lead on the departure day, from the ephemeris (in
   the ecliptic, prograde);
@@ -1782,7 +1790,7 @@ state a craft can be in, and each line the delta-v between two, in km/s.
 
 ### The reference
 
-`referenceMap()` takes the planner's own body data (`journey.js bodyInfo`,
+`referenceMap()` takes the planner's own body data (`journeyBodies.js bodyInfo`,
 `bodies.js MU_SUN`) and these assumptions, which the map's footnote and
 source tag state:
 - circular, coplanar orbits, at each planet's semi-major axis (the Moon's

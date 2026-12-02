@@ -22,10 +22,10 @@ const DAY_MS = 86400e3;
 // departure is fixed (after a flyby), an orbit change, or a return to the
 // same body. A leg that leaves or reaches a moon via its planet is profiled
 // every day, not every 8: the moon's phase ripples its price over a month
-// (journey.js moonExcess); leaving one, the profile also carries the best day
-// in the stay (journey.js phaseOption). Leaving a planet's orbit after a
+// (transfers.js moonExcess); leaving one, the profile also carries the best day
+// in the stay (journeyOptions.js phaseOption). Leaving a planet's orbit after a
 // capture, each date is priced with the parking orbit's plane as a stay to
-// that date would turn it (journey.js planePricer), every 2 days where the
+// that date would turn it (journeyPlane.js planePricer), every 2 days where the
 // plane comes round in under two months, and the profile carries the day
 // near the planned one its plane holds the way out (journey.js
 // planeOption). Returns { k, fromMs, points: [{ ms, dv, tofDays }], best,
@@ -141,7 +141,7 @@ export function assess(journey, sol, { budget = Infinity, profiles = [] } = {}) 
   }
 
   // Low orbit: a stay in lunar orbit whose eccentricity, raised by the
-  // field's odd degrees (journey.js moonStay), brings the orbit down within
+  // field's odd degrees (journeyPlane.js moonStay), brings the orbit down within
   // the stay (warn), or its mean periapsis within MOON_LOW_KM of the ground
   // (caution). The first such stay.
   for (const L of sol.legs) {

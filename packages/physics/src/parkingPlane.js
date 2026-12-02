@@ -103,7 +103,7 @@ export function flownNodeRate({ mu, j2, jn = null, R, pole, r, v, turns = 10, st
     }
     x = xn; u = un; t += dt;
     // The osculating semi-major axis, averaged over the turns flown from
-    // the first crossing (the mean orbit's, as journeyFlight.js meanOrbit).
+    // the first crossing (the mean orbit's, as journeyCraft.js orbitShape).
     if (crossings.length) { aSum += 1 / (2 / norm(x) - dot(u, u) / mu); aN++; }
     if (crossings.length > turns) break;
   }
