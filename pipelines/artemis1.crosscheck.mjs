@@ -31,12 +31,11 @@ import { makeEnvironment } from '@digital-orrery/physics/environment.js';
 import { tdbSeconds } from '@digital-orrery/physics/timescale.js';
 import { massAfterBurns } from '../validation/artemis1.lib.mjs';
 import { ORION_CRAFT, ORION_ENGINE } from '@digital-orrery/physics/orion.js';
-import { norm } from '@digital-orrery/physics/vec.js';
+import { norm, sub } from '@digital-orrery/physics/vec.js';
 
 dns.setDefaultResultOrder('ipv4first');
 const fx = JSON.parse(fs.readFileSync(new URL('../packages/physics/src/fixtures/artemis1.json', import.meta.url)));
 const row = (s) => ({ ms: Date.parse(s[0]), r: s.slice(1, 4), v: s.slice(4, 7) });
-const sub = (a, b) => [a[0] - b[0], a[1] - b[1], a[2] - b[2]];
 const line = (s) => console.log(`${'='.repeat(72)}\n${s}\n${'='.repeat(72)}`);
 let failures = 0;
 const check = (name, ok) => { console.log(`  ${ok ? 'PASS' : 'FAIL'}  ${name}`); if (!ok) failures++; };

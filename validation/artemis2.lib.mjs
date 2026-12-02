@@ -16,8 +16,7 @@ import { createState, advance } from '@digital-orrery/physics/nbody.js';
 import { solarSystemBodies } from '@digital-orrery/physics/bodies.js';
 import { KERNEL_EPOCH_MS, kernelSeconds, kernelMs } from '@digital-orrery/physics/kernelHost.js';
 import { helioStateEqj } from '@digital-orrery/physics/ephemeris.js';
-import { dot, cross, norm, unit } from '@digital-orrery/physics/vec.js';
-export { dot, cross, norm, unit };
+import { dot, cross, norm, unit, add, sub } from '@digital-orrery/physics/vec.js';
 
 const load = (name) => JSON.parse(fs.readFileSync(new URL(`../packages/physics/src/fixtures/${name}`, import.meta.url)));
 const toRows = (f) => f.states.map((s) => ({
@@ -32,8 +31,6 @@ export const nearRows = toRows(load('artemis2_near.json'));
 
 export const sys = solarSystemBodies({ epochMs: KERNEL_EPOCH_MS });
 export const kt = (ms) => kernelSeconds(new Date(ms));
-export const sub = (a, b) => [a[0] - b[0], a[1] - b[1], a[2] - b[2]];
-export const add = (a, b) => [a[0] + b[0], a[1] + b[1], a[2] + b[2]];
 export const MOON_RADIUS = 1737.4;              // km, IAU mean radius
 const FT = 0.3048;
 

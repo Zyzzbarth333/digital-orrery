@@ -46,8 +46,9 @@ import { ORION_ENGINE } from '@digital-orrery/physics/orion.js';
 import { bodyAxesEqj } from '@digital-orrery/physics/orientation.js';
 import { lambert, propagate } from '@digital-orrery/physics/orbital.js';
 import {
-  rows, fineRows, nearRows, sys, kt, sub, norm, dot, cross, unit, helioOf, geocentric, closest, vnb,
+  rows, fineRows, nearRows, sys, kt, helioOf, geocentric, closest, vnb,
 } from './artemis2.lib.mjs';
+import { sub, norm, dot, cross, unit } from '@digital-orrery/physics/vec.js';
 
 const FT = 0.3048, MI = 1.609344, G0 = 9.80665;
 export const TARGETS = {

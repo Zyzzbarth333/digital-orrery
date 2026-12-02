@@ -18,8 +18,7 @@ import { solarSystemBodies } from '@digital-orrery/physics/bodies.js';
 import { KERNEL_EPOCH_MS, kernelSeconds, aimTo, stepCraft } from '@digital-orrery/physics/kernelHost.js';
 import { makeEnvironment } from '@digital-orrery/physics/environment.js';
 import { helioStateEqj } from '@digital-orrery/physics/ephemeris.js';
-import { dot, cross, norm, unit } from '@digital-orrery/physics/vec.js';
-export { dot, cross, norm, unit };
+import { dot, cross, norm, unit, add, sub } from '@digital-orrery/physics/vec.js';
 
 dns.setDefaultResultOrder('ipv4first');
 const API = 'https://ssd.jpl.nasa.gov/api/horizons.api';
@@ -27,8 +26,6 @@ const CACHE_ROOT = `${process.env.HOME}/.cache/digital-orrery/missions`;
 
 export const sys = solarSystemBodies({ epochMs: KERNEL_EPOCH_MS });
 export const kt = (ms) => kernelSeconds(new Date(ms));
-export const sub = (a, b) => [a[0] - b[0], a[1] - b[1], a[2] - b[2]];
-export const add = (a, b) => [a[0] + b[0], a[1] + b[1], a[2] + b[2]];
 const opts = { bodiesAt: sys.bodiesAt, muSun: sys.muSun, maxSteps: 1e7 };
 
 // Horizons' code for a centre the app knows.
@@ -314,7 +311,7 @@ export function fitSunlightPieces(a, obs, env, pieceDays) {
     const f = (t, r, v, out) => {
       env(t, r, v, out);
       if (ax < 0 || t < t0 || t >= t1) return out;
-      const d = Math.hypot(r[0], r[1], r[2]), R = [r[0] / d, r[1] / d, r[2] / d], N = unit(cross(r, v)), T = cross(N, R), u = [R, T, N][ax], k = P1 * AU * AU / (d * d);
+      const d = norm(r), R = [r[0] / d, r[1] / d, r[2] / d], N = unit(cross(r, v)), T = cross(N, R), u = [R, T, N][ax], k = P1 * AU * AU / (d * d);
       out[0] += k * u[0]; out[1] += k * u[1]; out[2] += k * u[2];
       return out;
     };
