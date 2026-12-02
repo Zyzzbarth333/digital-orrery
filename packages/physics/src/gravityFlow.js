@@ -22,6 +22,7 @@
 // bodies: [{ gm, r: [x, y, z], radius }], km and km^3/s^2; out in km/s^2.
 
 import { lagrangePoints } from './gravityGuides.js';
+import { cross, norm, sub } from './vec.js';
 
 export function fieldAccel(p, bodies, out = [0, 0, 0]) {
   out[0] = 0; out[1] = 0; out[2] = 0;
@@ -64,11 +65,10 @@ export function fallingAccel(p, bodies, f, out = [0, 0, 0]) {
 // exactly those points). P, S: { gm, r, v, radius }.
 export function rotatingFrame(P, S) {
   const gm = P.gm + S.gm, mu = S.gm / gm;
-  const d = [S.r[0] - P.r[0], S.r[1] - P.r[1], S.r[2] - P.r[2]];
-  const sep = Math.hypot(d[0], d[1], d[2]);
-  const vRel = [S.v[0] - P.v[0], S.v[1] - P.v[1], S.v[2] - P.v[2]];
-  const h = [d[1] * vRel[2] - d[2] * vRel[1], d[2] * vRel[0] - d[0] * vRel[2], d[0] * vRel[1] - d[1] * vRel[0]];
-  const hn = Math.hypot(h[0], h[1], h[2]);
+  const d = sub(S.r, P.r);
+  const sep = norm(d);
+  const h = cross(d, sub(S.v, P.v));
+  const hn = norm(h);
   return {
     P, S, gm, mu, sep,
     axis: h.map((c) => c / hn),
