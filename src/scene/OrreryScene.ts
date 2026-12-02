@@ -111,6 +111,7 @@ const EXPOSURE_GAIN = Math.max(1e-3, Number(new URLSearchParams(location.search)
 const AIRLESS: ReadonlySet<BodyKey> = new Set<BodyKey>(['mercury', 'moon', 'pluto',
   ...BODIES.filter((b) => isPlanetMoon(b.key) && b.key !== 'titan').map((b) => b.key)]);
 type Vec3 = [number, number, number];
+const PLUS_Z = new THREE.Vector3(0, 0, 1);
 
 export interface BodyState { r: Vec3; v: Vec3 }
 
@@ -804,12 +805,13 @@ export class OrreryScene {
     this.craftLayer.shade = (r) => this.sunlightAt(r);
     this.journeyLayer = new JourneyLayer(this.scene, this.overlay, () => this.journeyHandlers);
     this.smallBodies = new SmallBodyLayer(this.scene, this.overlay, import.meta.env.BASE_URL);
-    this.guides = new GuideLayer(this.scene, this.overlay, toRender,
-      (date) => toRender(eqjToEcl(bodyAxesEqj('sun', date)[2]) as Vec3, new THREE.Vector3()).normalize());
-    // The Sun's body-fixed (Carrington) axes as a render -> body rotation, for its field lines.
+    // The Sun's pole, and its body-fixed (Carrington) axes as a render ->
+    // body rotation for its field lines (each layer copies them).
+    const sunAxes = [new THREE.Vector3(), new THREE.Vector3(), new THREE.Vector3()], sunToBody = new THREE.Matrix3();
+    this.guides = new GuideLayer(this.scene, this.overlay, toRender, (date) => this.bodyAxesRender('sun', date, sunAxes)[2]);
     this.magnetic = new MagneticLayer(this.scene, this.overlay, import.meta.env.BASE_URL, (date) => {
-      const [X, Y, Z] = (bodyAxesEqj('sun', date) as Vec3[]).map((a) => toRender(eqjToEcl(a) as Vec3, new THREE.Vector3()).normalize());
-      return new THREE.Matrix3().set(X.x, X.y, X.z, Y.x, Y.y, Y.z, Z.x, Z.y, Z.z);
+      const [X, Y, Z] = this.bodyAxesRender('sun', date, sunAxes);
+      return sunToBody.set(X.x, X.y, X.z, Y.x, Y.y, Y.z, Z.x, Z.y, Z.z);
     });
     this.smallBodies.onPick = (pdes) => this.focusOnSmall(pdes);
     this.irregulars = new IrregularMoonLayer(this.scene, this.overlay);
@@ -1773,47 +1775,62 @@ export class OrreryScene {
       if (k === 'earth') u.umbraOcc.value = i;
     }
   }
-  // This frame's casters (updateLighting): each body's map to its unit sphere.
-  private casters = new Map<BodyKey, { A: THREE.Matrix3; k: number }>();
-  private caster: ((k: BodyKey) => { A: THREE.Matrix3; k: number }) | null = null;
+  // Each shadow caster's map to its unit sphere (ELLIPSOID_SHADOW), worked
+  // out the first time a frame (lightFrame, updateLighting) asks for it,
+  // into a Matrix3 kept from frame to frame.
+  private casters = new Map<BodyKey, { A: THREE.Matrix3; k: number; r: [number, number, number]; frame: number }>();
+  private lightFrame = 0;
+  private caster = (k: BodyKey): { A: THREE.Matrix3; k: number } => {
+    let c = this.casters.get(k);
+    if (!c) {
+      // The Earth casts its shadow as if 87 km larger: its air is opaque
+      // that high along the grazing rays (Herald and Sinnott 2014, from
+      // 22,539 crater timings in lunar eclipses).
+      const grow = k === 'earth' ? EARTH_OCCULTING_KM : 0;
+      c = { A: new THREE.Matrix3(), k: 0, r: BODY_BY_KEY[k].radiiKm.map((x) => (x + grow) / UNIT_KM) as [number, number, number], frame: -1 };
+      this.casters.set(k, c);
+    }
+    if (c.frame !== this.lightFrame) {
+      c.k = shadowAxes(this.materials.get(k)!.uniforms.toBody.value as THREE.Matrix3, c.r, c.A);
+      c.frame = this.lightFrame;
+    }
+    return c;
+  };
   private allCasterKeys = BODIES.filter((b) => b.key !== 'sun').map((b) => b.key);
   private extraPick: { key: BodyKey; score: number }[] = [];
 
   // Shadows on a body drawn outside the catalogue (a focused asteroid or
   // irregular moon, bodyMaterial.ts): any body whose shadow reaches it.
   private shadowOn(m: THREE.ShaderMaterial | null, centre: THREE.Vector3, radius: number, sunPos: THREE.Vector3): void {
-    if (!m || !this.caster) return;
+    if (!m) return;
     this.fillOccluders(m, this.pickCasters(centre, radius, this.allCasterKeys, sunPos, this.extraPick, MAX_OCCLUDERS), this.caster);
+  }
+
+  // updateLighting's scratch, kept from frame to frame.
+  private axesNow = [new THREE.Vector3(), new THREE.Vector3(), new THREE.Vector3()];
+  private basis = new THREE.Matrix4();
+  private pole = new THREE.Vector3();
+  private m3 = new THREE.Matrix3();
+  // J2000 equatorial direction -> render frame, for the ring systems.
+  private eqjDirToRender = (v: Vec3): THREE.Vector3 => toRender(eqjToEcl(v) as Vec3, new THREE.Vector3());
+
+  // A body's body-fixed axes now as unit vectors in render coordinates,
+  // into out: the rows of the render -> body-fixed rotation.
+  private bodyAxesRender(key: BodyKey, date: Date, out: THREE.Vector3[]): THREE.Vector3[] {
+    const a = bodyAxesEqj(key, date) as Vec3[];
+    for (let i = 0; i < 3; i++) toRender(eqjToEcl(a[i]) as Vec3, out[i]).normalize();
+    return out;
   }
 
   // Per-body sunlight and shadow casters, and the camera's exposure.
   private updateLighting(sunPos: THREE.Vector3, cam: Vec3, date: Date): void {
-    const basis = new THREE.Matrix4();
+    this.lightFrame++;
     for (const [key, m] of this.materials) {
-      // Body-fixed axes in render coordinates; the rows of the render ->
-      // body-fixed rotation. The mesh turns with them, so its ellipsoid's
-      // axes are the body's.
-      const [X, Y, Z] = (bodyAxesEqj(key, date) as Vec3[]).map((a) => toRender(eqjToEcl(a) as Vec3, new THREE.Vector3()).normalize());
+      // The mesh turns with the body's axes, so its ellipsoid's axes are the body's.
+      const [X, Y, Z] = this.bodyAxesRender(key, date, this.axesNow);
       (m.uniforms.toBody.value as THREE.Matrix3).set(X.x, X.y, X.z, Y.x, Y.y, Y.z, Z.x, Z.y, Z.z);
-      this.meshes.get(key)!.quaternion.setFromRotationMatrix(basis.makeBasis(X, Y, Z));
+      this.meshes.get(key)!.quaternion.setFromRotationMatrix(this.basis.makeBasis(X, Y, Z));
     }
-    // Each shadow caster's map to its unit sphere (ELLIPSOID_SHADOW).
-    const casters = this.casters;
-    casters.clear();
-    const caster = (k: BodyKey) => {
-      let c = casters.get(k);
-      if (!c) {
-        const A = new THREE.Matrix3();
-        // The Earth casts its shadow as if 87 km larger: its air is opaque
-        // that high along the grazing rays (Herald and Sinnott 2014, from
-        // 22,539 crater timings in lunar eclipses).
-        const grow = k === 'earth' ? EARTH_OCCULTING_KM : 0;
-        const r = BODY_BY_KEY[k].radiiKm.map((x) => (x + grow) / UNIT_KM) as [number, number, number];
-        c = { A, k: shadowAxes(this.materials.get(k)!.uniforms.toBody.value as THREE.Matrix3, r, A) };
-        casters.set(k, c);
-      }
-      return c;
-    };
     for (const [key, m] of this.materials) {
       (m.uniforms.bodyCentre.value as THREE.Vector3).copy(this.meshes.get(key)!.position);
       const entry = this.manifest?.bodies[key];
@@ -1829,9 +1846,8 @@ export class OrreryScene {
       u.irradiance.value = 1 / (dAu * dAu);
       (u.sunPos.value as THREE.Vector3).copy(sunPos);
       u.sunRadius.value = SUN_RADIUS_KM / UNIT_KM;
-      this.fillOccluders(m, this.pickOccluders(key, sunPos), caster);
+      this.fillOccluders(m, this.pickOccluders(key, sunPos), this.caster);
     }
-    this.caster = caster;
     // Meter for sunlight where the camera is (no closer than 0.2 AU, so the
     // view from beside the Sun is not exposed for its photosphere).
     const dCamAu = Math.max(0.2, Math.hypot(cam[0], cam[1], cam[2]) / AU_KM);
@@ -1877,17 +1893,17 @@ export class OrreryScene {
 
     if (this.rings) {
       const sat = this.materials.get('saturn')!;
-      const pole = new THREE.Vector3(0, 0, 1).applyMatrix3((sat.uniforms.toBody.value as THREE.Matrix3).clone().transpose());
+      const pole = this.pole.set(0, 0, 1).applyMatrix3(this.m3.copy(sat.uniforms.toBody.value as THREE.Matrix3).transpose());
       const p = this.meshes.get('saturn')!.position;
       this.rings.position.copy(p);
-      this.rings.quaternion.setFromUnitVectors(new THREE.Vector3(0, 0, 1), pole.normalize());
+      this.rings.quaternion.setFromUnitVectors(PLUS_Z, pole.normalize());
       const u = (this.rings.material as THREE.ShaderMaterial).uniforms;
       (u.normal.value as THREE.Vector3).copy(pole);
       u.irradiance.value = sat.uniforms.irradiance.value;
       (u.sunPos.value as THREE.Vector3).copy(sunPos);
       u.sunRadius.value = SUN_RADIUS_KM / UNIT_KM;
       (u.planetPos.value as THREE.Vector3).copy(p);
-      const c = caster('saturn');
+      const c = this.caster('saturn');
       (u.planetAxes.value as THREE.Matrix3).copy(c.A);
       u.planetK.value = c.k;
       this.ringCasters('saturn', sunPos).forEach((v, i) => (u.ringOcc.value as THREE.Vector4[])[i].copy(v));
@@ -1900,10 +1916,10 @@ export class OrreryScene {
         r.update({
           planetPos: this.meshes.get(r.key)!.position,
           poleEqj: bodyAxesEqj(r.key, date)[2] as Vec3,
-          toRender: (v) => toRender(eqjToEcl(v) as Vec3, new THREE.Vector3()),
+          toRender: this.eqjDirToRender,
           sunPos, sunRadius: SUN_RADIUS_KM / UNIT_KM,
           irradiance: this.materials.get(r.key)!.uniforms.irradiance.value as number,
-          caster: caster(r.key), jd, moons: this.ringCasters(r.key, sunPos),
+          caster: this.caster(r.key), jd, moons: this.ringCasters(r.key, sunPos),
           pxAngle: (2 * Math.tan((this.camera.fov * Math.PI) / 360)) / Math.max(1, this.renderer.domElement.height),
         });
       }
