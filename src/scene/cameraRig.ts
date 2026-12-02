@@ -52,7 +52,7 @@ const easeOut = (x: number) => 1 - (1 - x) ** 3;
 
 // The optimal path between views (u0 = 0, w0) and (u1, w1): returns S and
 // the view (fraction of u1 travelled, w) at arc length s.
-function zoomPath(u1: number, w0: number, w1: number, rho = RHO): { S: number; at: (s: number) => [number, number] } {
+export function zoomPath(u1: number, w0: number, w1: number, rho = RHO): { S: number; at: (s: number) => [number, number] } {
   const r2 = rho * rho, r4 = r2 * r2;
   if (u1 < 1e-9 * Math.max(w0, w1)) {
     const S = Math.abs(Math.log(w1 / w0)) / rho;
