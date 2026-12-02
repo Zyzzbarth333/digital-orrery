@@ -185,6 +185,20 @@ export function planetFrame(frame, d) {
   return [X, Y, [cd * ca, cd * sa, sd]];
 }
 
+// A field given in a body-fixed frame, at offset (x, y, z) from the body
+// in J2000: the offset turned into the frame (M's rows are its axes in
+// J2000), the field's acceleration there, and that turned back and added
+// to out. ef and g are the caller's scratch.
+function addBodyFixed(M, x, y, z, field, ef, g, out) {
+  ef[0] = M[0][0] * x + M[0][1] * y + M[0][2] * z;
+  ef[1] = M[1][0] * x + M[1][1] * y + M[1][2] * z;
+  ef[2] = M[2][0] * x + M[2][1] * y + M[2][2] * z;
+  field.accel(ef, g);
+  out[0] += M[0][0] * g[0] + M[1][0] * g[1] + M[2][0] * g[2];
+  out[1] += M[0][1] * g[0] + M[1][1] * g[1] + M[2][1] * g[2];
+  out[2] += M[0][2] * g[0] + M[1][2] * g[1] + M[2][2] * g[2];
+}
+
 // craft: { mass (kg), area (m^2, facing the Sun), cr (1 absorbing to 2
 // mirror; 1.3 typical), shadowBodies (keys; default Earth and Moon),
 // massAt(t) (optional: the mass at time t, as a burn sheds propellant),
@@ -248,13 +262,7 @@ export function makeEnvironment(sys, craft = {}) {
       const x = r[0] - (earth ? earth.r[0] : 0), y = r[1] - (earth ? earth.r[1] : 0), z = r[2] - (earth ? earth.r[2] : 0);
       if (x * x + y * y + z * z > rMax2) return;
       const M = fixed(t);
-      ef[0] = M[0][0] * x + M[0][1] * y + M[0][2] * z;
-      ef[1] = M[1][0] * x + M[1][1] * y + M[1][2] * z;
-      ef[2] = M[2][0] * x + M[2][1] * y + M[2][2] * z;
-      field.accel(ef, g);
-      out[0] += M[0][0] * g[0] + M[1][0] * g[1] + M[2][0] * g[2];
-      out[1] += M[0][1] * g[0] + M[1][1] * g[1] + M[2][1] * g[2];
-      out[2] += M[0][2] * g[0] + M[1][2] * g[1] + M[2][2] * g[2];
+      addBodyFixed(M, x, y, z, field, ef, g, out);
     });
   }
   // The solid Earth tide raised by the Moon and the Sun, within the field's
@@ -283,13 +291,7 @@ export function makeEnvironment(sys, craft = {}) {
         for (let n = 2; n <= 3; n++) for (let m = 0; m <= n; m++) tide.set(n, m, d.C[n][m], d.S[n][m]);
         tSet = t;
       }
-      ef[0] = M[0][0] * x + M[0][1] * y + M[0][2] * z;
-      ef[1] = M[1][0] * x + M[1][1] * y + M[1][2] * z;
-      ef[2] = M[2][0] * x + M[2][1] * y + M[2][2] * z;
-      tide.accel(ef, g);
-      out[0] += M[0][0] * g[0] + M[1][0] * g[1] + M[2][0] * g[2];
-      out[1] += M[0][1] * g[0] + M[1][1] * g[1] + M[2][1] * g[2];
-      out[2] += M[0][2] * g[0] + M[1][2] * g[1] + M[2][2] * g[2];
+      addBodyFixed(M, x, y, z, tide, ef, g, out);
     });
   }
 
@@ -352,13 +354,7 @@ export function makeEnvironment(sys, craft = {}) {
       const x = r[0] - moon.r[0], y = r[1] - moon.r[1], z = r[2] - moon.r[2];
       if (x * x + y * y + z * z > rMax2) return;
       const M = paAt(t);
-      pf[0] = M[0][0] * x + M[0][1] * y + M[0][2] * z;
-      pf[1] = M[1][0] * x + M[1][1] * y + M[1][2] * z;
-      pf[2] = M[2][0] * x + M[2][1] * y + M[2][2] * z;
-      field.accel(pf, g);
-      out[0] += M[0][0] * g[0] + M[1][0] * g[1] + M[2][0] * g[2];
-      out[1] += M[0][1] * g[0] + M[1][1] * g[1] + M[2][1] * g[2];
-      out[2] += M[0][2] * g[0] + M[1][2] * g[1] + M[2][2] * g[2];
+      addBodyFixed(M, x, y, z, field, pf, g, out);
     });
   }
 
@@ -380,13 +376,7 @@ export function makeEnvironment(sys, craft = {}) {
       const x = r[0] - b.r[0], y = r[1] - b.r[1], z = r[2] - b.r[2];
       if (x * x + y * y + z * z > rMax2) return;
       const M = planetFrame(frame, (tt0 + t) / 86400);
-      pf[0] = M[0][0] * x + M[0][1] * y + M[0][2] * z;
-      pf[1] = M[1][0] * x + M[1][1] * y + M[1][2] * z;
-      pf[2] = M[2][0] * x + M[2][1] * y + M[2][2] * z;
-      field.accel(pf, g);
-      out[0] += M[0][0] * g[0] + M[1][0] * g[1] + M[2][0] * g[2];
-      out[1] += M[0][1] * g[0] + M[1][1] * g[1] + M[2][1] * g[2];
-      out[2] += M[0][2] * g[0] + M[1][2] * g[1] + M[2][2] * g[2];
+      addBodyFixed(M, x, y, z, field, pf, g, out);
     });
   }
 
