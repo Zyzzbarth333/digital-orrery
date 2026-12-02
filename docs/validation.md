@@ -597,7 +597,7 @@ On 17 November 2026 the kernel moved from integrating about the Sun, with
 an indirect term for the Sun's acceleration, to integrating about the SSB
 with DE442's Sun as a moving body
 ([kernel](physics/nbody-kernel.md#about-the-solar-system-barycentre)). The
-whole of `npm test` ran before (main at 0ccd10e) and after. Everything
+whole of `npm test` ran before (main at c34d139) and after. Everything
 passed both times, and these are every number that moved:
 
 | Check | About the Sun | About the SSB | Why |
@@ -623,7 +623,7 @@ On 18 November 2026 Cowell's integrator became Dormand-Prince 5(4) with
 error control, in place of Yoshida's fixed fraction of the dynamical time,
 and Encke's steps began placing the other bodies once a step
 ([kernel](physics/nbody-kernel.md#integrators)). The whole of `npm test` ran
-on main (6cb00fa) and after. Everything passed both times. The numbers that
+on main (4e50c21) and after. Everything passed both times. The numbers that
 moved, besides the kernel's own checks above:
 
 | Check | Before | After | Why |

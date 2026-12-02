@@ -72,8 +72,8 @@ will struggle; this finds out.
    timing each, so you know what success looks like and that every start
    link works on this build. Keep the browser console open (F12) during it:
    it should show no errors. A build that throws is not ready to test with
-   people: main at 157108b, for example, threw `unit is not defined` on
-   every frame, fixed in #60; main at 1c7c75c runs clean.
+   people: main at 1a28dae, for example, threw `unit is not defined` on
+   every frame, fixed in #60; main at c502a8e runs clean.
 
 **Each session**
 

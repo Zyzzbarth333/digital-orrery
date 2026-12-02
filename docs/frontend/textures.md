@@ -345,7 +345,7 @@ Hipparcos and Tycho Catalogues*, ESA SP-1200, via NASA HEASARC; ESA makes the
 catalogue freely available with this acknowledgement.
 
 An earlier stopgap split the SVS combined star map into points and
-background on the machine (commit 4a660fe); it is replaced by these.
+background on the machine (commit e3dab33); it is replaced by these.
 
 ## Loading
 
