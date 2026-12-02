@@ -29,6 +29,7 @@
 // model now shows, are left out; the axes stay.
 
 import * as THREE from 'three';
+import { toRender } from './units';
 import { CraftModels, type CraftModelSpec, type ModelLight, type ModelPose } from './craftModels';
 import { orbitTrailMaterial, reachOf } from './orbitTrail';
 import { conicAround } from './craftPaths';
@@ -92,8 +93,6 @@ function attitudeSvg(): SVGSVGElement {
   return svg;
 }
 
-// Ecliptic km -> render units (x, z, -y) / unit.
-const toRender = (a: number[], unitKm: number, out: THREE.Vector3) => out.set(a[0] / unitKm, a[2] / unitKm, -a[1] / unitKm);
 
 function lineOf(colour: number, opacity: number): THREE.Line {
   const g = new THREE.BufferGeometry();
@@ -219,9 +218,9 @@ export class CraftLayer {
         setPoints(d.flown, v.flown.pointsEcl, unitKm);
         this.scene.add(d.flown);
       }
-      if (v.flown && d.flown) toRender([v.flown.originEcl[0] - cam[0], v.flown.originEcl[1] - cam[1], v.flown.originEcl[2] - cam[2]], unitKm, d.flown.position);
+      if (v.flown && d.flown) toRender([v.flown.originEcl[0] - cam[0], v.flown.originEcl[1] - cam[1], v.flown.originEcl[2] - cam[2]], d.flown.position, unitKm);
       const p = [v.primaryEcl[0] - cam[0], v.primaryEcl[1] - cam[1], v.primaryEcl[2] - cam[2]];
-      toRender(p, unitKm, d.conic.position);
+      toRender(p, d.conic.position, unitKm);
       d.trail.position.copy(d.conic.position);
       this.placeClose(v, d, cam, unitKm);
       (d.marker.querySelector('.name') as HTMLElement).textContent = v.name;
@@ -262,7 +261,7 @@ export class CraftLayer {
     d.near.visible = !!c;
     d.nearTrail.visible = !!c && c.back.length > 1;
     if (!c) return;
-    toRender(rel, unitKm, d.near.position);
+    toRender(rel, d.near.position, unitKm);
     d.nearTrail.position.copy(d.near.position);
     setLocal(d.near, c.ahead, unitKm);
     if (c.back.length > 1) setLocal(d.nearTrail, c.back, unitKm);
@@ -284,7 +283,7 @@ export class CraftLayer {
       // Shown when in front of the camera, by its view-space depth: a craft
       // followed from under a kilometre is nearer than the scene's near
       // plane, where the projected depth alone would hide it.
-      const p = toRender([v.rEcl[0] - cam[0], v.rEcl[1] - cam[1], v.rEcl[2] - cam[2]], unitKm, this.tmp);
+      const p = toRender([v.rEcl[0] - cam[0], v.rEcl[1] - cam[1], v.rEcl[2] - cam[2]], this.tmp, unitKm);
       const ahead = this.tmp2.copy(p).applyMatrix4(camera.matrixWorldInverse).z < 0;
       const ndc = p.project(camera);
       if (!ahead || ndc.z > 1) { d.marker.style.display = 'none'; if (d.att) d.att.style.display = 'none'; continue; }
@@ -307,11 +306,11 @@ export class CraftLayer {
     if (!d.att) { d.att = attitudeSvg(); this.overlay.insertBefore(d.att, d.marker); }
     const A = v.attitude!, fov = (camera as THREE.PerspectiveCamera).fov ?? 45;
     const f = h / (2 * Math.tan((fov * Math.PI) / 360)), eps = dist * 1e-3, k = 1 / (1e-3 * f);
-    const p0 = toRender(rel, unitKm, this.tmp).project(camera).clone();
+    const p0 = toRender(rel, this.tmp, unitKm).project(camera).clone();
     const look = [rel[0] / dist, rel[1] / dist, rel[2] / dist];
     // Screen offset (px per unit length on screen) and depth of a direction.
     const screen = (a: V3): { x: number; y: number; away: boolean } => {
-      const q = toRender([rel[0] + a[0] * eps, rel[1] + a[1] * eps, rel[2] + a[2] * eps], unitKm, this.tmp).project(camera);
+      const q = toRender([rel[0] + a[0] * eps, rel[1] + a[1] * eps, rel[2] + a[2] * eps], this.tmp, unitKm).project(camera);
       return { x: ((q.x - p0.x) / 2) * w * k, y: (-(q.y - p0.y) / 2) * h * k, away: a[0] * look[0] + a[1] * look[1] + a[2] * look[2] > 0 };
     };
     const [X, Y, Z] = A.axes.map(screen);

@@ -21,6 +21,8 @@ import { eqjToEcl, ttSeconds } from '@digital-orrery/physics/ephemeris.js';
 import { IRREGULAR_DATA as RAW, IRREGULAR_KEYS, IRREGULARS_OF, irregularPositionEqjAtTt, irregularStateEqjAtTt, irregularSource } from '@digital-orrery/physics/irregularMoons.js';
 import { moonTablesVersionOf, wantIrregularTables } from '@digital-orrery/physics/moonTables.js';
 import { makeBodyMaterial } from './bodyMaterial';
+import { toRender, UNIT_KM } from './units';
+import { AU_KM, SUN_RADIUS_KM } from '@digital-orrery/physics/constants.js';
 
 type Vec3 = [number, number, number];
 export type IrregularPlanet = 'jupiter' | 'saturn' | 'neptune';
@@ -39,7 +41,6 @@ const IRREGULAR_DATA = RAW as unknown as Record<string, Omit<IrregularMoon, 'key
 export const IRREGULAR_MOONS: IrregularMoon[] = IRREGULAR_KEYS.map((key: string) => ({ key, ...IRREGULAR_DATA[key] }));
 export const irregularMoon = (key: string): IrregularMoon | undefined => (IRREGULAR_DATA[key] ? { key, ...IRREGULAR_DATA[key] } : undefined);
 
-const UNIT_KM = 1000, AU_KM = 149597870.7, SUN_RADIUS_KM = 695700;
 // Points are drawn for a system within this of the camera, orbit lines
 // within LINE_RANGE_KM, labels within LABEL_RANGE_KM of the moon.
 const POINT_RANGE_KM = 3 * AU_KM, LINE_RANGE_KM = 1.0 * AU_KM, LABEL_RANGE_KM = 4e7;
@@ -325,7 +326,7 @@ export class IrregularMoonLayer {
     if (!key || !rel) { this.focusMesh.visible = false; return; }
     const m = IRREGULAR_DATA[key];
     this.focusMesh.visible = true;
-    this.focusMesh.position.set(rel[0] / UNIT_KM, rel[2] / UNIT_KM, -rel[1] / UNIT_KM);
+    toRender(rel, this.focusMesh.position);
     if (!m.axesKm) {
       this.focusMesh.quaternion.identity();
       this.focusMesh.scale.setScalar(m.radiusKm / UNIT_KM);
@@ -374,7 +375,7 @@ export class IrregularMoonLayer {
       el.classList.toggle('focused', focused);
       const d = rel ? Math.hypot(rel[0], rel[1], rel[2]) : Infinity;
       if (!rel || (!focused && d > LABEL_RANGE_KM)) { el.style.display = 'none'; continue; }
-      const ndc = this.tmp.set(rel[0] / UNIT_KM, rel[2] / UNIT_KM, -rel[1] / UNIT_KM).project(camera);
+      const ndc = toRender(rel, this.tmp).project(camera);
       if (ndc.z > 1 || ndc.z < -1) { el.style.display = 'none'; continue; }
       const x = Math.round(((ndc.x + 1) / 2) * w * px) / px, y = Math.round(((1 - ndc.y) / 2) * h * px) / px;
       if (!focused && placed.some(([qx, qy]) => Math.abs(qx - x) < 40 && Math.abs(qy - y) < 12)) { el.style.display = 'none'; continue; }

@@ -30,6 +30,9 @@
 import * as THREE from 'three';
 import { BODY_BY_KEY, type BodyKey } from './catalogue';
 import { getBuffer, getJson } from '../browser/fetchData.js';
+import { UNIT_KM } from './units';
+import { norm } from '@digital-orrery/physics/vec.js';
+import { AU_KM, SUN_RADIUS_KM } from '@digital-orrery/physics/constants.js';
 
 export type MagneticKey = 'magnetic' | 'aurora' | 'belts';
 type Mag = typeof import('@digital-orrery/physics/magnetic.js');
@@ -43,9 +46,7 @@ type Ovation = ReturnType<typeof import('@digital-orrery/physics/ovation.js')['p
 type Model = NonNullable<ReturnType<Mag['magneticModel']>>;
 type V3 = [number, number, number];
 
-const UNIT_KM = 1000;
 const DEG_R = Math.PI / 180;
-const SUN_KM = 695700;
 const BODIES: BodyKey[] = ['mercury', 'earth', 'jupiter', 'saturn', 'uranus', 'neptune', 'ganymede'];
 const BUDGET_MS = 3;                       // tracing per frame
 // Seed latitudes (magnetic, toward the end field lines leave) per body.
@@ -443,7 +444,7 @@ export class MagneticLayer {
           L.next = 0; L.pos = []; L.str = []; L.index = []; L.bnc = []; L.built = false;
         }
       }
-      if (k === 'earth' || k === 'jupiter' || k === 'saturn') this.boundary(k, L, g, sunB, sunPos ? (mesh.position.distanceTo(sunPos) * UNIT_KM) / 149597870.7 : 1, (mesh.position.length() * UNIT_KM) / L.model.a, f);
+      if (k === 'earth' || k === 'jupiter' || k === 'saturn') this.boundary(k, L, g, sunB, sunPos ? (mesh.position.distanceTo(sunPos) * UNIT_KM) / AU_KM : 1, (mesh.position.length() * UNIT_KM) / L.model.a, f);
 
       // Field lines, traced a few at a time.
       if (this.on.magnetic) {
@@ -682,7 +683,7 @@ export class MagneticLayer {
     // The field's top at the surface, for the shading's scale.
     const b: V3 = [0, 0, 0];
     let bRef = 0;
-    for (const s of seeds) bRef = Math.max(bRef, Math.hypot(...model.field(s.p[0], s.p[1], s.p[2], b)));
+    for (const s of seeds) bRef = Math.max(bRef, norm(model.field(s.p[0], s.p[1], s.p[2], b)));
     const L: BodyLines = { model, lineModel: model, lineSun: null, built: false, surface, seeds, next: 0, pos: [], str: [], index: [], bnc: [], bRef, mesh: null, axis: null, range: [Infinity, 0] };
     this.lines.set(k, L);
     return L;
@@ -724,7 +725,7 @@ export class MagneticLayer {
     L.mesh.renderOrder = 3;
     g.add(L.mesh);
     // The dipole axis through its centre, 1.6 a each way.
-    const centre = L.model.dipole.centre as number[], m = L.model.dipole.m as number[], M = Math.hypot(...m), u = m.map((x: number) => x / M);
+    const centre = L.model.dipole.centre as number[], m = L.model.dipole.m as number[], M = norm(m), u = m.map((x: number) => x / M);
     const ag = new THREE.BufferGeometry();
     ag.setAttribute('position', new THREE.Float32BufferAttribute([...centre.map((c: number, i: number) => c - 1.6 * u[i]), ...centre, ...centre, ...centre.map((c: number, i: number) => c + 1.6 * u[i])], 3));
     ag.setAttribute('strength', new THREE.Float32BufferAttribute([0.35, 0.35, 0.95, 0.95], 1));
@@ -990,7 +991,7 @@ export class MagneticLayer {
     const at = (h: 'north' | 'south', L: number): V3 | null => {
       const f = (((L % 360) + 360) % 360) / 5, i = Math.floor(f), u = f - i, a = tbl[h][i % 72], b = tbl[h][(i + 1) % 72];
       if (!a || !b) return a ?? b;
-      const p: V3 = [a[0] + u * (b[0] - a[0]), a[1] + u * (b[1] - a[1]), a[2] + u * (b[2] - a[2])], r = Math.hypot(...p);
+      const p: V3 = [a[0] + u * (b[0] - a[0]), a[1] + u * (b[1] - a[1]), a[2] + u * (b[2] - a[2])], r = norm(p);
       return [(p[0] / r) * 1.006, (p[1] / r) * 1.006, (p[2] / r) * 1.006];
     };
     const bright = moon === 'io' ? 1.6 : moon === 'enceladus' ? 0.6 : 1, tail = moon === 'io' ? 60 : 20;
@@ -1107,10 +1108,10 @@ export class MagneticLayer {
   // ---- labels ----
 
   private poleTag(k: BodyKey, L: BodyLines, g: THREE.Group, camera: THREE.PerspectiveCamera, width: number, height: number): void {
-    const { centre, m, tilt } = L.model.dipole, M = Math.hypot(...m);
+    const { centre, m, tilt } = L.model.dipole, M = norm(m);
     const end = this.v.set(centre[0] + (1.6 * m[0]) / M, centre[1] + (1.6 * m[1]) / M, centre[2] + (1.6 * m[2]) / M).applyMatrix4(g.matrix);
     const s = this.screen(end, camera, width, height);
-    if (s) this.tag(s, `B ${tilt.toFixed(1)}°`, 'guide-tag mag-pole', `${BODY_BY_KEY[k].name}'s dipole (${L.model.name}): tilted ${tilt.toFixed(2)}° from the spin axis, its centre ${Math.round(Math.hypot(...centre) * L.model.a).toLocaleString('en-AU')} km from the planet's; field lines leave the surface at this end`);
+    if (s) this.tag(s, `B ${tilt.toFixed(1)}°`, 'guide-tag mag-pole', `${BODY_BY_KEY[k].name}'s dipole (${L.model.name}): tilted ${tilt.toFixed(2)}° from the spin axis, its centre ${Math.round(norm(centre) * L.model.a).toLocaleString('en-AU')} km from the planet's; field lines leave the surface at this end`);
   }
 
   private kpTag(g: THREE.Group, sunB: THREE.Vector3, L: BodyLines, camera: THREE.PerspectiveCamera, width: number, height: number): void {
@@ -1160,7 +1161,7 @@ export class MagneticLayer {
     ticks.append(lo, hi);
     const unit = document.createElement('p'); unit.className = 'field-unit';
     unit.textContent = L.mesh
-      ? `|B| on the surface ${fmtGauss(L.range[0])} to ${fmtGauss(L.range[1])}; dipole ${(d.moment / 1e5).toPrecision(4)} G R³, tilt ${d.tilt.toFixed(2)}°, centre ${Math.round(Math.hypot(...d.centre) * L.model.a).toLocaleString('en-AU')} km off`
+      ? `|B| on the surface ${fmtGauss(L.range[0])} to ${fmtGauss(L.range[1])}; dipole ${(d.moment / 1e5).toPrecision(4)} G R³, tilt ${d.tilt.toFixed(2)}°, centre ${Math.round(norm(d.centre) * L.model.a).toLocaleString('en-AU')} km off`
       : 'tracing field lines…';
     const src = document.createElement('p'); src.className = 'field-source';
     src.textContent = `${L.lineModel.source}. ${EXTERNAL[k] ?? 'Internal field only: no magnetopause.'}`;
@@ -1204,7 +1205,7 @@ export class MagneticLayer {
       const N = 300, golden = Math.PI * (3 - Math.sqrt(5)), b: V3 = [0, 0, 0];
       const seeds: V3[] = [];
       for (let i = 0; i < N; i++) { const z = 1 - (2 * (i + 0.5)) / N, r = Math.sqrt(1 - z * z), ph = golden * i; seeds.push([r * Math.cos(ph) * 1.0005, r * Math.sin(ph) * 1.0005, z * 1.0005]); }
-      S.bRef = Math.max(...seeds.map((p) => Math.hypot(...field(p[0], p[1], p[2], b))));
+      S.bRef = Math.max(...seeds.map((p) => norm(field(p[0], p[1], p[2], b))));
       S.jobs = seeds.map((p) => () => {
         const t = this.mag!.traceLine(model, p, { eq: 1, pol: 1 }, { rMax: 3.5, maxSteps: 2000 });
         if (t.strength.length < 3) return;
@@ -1234,7 +1235,7 @@ export class MagneticLayer {
     while (S.jobs.length && spare() > 0) S.jobs.shift()!();
     // The Sun's axes, refreshed every simulated minute.
     if (!(Math.abs(f.date.getTime() - S.axesAt) < 60e3)) { S.m.copy(this.sunAxes(f.date)).transpose(); S.axesAt = f.date.getTime(); }
-    const e = S.m.elements, sc = SUN_KM / UNIT_KM;
+    const e = S.m.elements, sc = SUN_RADIUS_KM / UNIT_KM;
     S.group.matrix.set(e[0] * sc, e[3] * sc, e[6] * sc, mesh.position.x, e[1] * sc, e[4] * sc, e[7] * sc, mesh.position.y, e[2] * sc, e[5] * sc, e[8] * sc, mesh.position.z, 0, 0, 0, 1);
     S.group.matrixWorldNeedsUpdate = true;
   }
@@ -1245,9 +1246,9 @@ export class MagneticLayer {
   // frame), and 12 spiral field lines in the Sun's equator coloured by
   // their polarity (amber outward, blue inward).
   private currentSheet(grid: ReturnType<SunMod['sourceSurfaceGrid']>): { group: THREE.Group; tilt: { north: number; south: number } } {
-    const sf = this.sf!, D = Math.PI / 180, Rs = sf.SOURCE_SURFACE, rOut = (6 * sf.AU_KM) / sf.SUN_RADIUS_KM;
+    const sf = this.sf!, D = Math.PI / 180, Rs = sf.SOURCE_SURFACE, rOut = (6 * AU_KM) / SUN_RADIUS_KM;
     const segs = sf.neutralSegments(grid), tilt = sf.sheetTilt(segs);
-    const rs: number[] = [Rs * 2]; for (let au = 0.5; au <= 6 + 1e-9; au += 0.5) rs.push((au * sf.AU_KM) / sf.SUN_RADIUS_KM);
+    const rs: number[] = [Rs * 2]; for (let au = 0.5; au <= 6 + 1e-9; au += 0.5) rs.push((au * AU_KM) / SUN_RADIUS_KM);
     const P = (lat: number, lon: number, r: number): V3 => { const ph = sf.spiralLongitude(lon * D, r), c = Math.cos(lat * D); return [r * c * Math.cos(ph), r * c * Math.sin(ph), r * Math.sin(lat * D)]; };
     const pos: number[] = [], idx: number[] = [];
     for (const [a, b] of segs) for (const r of rs) { const k = pos.length / 3; pos.push(...P(a[0], a[1], r), ...P(b[0], b[1], r)); idx.push(k, k + 1); }
@@ -1383,7 +1384,7 @@ function rotZ(q: V3, lon: number): V3 {
 const ROWS = 7;
 function between(a: V3 | null, b: V3 | null, t: number): V3 | null {
   if (!a || !b) return a ?? b;
-  const m: V3 = [a[0] + t * (b[0] - a[0]), a[1] + t * (b[1] - a[1]), a[2] + t * (b[2] - a[2])], n = Math.hypot(...m) || 1;
-  const r = Math.hypot(...a) * (1 - t) + Math.hypot(...b) * t;
+  const m: V3 = [a[0] + t * (b[0] - a[0]), a[1] + t * (b[1] - a[1]), a[2] + t * (b[2] - a[2])], n = norm(m) || 1;
+  const r = norm(a) * (1 - t) + norm(b) * t;
   return [(m[0] / n) * r, (m[1] / n) * r, (m[2] / n) * r];
 }

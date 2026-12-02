@@ -66,8 +66,10 @@ import { CameraRig, HOME, type Anchor } from './cameraRig';
 import { HdrPipeline } from './post';
 import { makeCorona, makeSunMaterial, SunGlare, visibleFraction } from './sun';
 import { RenderScale } from './renderScale';
+import { UNIT_KM, toRender } from './units';
+import { add, clampUnit, cross, dot, norm, sub } from '@digital-orrery/physics/vec.js';
+import { AU_KM, SUN_RADIUS_KM } from '@digital-orrery/physics/constants.js';
 
-const UNIT_KM = 1000;                 // one render unit = 1000 km
 // A landing site is framed from this far, this high above its horizon
 // (rad), with the Sun to one side (focusOnSite); the camera keeps at
 // least SITE_EL_MIN above it while turned about it.
@@ -85,8 +87,6 @@ const ORBIT_SAMPLES = 360;
 // close. This window, 0.5 % of a period either side in 256 steps, keeps the
 // chords' bow near a kilometre at 1 au.
 const NEAR_HALF = 0.005, NEAR_SAMPLES = 256;
-const AU_KM = 149597870.7;
-const SUN_RADIUS_KM = 695700;
 
 // Exposure for sunlight at 1 AU (sets the overall look; scaled by d^2), and
 // the tone curve (docs/frontend/lighting.md#exposure-and-tone-mapping).
@@ -115,19 +115,10 @@ const PLUS_Z = new THREE.Vector3(0, 0, 1);
 
 export interface BodyState { r: Vec3; v: Vec3 }
 
-// Ecliptic km vector -> three.js render units.
-function toRender(a: Vec3, out: THREE.Vector3): THREE.Vector3 {
-  return out.set(a[0] / UNIT_KM, a[2] / UNIT_KM, -a[1] / UNIT_KM);
-}
-
-function sub(a: Vec3, b: Vec3): Vec3 {
-  return [a[0] - b[0], a[1] - b[1], a[2] - b[2]];
-}
-
 // The unit vector a fraction t of the way from unit a to unit b, on the
 // great circle between them.
 function slerp(a: Vec3, b: Vec3, t: number): Vec3 {
-  const c = Math.max(-1, Math.min(1, a[0] * b[0] + a[1] * b[1] + a[2] * b[2]));
+  const c = clampUnit(dot(a, b));
   const w = Math.acos(c);
   if (w < 1e-6 || Math.PI - w < 1e-6) return t < 0.5 ? a : b;   // the same, or no one great circle
   const s = Math.sin(w), ka = Math.sin((1 - t) * w) / s, kb = Math.sin(t * w) / s;
@@ -159,7 +150,7 @@ const MOON_LINE_DAYS = Object.fromEntries([...SYSTEMS].map((p) =>
 
 function addEcl(base: BodyState, rel: { r: number[]; v: number[] }): BodyState {
   const r = eqjToEcl(rel.r), v = eqjToEcl(rel.v);
-  return { r: [base.r[0] + r[0], base.r[1] + r[1], base.r[2] + r[2]], v: [base.v[0] + v[0], base.v[1] + v[1], base.v[2] + v[2]] };
+  return { r: add(base.r, r), v: add(base.v, v) };
 }
 
 // A planet (at its centre), its moons and its system's barycentre,
@@ -260,7 +251,7 @@ function disposeTree(root: THREE.Object3D): void {
 // point r (heliocentric ecliptic km): toward the Sun, turned phase rad round
 // and lifted lift rad, the elevation kept off the poles.
 function sunwardView(r: readonly number[], phase: number, lift: number): { az: number; el: number } {
-  const d = Math.hypot(r[0], r[1], r[2]);
+  const d = norm(r);
   return { az: Math.atan2(-r[1], -r[0]) + phase, el: Math.max(-1.3, Math.min(1.3, Math.asin(-r[2] / d) + lift)) };
 }
 
@@ -542,8 +533,7 @@ export class OrreryScene {
     const at = this.sitePlace(body)!;
     const fr = siteFrame(site, at.r, at.axes);
     const toSun = fr.P.map((x) => -x) as Vec3;
-    this.rig.az = Math.atan2(toSun[0] * fr.N[0] + toSun[1] * fr.N[1] + toSun[2] * fr.N[2],
-      toSun[0] * fr.E[0] + toSun[1] * fr.E[1] + toSun[2] * fr.E[2]) + Math.PI / 2;
+    this.rig.az = Math.atan2(dot(toSun, fr.N), dot(toSun, fr.E)) + Math.PI / 2;
     this.rig.el = SITE_EL;
     this.siteFrom = [...this.offsetDir];
     this.rig.flyTo(this.smallAnchor(id), SITE_DIST_KM);
@@ -559,7 +549,7 @@ export class OrreryScene {
     if (!this.drawnSiteKey()) return;
     const d = this.offsetDir;
     this.rig.az = Math.atan2(d[1], d[0]);
-    this.rig.el = Math.asin(Math.max(-1, Math.min(1, d[2])));
+    this.rig.el = Math.asin(clampUnit(d[2]));
     this.siteFrom = null;
   }
 
@@ -1055,18 +1045,18 @@ export class OrreryScene {
     // view, or by the body's own apparent radius and 3 deg more where it
     // looks larger, up to 0.4 of the field.
     const up: Vec3 = Math.abs(s[2]) > 0.99 ? [1, 0, 0] : [0, 0, 1];
-    const k = [s[1] * up[2] - s[2] * up[1], s[2] * up[0] - s[0] * up[2], s[0] * up[1] - s[1] * up[0]];
-    const kn = Math.hypot(k[0], k[1], k[2]);
+    const k = cross(s, up);
+    const kn = norm(k);
     const fov = (this.camera.fov * Math.PI) / 180;
     const R = this.focusCraftId === null && !isBary(this.focus) ? BODY_BY_KEY[this.focus as BodyKey]?.radiusKm ?? 0 : 0;
     const body = Math.asin(Math.min(1, R / Math.max(R, this.rig.goalDistance)));
     const a = -Math.min(0.4 * fov, Math.max(fov / 6, body + (3 * Math.PI) / 180));
     const kk: Vec3 = [k[0] / kn, k[1] / kn, k[2] / kn];
     // Rodrigues: s rotated about kk by a.
-    const kxs = [kk[1] * s[2] - kk[2] * s[1], kk[2] * s[0] - kk[0] * s[2], kk[0] * s[1] - kk[1] * s[0]];
+    const kxs = cross(kk, s);
     const v = [0, 1, 2].map((i) => s[i] * Math.cos(a) + kxs[i] * Math.sin(a)) as Vec3;
     // The camera sits at -v from the pivot: offset = dist (cos el cos az, cos el sin az, sin el).
-    const az = Math.atan2(-v[1], -v[0]), el = Math.asin(Math.max(-1, Math.min(1, -v[2])));
+    const az = Math.atan2(-v[1], -v[0]), el = Math.asin(clampUnit(-v[2]));
     this.rig.flyTo(this.rig.destination, this.rig.goalDistance, { az, el });
   }
 
@@ -1503,9 +1493,9 @@ export class OrreryScene {
       // A flight there that ended or was stopped (Escape, a drag): the
       // turn about the site carries on from where the camera is.
       if (this.siteFrom && !this.rig.flying) {
-        const o = this.offsetDir, dot = (v: Vec3) => o[0] * v[0] + o[1] * v[1] + o[2] * v[2];
-        this.rig.az = Math.atan2(dot(fr.N), dot(fr.E));
-        this.rig.el = Math.asin(Math.max(-1, Math.min(1, dot(fr.U))));
+        const o = this.offsetDir;
+        this.rig.az = Math.atan2(dot(o, fr.N), dot(o, fr.E));
+        this.rig.el = Math.asin(clampUnit(dot(o, fr.U)));
         this.siteFrom = null;
       }
       if (this.rig.el < SITE_EL_MIN) this.rig.el = SITE_EL_MIN;
@@ -1519,12 +1509,12 @@ export class OrreryScene {
       offset = [dist * ce * Math.cos(az), dist * ce * Math.sin(az), dist * Math.sin(el)];
     }
     const { dist } = this.rig;
-    let cam: Vec3 = [f[0] + offset[0], f[1] + offset[1], f[2] + offset[2]];
+    let cam = add(f, offset);
     // Turning about a craft near the ground can take the camera under it:
     // it is kept 5 m above the surface, still looking at the pivot.
     const lifted = this.aboveGround(cam, date);
-    if (lifted) { cam = lifted; offset = [cam[0] - f[0], cam[1] - f[1], cam[2] - f[2]]; }
-    this.camDist = Math.hypot(offset[0], offset[1], offset[2]);
+    if (lifted) { cam = lifted; offset = sub(cam, f); }
+    this.camDist = norm(offset);
     this.fitNear(this.camDist);
     const sys = this.focusCraftId === null ? systemOf(this.focus) : null;
     for (const p of SYSTEMS) {
@@ -1576,8 +1566,8 @@ export class OrreryScene {
       // Height above the Earth's ellipsoid under the camera (its radius at
       // the camera's geocentric latitude): the turbulence fades over 10 km,
       // so the mean radius (7 km under the equator) would not do.
-      const e = this.states.earth.r, rel: Vec3 = [cam[0] - e[0], cam[1] - e[1], cam[2] - e[2]];
-      const d = Math.hypot(rel[0], rel[1], rel[2]), up = toRender(rel, this.tmp2).normalize();
+      const rel = sub(cam, this.states.earth.r);
+      const d = norm(rel), up = toRender(rel, this.tmp2).normalize();
       const te = (this.materials.get('earth')!.uniforms.toBody.value as THREE.Matrix3).elements;
       const sinLat = te[2] * up.x + te[5] * up.y + te[8] * up.z, [a, , c] = BODY_BY_KEY.earth.radiiKm;
       const hKm = d - (a * c) / Math.hypot(c * Math.sqrt(1 - sinLat * sinLat), a * sinLat);
@@ -1623,7 +1613,7 @@ export class OrreryScene {
   // north to a site near the south pole) turn about the line of sight, as
   // a roll. Also keeps offsetDir, the camera's direction from its pivot.
   private easeUp(goal: Vec3, offset: Vec3, dt: number): void {
-    const n = Math.hypot(offset[0], offset[1], offset[2]);
+    const n = norm(offset);
     if (n > 0) this.offsetDir = [offset[0] / n, offset[1] / n, offset[2] / n];
     const g = toRender(goal, this.tmp2).normalize();
     const angle = this.viewUp.angleTo(g);
@@ -1646,10 +1636,10 @@ export class OrreryScene {
       const d = p.length();
       if (d >= dSun || p.dot(sunPos) <= 0) continue;
       const beta = Math.asin(Math.min(1, b.radiusKm / UNIT_KM / d));
-      const c = Math.acos(Math.max(-1, Math.min(1, p.dot(sunPos) / (d * dSun))));
+      const c = Math.acos(clampUnit(p.dot(sunPos) / (d * dSun)));
       visible *= visibleFraction(a, beta, c);
     }
-    const dCamAu = Math.hypot(cam[0], cam[1], cam[2]) / AU_KM;
+    const dCamAu = norm(cam) / AU_KM;
     this.renderer.getDrawingBufferSize(this.buffer);
     this.glare.update(this.camera, sunPos, SUN_RADIUS_KM / UNIT_KM, 1 / (dCamAu * dCamAu), visible, this.buffer, now / 1000);
     this.sunVisible = visible;
@@ -1662,7 +1652,7 @@ export class OrreryScene {
   private updateAdaptation(dt: number, sunPos: THREE.Vector3): void {
     const fwd = this.tmp.set(0, 0, -1).transformDirection(this.camera.matrixWorld);
     const cosSun = fwd.dot(sunPos) / sunPos.length();
-    const thetaSun = (Math.acos(Math.max(-1, Math.min(1, cosSun))) * 180) / Math.PI;
+    const thetaSun = (Math.acos(clampUnit(cosSun)) * 180) / Math.PI;
     // The Sun's disc in frame would blind an eye to faint stars outright;
     // it is tempered to a third so the overview keeps a sky.
     let light = 0.35 * this.sunVisible * Math.max(0, Math.min(1, (35 - thetaSun) / 20));
@@ -1731,12 +1721,12 @@ export class OrreryScene {
     const near: { key: string; rel: number[]; radius: number }[] = [];
     for (const b of BODIES) {
       if (b.key === 'sun') continue;
-      const s = this.states[b.key].r, rel = [s[0] - r[0], s[1] - r[1], s[2] - r[2]];
+      const rel = sub(this.states[b.key].r, r);
       const R = maxRadiusKm(b.key);
-      if (R / Math.hypot(rel[0], rel[1], rel[2]) < 2e-4) continue;
+      if (R / norm(rel) < 2e-4) continue;
       near.push({ key: b.key, rel, radius: R });
     }
-    return sunlight([sun[0] - r[0], sun[1] - r[1], sun[2] - r[2]], near);
+    return sunlight(sub(sun, r), near);
   }
 
   // The moons whose shadows fall on a planet's rings now (rings.ts
@@ -1841,7 +1831,7 @@ export class OrreryScene {
         void this.surfaces.updateDay(key, entry, m, date).catch(() => {});
       }
       const r = this.states[key].r;
-      const dAu = Math.hypot(r[0], r[1], r[2]) / AU_KM;
+      const dAu = norm(r) / AU_KM;
       const u = m.uniforms;
       u.irradiance.value = 1 / (dAu * dAu);
       (u.sunPos.value as THREE.Vector3).copy(sunPos);
@@ -1850,7 +1840,7 @@ export class OrreryScene {
     }
     // Meter for sunlight where the camera is (no closer than 0.2 AU, so the
     // view from beside the Sun is not exposed for its photosphere).
-    const dCamAu = Math.max(0.2, Math.hypot(cam[0], cam[1], cam[2]) / AU_KM);
+    const dCamAu = Math.max(0.2, norm(cam) / AU_KM);
     this.renderer.toneMappingExposure = EXPOSURE_1AU * EXPOSURE_GAIN * dCamAu * dCamAu;
     const inv = 1 / this.renderer.toneMappingExposure;
     for (const m of this.materials.values()) m.uniforms.invExposure.value = inv;

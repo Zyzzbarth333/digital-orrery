@@ -29,12 +29,13 @@ import { GravityFieldLayer } from './gravityField';
 import { GravityFlowLayer, type FlowFrame, type FlowPlane } from './gravityFlow';
 import { spinRate } from '@digital-orrery/physics/spin.js';
 import { ScreenLines } from './screenLines';
+import { UNIT_KM } from './units';
+import { norm } from '@digital-orrery/physics/vec.js';
 
 export type GuideKey = 'axes' | 'field' | 'spheres' | 'lagrange' | 'pulls' | 'flow';
 type Vec3 = [number, number, number];
 interface State { r: Vec3; v: Vec3 }
 
-const UNIT_KM = 1000;
 const AXIS_EXTENT = 1.5;              // the axis reaches 1.5 radii from the centre
 const SOI_COLOUR = new THREE.Color(0xffb22e), HILL_COLOUR = new THREE.Color(0x9fc9b8);
 const PAIRS: [BodyKey, BodyKey][] = [['sun', 'earth'], ['earth', 'moon'], ['sun', 'jupiter']];
@@ -250,7 +251,7 @@ export class GuideLayer {
       const rel: Vec3 = [s.r[0] - p.r[0], s.r[1] - p.r[1], s.r[2] - p.r[2]];
       const vrel: Vec3 = [s.v[0] - p.v[0], s.v[1] - p.v[1], s.v[2] - p.v[2]];
       const el = rvToElements(rel, vrel, parent.gm! + b.gm);
-      const a = el.a > 0 ? el.a : Math.hypot(...rel);
+      const a = el.a > 0 ? el.a : norm(rel);
       const e = Math.min(Math.max(el.e, 0), 0.99);
       const radii = [soiRadius(a, b.gm, parent.gm!), hillRadius(a, e, b.gm, parent.gm!)];
       const c = meshes.get(b.key)!.position;

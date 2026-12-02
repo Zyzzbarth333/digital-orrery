@@ -23,9 +23,9 @@ import * as THREE from 'three';
 import { eqjToEcl } from '@digital-orrery/physics/ephemeris.js';
 import { LANDING_SITES, SITE_BY_KEY, siteBody, onSmallBody, siteFixedKm, siteNormal, siteRadii, type LandingSite } from '@digital-orrery/physics/landingSites.js';
 import { dot, cross, norm, unit } from '@digital-orrery/physics/vec.js';
+import { UNIT_KM } from './units';
 
 type Vec3 = [number, number, number];
-const UNIT_KM = 1000;
 // Within this many of a body's radii of its centre (for the Moon 43,000
 // km, past where the camera frames it) its markers show.
 const SHOW_RADII = 25;

@@ -40,11 +40,11 @@ import { material, M_TO_RENDER, SHOW_PX, EARTH_BOND_ALBEDO, R_EARTH_KM, type Fin
 import { partsFrom } from '@digital-orrery/physics/stackShape.js';
 import { asset, axisVec, type Asset } from './craftAssets';
 import { PROBE_MODELS, LICIACUBE, LICIACUBE_NOTE, probeNote, type Axis } from './probeModels';
-import { dot } from '@digital-orrery/physics/vec.js';
+import { clampUnit, cross, dot, norm, unit } from '@digital-orrery/physics/vec.js';
+import { AU_KM } from '@digital-orrery/physics/constants.js';
+import { toRender, UNIT_KM } from './units';
 
 type V3 = [number, number, number];
-const AU_KM = 1.495978707e8;
-const UNIT_KM = 1000;
 
 interface StackPart { name: string; length: number; diameter: number; top?: number; finish: Finish; stage?: number; engine?: { length: number; exit: number; count: number; spread?: number }; skirt?: Finish; legs?: boolean; gridFins?: boolean }
 export interface StackShape { key: string | null; published: boolean; total: number; span: number; parts: StackPart[]; est: string[] }
@@ -298,14 +298,12 @@ function bodyAxis(key: string, a: Axis): THREE.Vector3 {
 // Body axes (ecliptic) turning body vector u to world U, and body v as
 // near world V as is square to that (TRIAD).
 function triad(u: number[], v: number[], U: number[], V: number[]): [V3, V3, V3] {
-  const unitv = (a: number[]) => { const n = Math.hypot(a[0], a[1], a[2]); return [a[0] / n, a[1] / n, a[2] / n]; };
-  const cr = (a: number[], b: number[]) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]];
-  const b1 = unitv(u), b2 = unitv(cr(u, v)), b3 = cr(b1, b2);
-  const w1 = unitv(U), w2 = unitv(cr(U, V)), w3 = cr(w1, w2);
+  const b1 = unit(u), b2 = unit(cross(u, v)), b3 = cross(b1, b2);
+  const w1 = unit(U), w2 = unit(cross(U, V)), w3 = cross(w1, w2);
   const col = (i: number): V3 => [0, 1, 2].map((k) => w1[k] * b1[i] + w2[k] * b2[i] + w3[k] * b3[i]) as V3;
   return [col(0), col(1), col(2)];
 }
-const parallel = (a: number[], b: number[]) => Math.abs(dot(a, b)) / (Math.hypot(a[0], a[1], a[2]) * Math.hypot(b[0], b[1], b[2])) > 0.99;
+const parallel = (a: number[], b: number[]) => Math.abs(dot(a, b)) / (norm(a) * norm(b)) > 0.99;
 // A probe's axes: its Sun (or Earth) axis to the Sun (or Earth), its up
 // toward the ecliptic's north; while a burn fires on a model whose engine
 // is known, its thrust along the burn and its Sun axis as near the Sun.
@@ -364,7 +362,6 @@ function build(spec: CraftModelSpec): Built {
 const sigOf = (s: CraftModelSpec) => (s.kind === 'stack' ? `stack:${s.shape.key}:${s.from}:${s.to ?? ''}` : s.kind === 'probe' ? `probe:${s.key}` : s.kind);
 const fullSig = (s: CraftModelSpec) => `${sigOf(s)}${assetOf(s) ? ':asset' : ''}`;
 
-const toRender = (a: number[], out: THREE.Vector3) => out.set(a[0], a[2], -a[1]);
 
 export interface ModelLight {
   sunEcl: V3;                                     // the Sun's place, heliocentric ecliptic km
@@ -422,7 +419,7 @@ export class CraftModels {
 
   private place(b: Built, p: ModelPose, rel: V3, L: ModelLight): void {
     const [X, Y, Z] = p.spec.kind === 'probe' ? probeAxes(p.spec.key, p.rEcl, L.sunEcl, L.earthEcl, p.firing ? p.burn : undefined) : p.axes;
-    this.m.makeBasis(toRender(X, this.vx), toRender(Y, this.vy), toRender(Z, this.vz));
+    this.m.makeBasis(toRender(X, this.vx, 1), toRender(Y, this.vy, 1), toRender(Z, this.vz, 1));
     b.group.quaternion.setFromRotationMatrix(this.m);
     b.group.position.set(rel[0] / UNIT_KM, rel[2] / UNIT_KM, -rel[1] / UNIT_KM);
     b.group.visible = true;
@@ -445,13 +442,13 @@ export class CraftModels {
       // Near the ground the Earth hides the Sun below the horizon (and the
       // bodies' cones, inside the equatorial radius, do not hold): the share
       // of its disc (0.27 deg in radius) above the local horizon.
-      const h = Math.asin(Math.max(-1, Math.min(1, sunUp))) - Math.acos(Math.min(1, R_EARTH_KM / re));
+      const h = Math.asin(clampUnit(sunUp)) - Math.acos(Math.min(1, R_EARTH_KM / re));
       lit = Math.max(0, Math.min(1, 0.5 + h / (2 * 0.00466)));
     } else lit = L.shade?.(p.rEcl).nu ?? 1;
     const fill = EARTH_BOND_ALBEDO * Math.min(1, (R_EARTH_KM / re) ** 2) * Math.max(0, sunUp);
     const irr = (AU_KM / ds) ** 2;
-    toRender(su, this.sun);
-    toRender(down, this.dn);
+    toRender(su, this.sun, 1);
+    toRender(down, this.dn, 1);
     for (const mat of b.mats) {
       const u = mat.uniforms;
       (u.sunDir.value as THREE.Vector3).copy(this.sun);

@@ -27,6 +27,7 @@
 import * as THREE from 'three';
 import { BODIES, BODY_BY_KEY, type BodyKey } from './catalogue';
 import { frameAccel, rotatingFrame, criticalLevels } from '@digital-orrery/physics/gravityFlow.js';
+import { UNIT_KM } from './units';
 
 export type FlowFrame = 'inertial' | 'falling' | 'others' | 'rotating';
 export type FlowPlane = 'orbit' | 'view';
@@ -34,7 +35,6 @@ type Vec3 = [number, number, number];
 interface State { r: Vec3; v: Vec3 }
 
 const MAX_BODIES = 64;
-const UNIT_KM = 1000;
 const LIC_STEPS = 20;               // each way along the line, a field pixel apart
 const DECADES = 4.5;                // the brightness scale's span
 const COLOUR = new THREE.Color(0x8fc8d8);

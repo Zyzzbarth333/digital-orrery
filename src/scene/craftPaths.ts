@@ -12,14 +12,12 @@
 //              30 periapsis radii if that is nearer)
 // with P toward periapsis (the eccentricity vector) and Q = h x P / |h x P|.
 
-import { dot, cross } from '@digital-orrery/physics/vec.js';
-
-// The length as a square root of the dot product, not vec.js's Math.hypot:
-// several times faster, and Trail.push calls it for each craft each frame.
-const norm = (a: number[]) => Math.sqrt(dot(a, a));
+// Lengths are vec.js's len (the square root of the dot product), not its
+// Math.hypot norm: several times faster, and Trail.push takes one for each
+// craft each frame.
+import { dot, cross, len, scale } from '@digital-orrery/physics/vec.js';
 
 type V3 = [number, number, number];
-const scale = (a: number[], k: number): V3 => [a[0] * k, a[1] * k, a[2] * k];
 
 // The conic's shape: P, Q, the semi-axes a and b (both positive), e, and
 // for a hyperbola the largest |F| drawn. null for a radial or parabolic
@@ -27,14 +25,14 @@ const scale = (a: number[], k: number): V3 => [a[0] * k, a[1] * k, a[2] * k];
 interface Conic { P: V3; Q: V3; a: number; b: number; e: number; hyp: boolean; lim: number }
 
 function conicOf(r: number[], v: number[], mu: number, rMax: number): Conic | null {
-  const rn = norm(r), v2 = dot(v, v);
+  const rn = len(r), v2 = dot(v, v);
   const h = cross(r, v);
-  if (norm(h) < 1e-9) return null;                     // radial: no conic to draw
+  if (len(h) < 1e-9) return null;                     // radial: no conic to draw
   const eVec = scale([0, 1, 2].map((i) => (v2 - mu / rn) * r[i] - dot(r, v) * v[i]), 1 / mu);
-  const e = norm(eVec);
+  const e = len(eVec);
   const P = e > 1e-9 ? scale(eVec, 1 / e) : scale(r, 1 / rn);
   const hq = cross(h, P);
-  const Q = scale(hq, 1 / norm(hq));
+  const Q = scale(hq, 1 / len(hq));
   const energy = v2 / 2 - mu / rn;
   if (e < 1 && energy < 0) {
     const a = -mu / (2 * energy);
@@ -123,7 +121,7 @@ export class Trail {
   push(primary: string, rel: number[]): void {
     if (primary !== this.key) { this.key = primary; this.points = []; }
     const last = this.points.at(-1);
-    if (!last || norm([rel[0] - last[0], rel[1] - last[1], rel[2] - last[2]]) > 0.005 * norm(rel)) {
+    if (!last || len([rel[0] - last[0], rel[1] - last[1], rel[2] - last[2]]) > 0.005 * len(rel)) {
       this.points.push([rel[0], rel[1], rel[2]]);
       if (this.points.length > 2000) this.points.shift();
     }

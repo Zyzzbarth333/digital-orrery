@@ -18,6 +18,7 @@
 // scale differs from 1 by 0.3 % at most, so only the shape changes.
 
 import * as THREE from 'three';
+import { clampUnit } from '@digital-orrery/physics/vec.js';
 import { VISIBLE_FRACTION } from './shadowGlsl';
 
 export interface AtmosphereParams {
@@ -151,7 +152,7 @@ function transmittanceLut(a: AtmosphereParams, groundKm: number): THREE.DataText
     for (let i = 0; i < LUT_W; i++) {
       const dMin = Rt - r, dMax = rho + H;
       const d = dMin + ((dMax - dMin) * i) / (LUT_W - 1);
-      const mu = d === 0 ? 1 : Math.max(-1, Math.min(1, (H * H - rho * rho - d * d) / (2 * r * d)));
+      const mu = d === 0 ? 1 : clampUnit((H * H - rho * rho - d * d) / (2 * r * d));
       const ds = d / STEPS;
       let tr = 0, tm = 0, to = 0;
       for (let k = 0; k < STEPS; k++) {

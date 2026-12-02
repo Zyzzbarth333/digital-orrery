@@ -37,14 +37,16 @@
 
 import * as THREE from 'three';
 import { eqjToEcl, eclToEqj } from '@digital-orrery/physics/ephemeris.js';
-import { parseGpCsv, satrecOf, stateEqj, stateTeme, temeToEqj, apply, inShadow, R_EARTH_KM, R_MOON_KM } from '@digital-orrery/physics/satellites.js';
+import { parseGpCsv, satrecOf, stateEqj, stateTeme, temeToEqj, inShadow, R_EARTH_KM, R_MOON_KM } from '@digital-orrery/physics/satellites.js';
+import { matVec } from '@digital-orrery/physics/vec.js';
+import { AU_KM, SUN_RADIUS_KM } from '@digital-orrery/physics/constants.js';
 import { VISIBLE_FRACTION } from './bodyMaterial';
 import { orbitTrailMaterial } from './orbitTrail';
 import { SatelliteModel } from './satelliteModels';
 import { getJson, getText } from '../browser/fetchData.js';
+import { toRender, UNIT_KM } from './units';
 
 type V3 = [number, number, number];
-const UNIT_KM = 1000;
 const REFRESH_S = 5;
 // And no more than ten times a second, whatever the rate: each refresh sends
 // 0.7 MB to the GPU, and at a day a second the points are a blur anyway.
@@ -172,10 +174,10 @@ const VERTEX = /* glsl */ `
     gl_Position = projectionMatrix * viewMatrix * vec4(rel, 1.0);
     #include <logdepthbuf_vertex>
     // The Sun's disc left by the Earth and the Moon (the Sun 1 AU along uSun).
-    vec3 sunRel = uSun * 1.495978707e8 - r;
+    vec3 sunRel = uSun * ${AU_KM.toFixed(1)} - r;
     float ds = length(sunRel);
     vec3 sd = sunRel / ds;
-    float aSun = asin(695700.0 / ds), de = length(r);
+    float aSun = asin(${SUN_RADIUS_KM.toFixed(1)} / ds), de = length(r);
     float nu = visibleFraction(aSun, asin(min(1.0, ${R_EARTH_KM.toFixed(3)} / de)), acos(clamp(dot(-r / de, sd), -1.0, 1.0)));
     vec3 m = uMoon - r;
     float dm = length(m);
@@ -678,14 +680,14 @@ export class SatelliteLayer {
     for (let k = -NEAR_STEPS; k <= NEAR_STEPS; k++) {
       const q = k / NEAR_STEPS, t = k === 0 ? timeMs : timeMs + (k < 0 ? timeMs - tLo : tHi - timeMs) * q * Math.abs(q);
       const st = k === 0 ? null : stateTeme(rec, t);
-      if (st) last = apply(M!, st.r);
+      if (st) last = matVec(M!, st.r);
       const p = k === 0 ? r0 : last, i = k + NEAR_STEPS;
       v.set(p[0] - r0[0], p[1] - r0[1], p[2] - r0[2]).applyMatrix3(this.toRenderM).multiplyScalar(1 / UNIT_KM);
       pa[i * 3] = v.x; pa[i * 3 + 1] = v.y; pa[i * 3 + 2] = v.z;
       ua[i] = (t - tc) / period;
     }
     pos.needsUpdate = true; us.needsUpdate = true;
-    near.position.set(rel![0] / UNIT_KM, rel![2] / UNIT_KM, -rel![1] / UNIT_KM);
+    toRender(rel!, near.position);
     const group = this.named.find((n) => n.id === id)!.group;
     if (o) {
       // As the far line is drawn: its colour, trail and focused level.
@@ -912,7 +914,7 @@ export class SatelliteLayer {
       const near = isCrowd(n.group) ? d < 2e4 : d < 6e4;
       if (!focused && (!near || this.fade <= 0)) { el.style.display = 'none'; continue; }
       if (behindEarth(rel, [e[0] - cam[0], e[1] - cam[1], e[2] - cam[2]], d)) { el.style.display = 'none'; continue; }
-      const ndc = this.tmp.set(rel[0] / UNIT_KM, rel[2] / UNIT_KM, -rel[1] / UNIT_KM).project(camera);
+      const ndc = toRender(rel, this.tmp).project(camera);
       if (ndc.z > 1 || ndc.z < -1) { el.style.display = 'none'; continue; }
       const x = Math.round(((ndc.x + 1) / 2) * w * px) / px, y = Math.round(((1 - ndc.y) / 2) * h * px) / px;
       // A constellation's members show their names on hover only: dozens

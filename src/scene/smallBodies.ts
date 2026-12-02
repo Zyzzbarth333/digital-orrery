@@ -37,17 +37,19 @@ import { exactOrbit, positionAu, diameterFromH, parseIndex, searchIndex, decodeO
 import { ttMinusUtc } from '@digital-orrery/physics/timescale.js';
 import { BeltHaze } from './beltHaze';
 import { makeBodyMaterial } from './bodyMaterial';
+import { UNIT_KM } from './units';
+import { norm } from '@digital-orrery/physics/vec.js';
+import { AU_KM, SUN_RADIUS_KM } from '@digital-orrery/physics/constants.js';
 import { fetchOk, getBuffer, getJson, getText } from '../browser/fetchData.js';
 import { queued, Rank, readCounting } from '../browser/loadQueue.js';
 
-const AU_KM = 149597870.7, TAU = 2 * Math.PI;
+const TAU = 2 * Math.PI;
 // The points of the bodies SB441's table covers (Ceres, Vesta, Eris and the
 // rest) get their elements afresh from it once the clock has moved this
 // far, so each stays on its exact track and under its label: carried five
 // days, the osculating ellipse drifts by under 40 km, far under the
 // packing's own rounding (0.0055 degrees, 40,000 km at Ceres).
 const EXACT_REFRESH_DAYS = 5;
-const UNIT_KM = 1000;
 export type SmallBodyGroup = keyof typeof SB_GROUPS;
 export const SMALL_BODY_GROUPS: SmallBodyGroup[] = ['belt', 'neo', 'trojans', 'outer', 'comets'];
 const COLOUR: Record<SmallBodyGroup, [number, number, number]> = {
@@ -80,7 +82,6 @@ function displayName(des: string, name: string): string {
 
 export interface Named { pdes: string; name: string; kind: string; cls: string; a: number; e: number; i: number; node: number; peri: number; M: number; H: number | null; diameter: number | null; elements: string }
 
-const SUN_RADIUS_KM = 695700;
 // Julian date (TT) of a UTC time (ms): the leap-second table's TT - UTC, or
 // 2017's before 1972 (a minute's difference moves a body by under an arcsecond).
 export const jdOf = (timeMs: number) => timeMs / 86400e3 + 2440587.5 + (ttMinusUtc(timeMs) ?? 69.184) / 86400;
@@ -461,7 +462,7 @@ export class SmallBodyLayer {
     // The Sun's render position: the camera is at the origin, and render
     // (x, y, z) is ecliptic (x, z, -y) in thousands of km.
     this.sunRender.set(-cam[0] / UNIT_KM, -cam[2] / UNIT_KM, cam[1] / UNIT_KM);
-    this.haze.update(timeMs, this.sunRender, Math.hypot(...this.camAu), level, visibility);
+    this.haze.update(timeMs, this.sunRender, norm(this.camAu), level, visibility);
     this.placeFocus(timeMs, cam, level);
   }
 

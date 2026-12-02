@@ -30,9 +30,12 @@ import { orbitTrailMaterial } from './orbitTrail';
 import { BODY_BY_KEY, type BodyKey } from './catalogue';
 import { probeModelKey } from './probeModels';
 import type { ModelPose } from './craftModels';
+import { UNIT_KM } from './units';
+import { norm } from '@digital-orrery/physics/vec.js';
+import { SUN_RADIUS_KM } from '@digital-orrery/physics/constants.js';
 
 type V3 = [number, number, number];
-const UNIT_KM = 1000, DAY = 86400e3;
+const DAY = 86400e3;
 const PATH_SAMPLES = 160;
 
 export type ProbeGroup = 'mercury' | 'moon' | 'mars' | 'jupiter' | 'lagrange' | 'cruise';
@@ -221,7 +224,7 @@ export class SpacecraftLayer {
     if (c.group === 'cruise') return 60 * DAY;
     if (c.group === 'lagrange') return 182 * DAY;
     const mu = this.index!.centres.find((x) => x.key === s.centre)!.mu;
-    const r = Math.hypot(...s.r), v2 = s.v[0] ** 2 + s.v[1] ** 2 + s.v[2] ** 2, a = 1 / (2 / r - v2 / mu);
+    const r = norm(s.r), v2 = s.v[0] ** 2 + s.v[1] ** 2 + s.v[2] ** 2, a = 1 / (2 / r - v2 / mu);
     return a > 0 ? Math.min(40 * DAY, 2 * Math.PI * Math.sqrt(a ** 3 / mu) * 1000) : 10 * DAY;
   }
 
@@ -318,7 +321,7 @@ export class SpacecraftLayer {
       const rel: V3 = [o[0] + re[0] - cam[0], o[1] + re[1] - cam[1], o[2] + re[2] - cam[2]];
       const dCentre = Math.hypot(o[0] - cam[0], o[1] - cam[1], o[2] - cam[2]);
       if (!focused && dCentre > GROUP[c.group].showKm) { el.style.display = 'none'; continue; }
-      if (behind(rel, [o[0] - cam[0], o[1] - cam[1], o[2] - cam[2]], s.centre === 'sun' ? 695700 : BODY_BY_KEY[s.centre as BodyKey]?.radiusKm ?? 0)) { el.style.display = 'none'; continue; }
+      if (behind(rel, [o[0] - cam[0], o[1] - cam[1], o[2] - cam[2]], s.centre === 'sun' ? SUN_RADIUS_KM : BODY_BY_KEY[s.centre as BodyKey]?.radiusKm ?? 0)) { el.style.display = 'none'; continue; }
       const ndc = this.tmp.set(rel[0] / UNIT_KM, rel[2] / UNIT_KM, -rel[1] / UNIT_KM).project(camera);
       if (ndc.z > 1 || ndc.z < -1) { el.style.display = 'none'; continue; }
       const x = Math.round(((ndc.x + 1) / 2) * w * px) / px, y = Math.round(((1 - ndc.y) / 2) * h * px) / px;

@@ -27,7 +27,7 @@
 // clears it; recentre() eases it back onto the target with the same spring
 // as the settle.
 
-import { norm } from '@digital-orrery/physics/vec.js';
+import { add, norm, scale, sub } from '@digital-orrery/physics/vec.js';
 
 type Vec3 = [number, number, number];
 
@@ -46,9 +46,6 @@ const WIDTH_PER_KM = 2 * Math.tan((45 / 2) * Math.PI / 180);  // view height per
 const SETTLE_OMEGA = 7;       // rad/s: the aim settles in about 0.6 s
 const ZOOM_TAU = 0.09;        // s: the wheel's zoom eases in over about a quarter second
 
-const sub = (a: Vec3, b: Vec3): Vec3 => [a[0] - b[0], a[1] - b[1], a[2] - b[2]];
-const add = (a: Vec3, b: Vec3): Vec3 => [a[0] + b[0], a[1] + b[1], a[2] + b[2]];
-const scale = (a: Vec3, k: number): Vec3 => [a[0] * k, a[1] * k, a[2] * k];
 
 const easeInOut = (x: number) => (x < 0.5 ? 4 * x * x * x : 1 - (-2 * x + 2) ** 3 / 2);
 const easeOut = (x: number) => 1 - (1 - x) ** 3;
