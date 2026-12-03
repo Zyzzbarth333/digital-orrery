@@ -20,9 +20,7 @@ import { Mission } from './mission';
 import { JourneyStore, useJourney } from './journey';
 import { PlotTable } from './plot-table';
 import type { Frame, OrreryScene } from '../scene/OrreryScene';
-import type { GuideKey } from '../scene/guides';
 import type { FlowFrame, FlowPlane } from '../scene/gravityFlow';
-import type { MagneticKey } from '../scene/magnetic';
 import { BARYS, BODIES, BARY_BY_KEY, BODY_BY_KEY, focusName, isBary, systemOf, type BodyKey, type FocusKey } from '../scene/catalogue';
 import { SMALL_BODY_GROUPS, type Named, type SmallBodyGroup } from '../scene/smallBodies';
 import { SB_GROUPS } from '@digital-orrery/physics/smallBodies.js';
@@ -40,7 +38,8 @@ import { SpacecraftPlate } from './spacecraft-plate';
 import { PROBE_GROUPS, type Probe } from '../scene/spacecraftLayer';
 // The chart view (chart-view.tsx), loaded the first time it is opened.
 const ChartView = lazy(() => import('./chart-view'));
-import { LAYERS_KEY, VIEW_KEY, clearStore, parseLayers, parseView, readStore, resumeTime, writeStore } from './remember.js';
+import { DEFAULT_LAYERS, LAYERS_KEY, VIEW_KEY, clearStore, parseLayers, parseView, readStore, resumeTime, writeStore } from './remember.js';
+import { useLayer, useSwitch } from './use-layer';
 
 // What a refresh comes back to (remember.js, docs/frontend/camera.md#across-a-refresh):
 // the view from this tab's sessionStorage, the rail's switches from localStorage.
@@ -214,10 +213,10 @@ export function App() {
   const smallBody = small ? named.find((b) => b.pdes === small) ?? null : null;
   // An irregular moon is a small focus too, as 'irr:<key>' (OrreryScene.focusOnSmall).
   const irregularMoonOn = small?.startsWith('irr:') ? irregularMoon(small.slice(4)) ?? null : null;
-  const [irregularOn, setIrregularOn] = useState(saved.irregular);
+  const [irregularOn, setIrregularLayer, replayIrregular] = useSwitch(saved.irregular, DEFAULT_LAYERS.irregular, (on) => scene.current?.irregulars.setOn(on));
   // A landing site on the Moon too, as 'site:<key>' (OrreryScene.focusOnSite).
   const siteView = small?.startsWith('site:') ? SITE_BY_KEY[small.slice(5)] ?? null : null;
-  const [sitesOn, setSitesOn] = useState(saved.sites);
+  const [sitesOn, setSitesLayer, replaySites] = useSwitch(saved.sites, DEFAULT_LAYERS.sites, (on) => scene.current?.sites.setOn(on));
   // Search any of the 135,353 (the rail's FIND field): a found point joins
   // the named ones and is flown to as they are.
   const smallSearch = useMemo(() => ({
@@ -226,12 +225,14 @@ export function App() {
     pick: (j: number) => { const key = scene.current?.smallBodies.adopt(j); if (key) scene.current?.focusOnSmall(key); },
     get count() { return scene.current?.smallBodies.count ?? 0; },
   }), []);
-  const [satLayers, setSatLayers] = useState<Record<SatLayerKey, boolean>>(saved.sats);
+  // Each layer's switch, as the rail holds it (use-layer.ts): FIND switches
+  // one on through the same state when what it found is hidden.
+  const [satLayers, setSatLayer, replaySats] = useLayer(saved.sats, DEFAULT_LAYERS.sats, (k, on) => {
+    scene.current?.satellites.setLayer(k, on);
+    if (k === 'debris' && !on) setPick((p) => (p?.kind === 'cloud' ? null : p));
+  });
   const [satClouds, setSatClouds] = useState<readonly SatCloud[]>([]);
   const [satNamed, setSatNamed] = useState<{ named: readonly NamedSat[]; source: SatSource | null }>({ named: [], source: null });
-  // Each layer's switch, as the rail holds it: FIND switches one on through
-  // the same state when what it found is hidden.
-  const setSatLayer = (k: SatLayerKey, on: boolean) => { setSatLayers((l) => ({ ...l, [k]: on })); scene.current?.satellites.setLayer(k, on); if (k === 'debris' && !on) setPick((p) => (p?.kind === 'cloud' ? null : p)); };
   const satApi: SatelliteApi = {
     layers: satLayers,
     setLayer: setSatLayer,
@@ -256,36 +257,27 @@ export function App() {
   const chartable = !!chartBody && !!scene.current?.hasDayMap(chartBody);
   useEffect(() => { if (chartOn && !chartable) setChartOn(false); }, [chartOn, chartable]);
   const cloudView = satCloud !== null ? scene.current?.satellites.cloudView(satCloud) ?? null : null;
-  const [probeOn, setProbeOn] = useState(saved.probes);
+  const [probeOn, setProbeLayer, replayProbes] = useSwitch(saved.probes, DEFAULT_LAYERS.probes, (on) => scene.current?.spacecraft.setOn(on));
   const [probes, setProbes] = useState<{ craft: readonly Probe[]; fetched: string | null }>({ craft: [], fetched: null });
-  const setProbeLayer = (on: boolean) => { setProbeOn(on); scene.current?.spacecraft.setOn(on); };
   const probeApi: SpacecraftApi = {
     on: probeOn, setOn: setProbeLayer,
     craft: probes.craft, fetched: probes.fetched, current: probe, fly: (key) => scene.current?.focusOnProbe(key),
   };
   const probeView = probe !== null ? probes.craft.find((c) => c.key === probe) ?? null : null;
-  const [smallOn, setSmallOn] = useState<Record<string, boolean>>(saved.small);
-  const [guidesOn, setGuidesOn] = useState<Record<GuideKey | MagneticKey, boolean>>(saved.guides);
+  const [smallOn, setSmallLayer, replaySmall] = useLayer(saved.small, DEFAULT_LAYERS.small, (k, on) => {
+    if (k === 'colours') scene.current?.smallBodies.setColourByGroup(on); else scene.current?.smallBodies.setGroup(k, on);
+  });
+  const [guidesOn, setGuide, replayGuides] = useLayer(saved.guides, DEFAULT_LAYERS.guides, (k, on) => {
+    if (k === 'magnetic' || k === 'aurora' || k === 'belts') scene.current?.magnetic.set(k, on); else scene.current?.guides.set(k, on);
+  });
   const [flowOpts, setFlowOpts] = useState<{ frame: FlowFrame; plane: FlowPlane }>(saved.flow);
-  const [skyOn, setSkyOn] = useState<{ lines: boolean; names: boolean }>(saved.sky);
+  const [skyOn, setSkyLayer, replaySky] = useLayer(saved.sky, DEFAULT_LAYERS.sky, (k, on) => {
+    if (k === 'lines') scene.current?.sky.setLines(on); else scene.current?.sky.setNames(on);
+  });
   // Every switch, kept for this browser as it changes.
   useEffect(() => {
     writeStore(local, LAYERS_KEY, JSON.stringify({ small: smallOn, irregular: irregularOn, sites: sitesOn, sats: satLayers, probes: probeOn, guides: guidesOn, flow: flowOpts, frame, sky: skyOn }));
   }, [smallOn, irregularOn, sitesOn, satLayers, probeOn, guidesOn, flowOpts, frame, skyOn]);
-  const setGuide = (k: GuideKey | MagneticKey, on: boolean) => {
-    setGuidesOn((g) => ({ ...g, [k]: on }));
-    if (k === 'magnetic' || k === 'aurora' || k === 'belts') scene.current?.magnetic.set(k, on); else scene.current?.guides.set(k, on);
-  };
-  const setSmallLayer = (k: SmallBodyGroup | 'colours', on: boolean) => {
-    setSmallOn((s) => ({ ...s, [k]: on }));
-    if (k === 'colours') scene.current?.smallBodies.setColourByGroup(on); else scene.current?.smallBodies.setGroup(k, on);
-  };
-  const setIrregularLayer = (on: boolean) => { setIrregularOn(on); scene.current?.irregulars.setOn(on); };
-  const setSitesLayer = (on: boolean) => { setSitesOn(on); scene.current?.sites.setOn(on); };
-  const setSkyLayer = (k: 'lines' | 'names', on: boolean) => {
-    setSkyOn((s) => ({ ...s, [k]: on }));
-    if (k === 'lines') scene.current?.sky.setLines(on); else scene.current?.sky.setNames(on);
-  };
   // The ? sheet of keyboard shortcuts (key-sheet.tsx).
   const [keysOpen, setKeysOpen] = useState(false);
   // Whether the camera is panned off what it is on (the view plate offers the way back).
@@ -457,7 +449,7 @@ export function App() {
         },
       }))),
     };
-    // The picks use only state setters, the scene's ref and live.
+    // oxlint-disable-next-line react-hooks/exhaustive-deps -- the picks use only state setters, the layers' setters (use-layer.ts: a state setter and the scene's ref), the scene's ref and live
   }, [smallSearch]);
   const onReady = (sc: OrreryScene) => {
     scene.current = sc;
@@ -484,21 +476,15 @@ export function App() {
     if (sc.smallBodies.namedBodies.length) setNamed(sc.smallBodies.namedBodies);
     sc.onPan = setPanned;
     // The switches as they were kept: the scene starts with its defaults
-    // (remember.js's DEFAULT_LAYERS), so only what differs is set.
-    for (const [k, on] of Object.entries(smallOn)) {
-      if (k === 'colours') { if (on) sc.smallBodies.setColourByGroup(true); } else if (!on) sc.smallBodies.setGroup(k as SmallBodyGroup, false);
-    }
-    if (irregularOn) sc.irregulars.setOn(true);
-    if (sitesOn) sc.sites.setOn(true);
-    if (skyOn.lines) sc.sky.setLines(true);
-    if (skyOn.names) sc.sky.setNames(true);
-    for (const [k, on] of Object.entries(satLayers)) if (on) sc.satellites.setLayer(k as SatLayerKey, true);
-    if (probeOn) sc.spacecraft.setOn(true);
+    // (remember.js's DEFAULT_LAYERS), so each replays only what differs.
+    replaySmall();
+    replayIrregular();
+    replaySites();
+    replaySky();
+    replaySats();
+    replayProbes();
     sc.guides.setFlow(flowOpts.frame, flowOpts.plane);
-    for (const [k, on] of Object.entries(guidesOn)) {
-      if (!on) continue;
-      if (k === 'magnetic' || k === 'aurora' || k === 'belts') sc.magnetic.set(k, true); else sc.guides.set(k as GuideKey, true);
-    }
+    replayGuides();
     // The view kept from before a refresh (none when the URL sets one).
     if (init.kept) sc.restoreView({ focus: init.kept.focus as FocusKey, on: init.kept.on, cam: init.kept.cam });
     if (init.sunView) sc.viewFromSun((init.phaseDeg * Math.PI) / 180);
