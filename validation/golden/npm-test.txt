@@ -3627,8 +3627,8 @@ RTC-3    2026-04-10T18:53:31      108.3      1.273 m/s     4.2 ft/s    0.207  0.
 7. our own plan: the injection burn designed from the pre-TLI orbit and NASA's published targets
   burn       ours 1270.7 ft/s over 348.2 s from 23:50:23; NASA planned 1,274 ft/s over 349 s from about 23:49; flown 1272.0 ft/s over 350.3 s
   direction  ours and flown 3.6 deg apart (orbital frame); Orion's mass at ignition, from NASA's plan and the engine, 25536 kg
-  flyby      6545.46 km at 23:00:45 (NASA: 6,545.2 km at 23:00:46)
-  entry      23:52:59 at -7.32 deg, 10.9988 km/s, over 17.12 -147.78; flown 23:53:24 at -6.24 deg, 10.9938 km/s, over 18.35 -146.06
+  flyby      6545.43 km at 23:00:45 (NASA: 6,545.2 km at 23:00:46)
+  entry      23:52:59 at -7.31 deg, 10.9988 km/s, over 17.13 -147.76; flown 23:53:24 at -6.24 deg, 10.9938 km/s, over 18.35 -146.06
   path       at most 182 km from the flown one; farthest from Earth 413145 km (flown 413145 km; NASA 252,756 mi from the surface)
 
 the app's Moon vs DE442 (geocentric): max 0.79 m
@@ -3652,6 +3652,26 @@ the app's Moon vs DE442 (geocentric): max 0.79 m
   PASS  our plan still meets NASA's flyby (1 km, 5 s) and entry time (5 s)
   PASS  our plan's injection burn within 1 % of NASA's planned 1,274 ft/s and 3 s of its 349 s, igniting within 2 min of 23:49
   PASS  our plan stays within 300 km of the flown path, and its farthest from Earth within 10 km of the flown
+RESULT: all checks PASSED
+
+>>> node validation/artemis2.design.mjs --check
+  ignition 23:49:30: 391.047 m/s
+  ignition 23:50:10: 387.509 m/s
+  ignition 23:50:50: 388.142 m/s
+  ignition 23:50:03: 387.754 m/s
+  ignition 23:50:23: 387.318 m/s
+  ignition 23:50:43: 387.812 m/s
+  ignition 23:50:13: 387.425 m/s
+  ignition 23:50:23: 387.317 m/s
+  ignition 23:50:33: 387.447 m/s
+
+our plan: ignition 23:50:23, 387.32 m/s (1270.7 ft/s) over 348.2 s, direction 0.958 0.112 -0.264
+  flyby 6545.43 km at 23:00:45; entry interface 23:52:59, 10.9988 km/s at -7.31 deg
+  from the flown path: at most 182 km; farthest from Earth 413145 km (flown 413145 km)
+  flown entry interface 23:53:24, 10.9938 km/s at -6.24 deg, 129.7 km up, 18.35 -146.06, Earth-relative 10.6258 km/s
+  our entry interface: 17.13 -147.76, Earth-relative 10.6327 km/s
+  PASS  the fixture (src/physics/fixtures/artemis2_design.json) is what the design gives now
+  PASS  the plan (public/missions/artemis2-plan.json) is what the design gives now
 RESULT: all checks PASSED
 
 >>> node validation/artemis1.validate.mjs

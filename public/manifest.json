@@ -28,9 +28,9 @@
    "source": "pipelines/*.fetch.mjs (CelesTrak, SBDB, NOAA, Horizons and others)"
   },
   "missions": {
-   "version": "d4ae28ec52b8",
+   "version": "13588a3c7f05",
    "files": 7,
-   "bytes": 6245754,
+   "bytes": 6245767,
    "source": "pipelines/missions.build.mjs, pipelines/artemis*.export.mjs"
   },
   "trajbrowser": {
@@ -5066,8 +5066,8 @@
   {
    "path": "missions/artemis2-plan.json",
    "set": "missions",
-   "bytes": 5401,
-   "sha256": "8eb98ceadb2da2bed0cb7233667e7c7627a809694c439edfbd34492fd557f06a"
+   "bytes": 5414,
+   "sha256": "89fc3e74caf09add430a2bc34a710c328435d984d1beff5beb40f39a7f3df348"
   },
   {
    "path": "missions/artemis2.json",

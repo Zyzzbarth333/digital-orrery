@@ -275,7 +275,7 @@ The app flies the same mission:
 
 Can the simulator plan Artemis II itself, without NASA's trajectory, and
 arrive at the same flight? `validation/artemis2.design.mjs` (run with
-`npm run design:artemis2`, about 20 s) designs the injection burn from:
+`npm run design:artemis2`, about 2 minutes) designs the injection burn from:
 - **One input from the data:** the orbit Orion was in ten minutes before
   the burn, which is what the launch delivered.
 - **NASA's published figures, nothing else:**
@@ -379,7 +379,7 @@ left:
   −5.92°. Designing with that instead
   (`node validation/artemis2.design.mjs --flown-entry-angle`) changes
   almost nothing: 1,269.4 ft/s from 23:50:22, still 3.6° from the flown
-  burn. Entry moves to 23:54:20 against the flown 23:53:31. No ignition
+  burn. Entry moves to 23:54:19 against the flown 23:53:31. No ignition
   time fixes that: at a fixed entry angle, the time from the flyby to entry
   is set. The 50 s are the return leg's real corrections (3.4 m/s) and
   venting push.
@@ -520,6 +520,7 @@ c/build/artemis2_ref packages/physics/src/fixtures/artemis2_burns.json 5 \
 node validation/artemis2.validate.mjs
 node pipelines/artemis2.export.mjs     # the app's mission file
 node validation/artemis2.design.mjs     # our own plan, and its mission file
+node validation/artemis2.design.mjs --check   # npm test: both still what the design gives
 ```
 
 ## Next

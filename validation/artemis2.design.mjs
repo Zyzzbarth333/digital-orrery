@@ -28,9 +28,13 @@
 //      that needs the least delta-v (a parabola through three designs,
 //      refined once), as mission design does.
 //
-//   node validation/artemis2.design.mjs     (about 20 s)
+//   node validation/artemis2.design.mjs     (about 2 min)
 // writes packages/physics/src/fixtures/artemis2_design.json and
 // public/missions/artemis2-plan.json (the plan, for the app).
+//
+//   node validation/artemis2.design.mjs --check
+// writes nothing: fails if either file is not what the design gives now
+// (npm test runs it, so a physics change can't leave them behind).
 //
 //   node validation/artemis2.design.mjs --flown-entry-angle
 // designs instead with the one figure NASA did not publish, the entry
@@ -294,7 +298,6 @@ if (import.meta.url === `file://${process.argv[1]}` && process.argv.includes('--
     tried: tried.map((d) => ({ ignitionMs: d.ignitionMs, dvKms: d.mag })),
     comparison: { max: cmp.max, farthest: cmp.farthest, flownEi: cmp.flownEi, oursEi: cmp.oursEi, series: cmp.series },
   };
-  fs.writeFileSync(new URL('../packages/physics/src/fixtures/artemis2_design.json', import.meta.url), JSON.stringify(out));
   // The plan as a mission file for the app: the same start, the flown path
   // taken from artemis2.json (flownFrom),
   // with our injection burn (5 s intervals on the rocket equation, held in
@@ -313,6 +316,34 @@ if (import.meta.url === `file://${process.argv[1]}` && process.argv.includes('--
     source: 'designed by validation/artemis2.design.mjs; flown path: JSC BET revF',
     burns: [{ key: 'TLI', name: 'Translunar injection (our plan)', mps: Math.round(best.mag * 1e6) / 1e3, nasa: 'planned 1,274 ft/s and 5 min 49 s (NASA)', intervals }],
   };
-  fs.writeFileSync(new URL('../public/missions/artemis2-plan.json', import.meta.url), JSON.stringify(plan));
-  console.log(`(${((performance.now() - t0) / 1000).toFixed(0)} s)`);
+  const FIXTURE = new URL('../packages/physics/src/fixtures/artemis2_design.json', import.meta.url);
+  const PLAN = new URL('../public/missions/artemis2-plan.json', import.meta.url);
+  if (process.argv.includes('--check')) {
+    // npm test: the fixture artemis2.validate flies and the plan the app
+    // shows must be what the design gives now. Nothing ran the design from
+    // 13 Nov to 3 Dec, and the physics moved both 0.1 s and a few mm/s
+    // without a test noticing. Numbers agree to 1e-9 of their size, for the
+    // last bits Node versions can differ in.
+    const differ = (x, y, at = '') => {
+      if (typeof x === 'number' && typeof y === 'number') return x === y || Math.abs(x - y) <= 1e-9 * Math.max(Math.abs(x), Math.abs(y)) ? [] : [`${at}: ${y} -> ${x}`];
+      if (x && y && typeof x === 'object' && typeof y === 'object') {
+        const keys = [...new Set([...Object.keys(x), ...Object.keys(y)])];
+        return keys.flatMap((k) => differ(x[k], y[k], `${at}.${k}`));
+      }
+      return x === y ? [] : [`${at}: ${JSON.stringify(y)} -> ${JSON.stringify(x)}`];
+    };
+    let failures = 0;
+    for (const [name, now, file] of [['the fixture (packages/physics/src/fixtures/artemis2_design.json)', out, FIXTURE], ['the plan (public/missions/artemis2-plan.json)', plan, PLAN]]) {
+      const diffs = differ(JSON.parse(JSON.stringify(now)), JSON.parse(fs.readFileSync(file, 'utf8')));
+      console.log(`  ${diffs.length ? 'FAIL' : 'PASS'}  ${name} is what the design gives now${diffs.length ? `: ${diffs.length} values differ, first ${diffs.slice(0, 3).join('; ')}` : ''}`);
+      if (diffs.length) failures++;
+    }
+    if (failures) console.log('  (npm run design:artemis2 writes both; the plan then goes out as a new missions data set)');
+    console.log(failures ? `RESULT: ${failures} check(s) FAILED` : 'RESULT: all checks PASSED');
+    process.exitCode = failures ? 1 : 0;
+  } else {
+    fs.writeFileSync(FIXTURE, JSON.stringify(out));
+    fs.writeFileSync(PLAN, JSON.stringify(plan));
+  }
+  if (!process.argv.includes('--check')) console.log(`(${((performance.now() - t0) / 1000).toFixed(0)} s)`);
 }
