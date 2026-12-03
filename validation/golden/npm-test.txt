@@ -1751,13 +1751,15 @@ CASE 4: the app's launches: a rotating Earth, and the end state in 3D
   PASS  the azimuth for 51.6 deg from 28.5 deg N: 44.9 deg (ascending)
   two stages due east: energy -23.86 MJ/kg without rotation, -22.26 with it: worth 204 m/s at burnout
   PASS  the rotating Earth adds energy, worth between 100 and 408 m/s at burnout
-  launched at azimuth 44.98 deg: orbit inclination 51.600 deg (aimed 51.6); the pad's speed across the plane, steered away: 289 m/s
+  launched at azimuth 44.89 deg: orbit inclination 51.600 deg (aimed 51.6); the pad's speed across the plane, steered away: 290 m/s
   PASS  the 3D state keeps the ascent's radius and speed
   PASS  and lies in the plane aimed for: inclination within 0.01 deg of 51.6
   PASS  a circular orbit at 200 km needs 7.784 km/s
-  track: 482 states; starts 0.000 m from the pad at 288.9 m/s; ends 0.0e+0 mm from the burnout state
+  track: 482 states; starts 0.000 m from the pad at 288.5 m/s; ends 0.0e+0 mm from the burnout state
   PASS  the track starts on the pad at the rotation's speed along the plane, and ends on the burnout state
   PASS  every point of the track is at the ascent's height
+  straight down from the track's start: 28.500000 deg, 0.000000 deg, 0.0e+0 m up
+  PASS  straight down from the track's start is the pad: 28.5 deg (geodetic) within 1e-9 deg
 ========================================================================
 CASE 5: working backwards, from a job to the delta-v and the rocket
 ========================================================================
@@ -1814,21 +1816,21 @@ What the figures add up to
 ============================================================
 Each reaches orbit in the ascent model with its payload
 ============================================================
-  Saturn V (Apollo 11): 2938.3 t, T/W 1.36, ideal 12.87 km/s; in orbit at 676 s, 380 km, 68.7 t left in S-IVB
+  Saturn V (Apollo 11): 2938.3 t, T/W 1.36, ideal 12.87 km/s; in orbit at 676 s, 380 km, 68.6 t left in S-IVB
   PASS  Saturn V (Apollo 11) lifts off (T/W over 1.2) and reaches orbit
   Falcon 9 Block 5 (booster landing): 556.6 t, T/W 1.55, ideal 10.06 km/s; in orbit at 493 s, 307 km, 2.5 t left in Second stage
   PASS  Falcon 9 Block 5 (booster landing) lifts off (T/W over 1.2) and reaches orbit
-  Falcon 9 Block 5 (expendable): 567.4 t, T/W 1.52, ideal 9.43 km/s; in orbit at 522 s, 351 km, all propellant spent
+  Falcon 9 Block 5 (expendable): 567.4 t, T/W 1.52, ideal 9.43 km/s; in orbit at 515 s, 312 km, 1.9 t left in Second stage
   PASS  Falcon 9 Block 5 (expendable) lifts off (T/W over 1.2) and reaches orbit
   Electron: 13.0 t, T/W 1.89, ideal 9.16 km/s; in orbit at 381 s, 181 km, 0.0 t left in Second stage
   PASS  Electron lifts off (T/W over 1.2) and reaches orbit
 ============================================================
 Beside the real flights
 ============================================================
-  S-IC: burnout at 163.1 s, 82.1 km, 2.661 km/s; Apollo 11 161.63 s, 66.1 km, 2.764 km/s
+  S-IC: burnout at 163.1 s, 82.2 km, 2.660 km/s; Apollo 11 161.63 s, 66.1 km, 2.764 km/s
   PASS  Saturn V: the S-IC burns out within 3 s of Apollo 11's outboard cutoff
   PASS  Saturn V: its speed at S-IC burnout within 10% of Apollo 11's
-  S-IVB: burns 38.4 t to orbit here, keeping 68.7 t; Apollo 11's 147.13 s first burn at the rated flow is 36.5 t
+  S-IVB: burns 38.5 t to orbit here, keeping 68.6 t; Apollo 11's 147.13 s first burn at the rated flow is 36.5 t
   PASS  Saturn V: the S-IVB burns within 15% of Apollo 11's first-burn propellant to reach orbit
   (orbit here at 380 km; Apollo 11's guidance flew it to 191 km: the model has no closed-loop guidance)
   Falcon 9: first stage out at 127 s, 65.3 km, 1.871 km/s over the ground; Demo-1 158 s, 85.3 km, 1.881 km/s
@@ -1842,7 +1844,7 @@ A journey's stack as a launcher (staging.js stackAsLauncher)
   PASS  the typical launcher is the real launchers' middle: Falcon 9's liftoff T/W and Merlin's Isp ratio, from their published figures
   Earth to Mars orbit: 14.476 km/s, 3 stages, 80.0 t, 2.20 m; the rocket equation on the converted stack 14.475523 km/s; liftoff T/W 1.381 at sea level
   PASS  Earth to Mars orbit: the converted stack gives the delta-v it was sized for (to 1e-9), at the typical liftoff T/W, every estimate marked
-  flown: in orbit at 148 km after 461 s, gravity and drag losses 0.976 km/s; 5.388 km/s left for the journey's 5.600 (-3.8 %)
+  flown: in orbit at 148 km after 461 s, gravity and drag losses 0.977 km/s; 5.387 km/s left for the journey's 5.600 (-3.8 %)
   PASS  Earth to Mars orbit: the converted stack flies the ascent into orbit and keeps the journey's delta-v to within 5 %
   the Moon, landed, and home: 16.476 km/s, 3 stages, 181.2 t, 2.89 m; the rocket equation on the converted stack 16.475523 km/s; liftoff T/W 1.381 at sea level
   PASS  the Moon, landed, and home: the converted stack gives the delta-v it was sized for (to 1e-9), at the typical liftoff T/W, every estimate marked

@@ -50,9 +50,13 @@ The delta-v a job needs (`deltaVToOrbit`, `deltaVDeparture`,
     $\sqrt{C_3 + 2\mu/r} - \sqrt{\mu/r}$, the Trajectory Browser's
     convention.
 
-The launch azimuth for an inclination is $\sin A = \cos i/\cos\phi$
-(ascending); an inclination below the pad's latitude can't be reached
-directly.
+The launch azimuth for an inclination is $\sin A = \cos i/\cos\phi_c$
+(ascending), with $\phi_c$ the pad's geocentric latitude,
+$\tan\phi_c = (1 - f)^2\tan\phi$ from its published (geodetic) latitude $\phi$
+and WGS-84's flattening $f$: 0.162° less at Kennedy. An orbit's plane goes
+through the Earth's centre, so an inclination below $\phi_c$ can't be reached
+directly, and the ascent starts on the pad's line from the centre
+(`launchFrame`, `geocentricLatDeg` in `rocket.js`).
 
 ## The ascent
 
