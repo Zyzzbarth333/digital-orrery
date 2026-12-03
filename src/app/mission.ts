@@ -35,7 +35,7 @@ import { Craft } from '@digital-orrery/physics/craft.js';
 import { KernelClient } from '../browser/kernelClient.js';
 import { KERNEL_EPOCH_MS, kernelSeconds, kernelMs } from '@digital-orrery/physics/kernelHost.js';
 import type { AimRequest } from '@digital-orrery/physics/kernelHost.js';
-import { solarSystemBodies } from '@digital-orrery/physics/bodies.js';
+import { bodyConstants, solarSystemBodies } from '@digital-orrery/physics/bodies.js';
 import { helioStateEqj } from '@digital-orrery/physics/ephemeris.js';
 import { departureHyperbola } from '@digital-orrery/physics/launch.js';
 import { JOURNEY_CRAFT } from '@digital-orrery/physics/journeyFlight.js';
@@ -54,7 +54,9 @@ import { propagate } from '@digital-orrery/physics/orbital.js';
 import { add, cross, dot, norm, scale, sub, unit, type V3 } from '@digital-orrery/physics/vec.js';
 import { getJson } from '../browser/fetchData.js';
 
-const MU_EARTH = 398600.4355;
+// The Earth's GM the kernel flies with (DE442, bodies.js), so an orbit set
+// up here is the one it flies.
+const MU_EARTH: number = bodyConstants('earth').mu;
 // Heights about the Earth are measured from its equatorial radius (WGS-84),
 // the sphere the ROCKET tab flies its ascent over (rocket.js's EARTH.R) and
 // the usual reference for orbit altitudes; elsewhere from the mean radius.
