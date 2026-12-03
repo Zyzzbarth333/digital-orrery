@@ -43,14 +43,14 @@ const FILES = [
   'src/browser/kernelClient.test.mjs', 'packages/physics/src/barycentres.test.mjs', 'packages/physics/src/deTable.test.mjs', 'src/browser/dataLoad.test.mjs',
   'packages/physics/src/corona.test.mjs', 'packages/physics/src/rings.test.mjs', 'packages/physics/src/discs.test.mjs', 'packages/physics/src/umbra.test.mjs', 'packages/physics/src/marsTime.test.mjs', 'packages/physics/src/timescale.test.mjs',
   'packages/physics/src/satellites.test.mjs', 'packages/physics/src/passes.test.mjs', 'packages/physics/src/spacecraft.test.mjs',
-  'validation/artemis2.validate.mjs', 'validation/artemis1.validate.mjs',
+  'validation/artemis2.validate.mjs', 'validation/artemis2.design.mjs --check', 'validation/artemis1.validate.mjs',
   ...MISSIONS.map((id) => `validation/missions.validate.mjs ${id}`),
 ];
 
 // Seconds each took on its own (docs/performance.md), so the longest start
 // first and the short ones fill in around them; unlisted, a second.
 const SECONDS = {
-  [`${JOURNEY} 17`]: 58, [`${JOURNEY} 12`]: 58, [`${JOURNEY} 20 21`]: 51, 'validation/artemis1.validate.mjs': 43,
+  'validation/artemis2.design.mjs --check': 110, [`${JOURNEY} 17`]: 58, [`${JOURNEY} 12`]: 58, [`${JOURNEY} 20 21`]: 51, 'validation/artemis1.validate.mjs': 43,
   'validation/missions.validate.mjs messenger': 37, 'validation/artemis2.validate.mjs': 29,
   [`${JOURNEY} 5`]: 28, [`${JOURNEY} 15 16 8`]: 32, 'packages/physics/src/entry.test.mjs': 24,
   'validation/missions.validate.mjs lro': 24, 'packages/physics/src/attitude.test.mjs': 23,
