@@ -886,9 +886,9 @@ export const TAG_INFO = {
     what: 'The speed change to reach a circular orbit: its speed, less the Earth\'s turn along the launch azimuth, plus the ascent\'s losses.',
     tex: [
       '\\Delta v = \\sqrt{\\frac{\\mu}{R + h}} - \\omega R\\cos\\varphi\\sin A + \\Delta v_\\text{loss}',
-      '\\sin A = \\frac{\\cos i}{\\cos\\varphi}',
+      '\\sin A = \\frac{\\cos i}{\\cos\\varphi_c}, \\quad \\tan\\varphi_c = (1 - f)^2 \\tan\\varphi',
     ],
-    where: 'φ: the pad\'s latitude; A: the azimuth for inclination i; ω = 7.292115 × 10⁻⁵ rad/s; R = 6,378.137 km; losses 1.5 km/s until an ascent is flown',
+    where: 'φ: the pad\'s latitude (geodetic, as published); φ_c: its geocentric latitude, f the WGS 84 flattening; A: the azimuth for inclination i; ω = 7.292115 × 10⁻⁵ rad/s; R = 6,378.137 km; losses 1.5 km/s until an ascent is flown',
     source: 'Curtis, 4th ed., ch. 13 · docs/physics/rocket.md',
   },
   // rocket.js deltaVToApoapsis

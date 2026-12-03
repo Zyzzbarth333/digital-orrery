@@ -70,12 +70,21 @@ export function optimalStaging({ dv, payload, stages, g0 = G0 }) {
 export const EARTH = { mu: 3.986004418e14, R: 6378137, omega: 7.292115e-5 };
 export const circularSpeed = (h, mu = EARTH.mu, R = EARTH.R) => Math.sqrt(mu / (R + h));
 export const rotationBonus = (latDeg, azDeg) => EARTH.omega * EARTH.R * Math.cos(latDeg * Math.PI / 180) * Math.sin(azDeg * Math.PI / 180);
+// A pad's published latitude is geodetic: the angle of the WGS-84
+// ellipsoid's normal there. An orbit's plane and the ascent's sphere go
+// through the Earth's centre, so they need the geocentric latitude of the
+// pad, tan phi_c = (1 - f)^2 tan phi: 0.162 deg less at Kennedy, where the
+// one read as the other put the pad 18 km north.
+const WGS84_F = 1 / 298.257223563;
+export const geocentricLatDeg = (latDeg) => Math.atan((1 - WGS84_F) ** 2 * Math.tan(latDeg * Math.PI / 180)) * 180 / Math.PI;
+
 // The launch azimuth (deg from north) for an orbit of inclination incDeg
-// from latitude latDeg, ascending: sin az = cos i / cos lat (inertial; the
-// Earth's rotation shifts it by a fraction of a degree). null when the
-// inclination is below the latitude.
+// from a pad at geodetic latitude latDeg, ascending: sin az = cos i /
+// cos lat_c, the geocentric latitude (inertial; the Earth's rotation shifts
+// it by a fraction of a degree). null when the inclination is below lat_c,
+// the least a due-east launch reaches.
 export function launchAzimuth(incDeg, latDeg) {
-  const s = Math.cos(incDeg * Math.PI / 180) / Math.cos(latDeg * Math.PI / 180);
+  const s = Math.cos(incDeg * Math.PI / 180) / Math.cos(geocentricLatDeg(latDeg) * Math.PI / 180);
   return Math.abs(s) <= 1 ? Math.asin(s) * 180 / Math.PI : null;
 }
 
@@ -318,9 +327,10 @@ export function ascent(opts) {
 }
 
 // The ascent's end state in three dimensions: geocentric J2000 r (km) and
-// v (km/s). lat, lon (deg): the pad; az: the azimuth (deg from north) of
-// the ascent's plane, fixed in inertial space through the pad at liftoff
-// (launchAzimuth gives it for an inclination); earthFixedAtLiftoff: the
+// v (km/s). lat, lon (deg): the pad, geodetic as published; az: the
+// azimuth (deg from north) of the ascent's plane, fixed in inertial space
+// through the pad at liftoff (launchAzimuth gives it for an inclination);
+// earthFixedAtLiftoff: the
 // J2000 -> Earth-fixed matrix at liftoff (rows: the Earth-fixed axes in
 // J2000), from earthRotation.js, which places the pad.
 // The Earth's rotation carries the pad partly along the plane (the ascent's
@@ -340,9 +350,10 @@ export function ascentToState(result, opts) {
 // ascent (radius and angle downrange in m and rad, speeds in m/s) into a
 // geocentric J2000 state in km and km/s.
 function launchFrame({ lat, lon, az, earthFixedAtLiftoff, omega = EARTH.omega, R = EARTH.R }) {
-  const la = lat * Math.PI / 180, lo = lon * Math.PI / 180, A = az * Math.PI / 180;
+  const la = geocentricLatDeg(lat) * Math.PI / 180, lo = lon * Math.PI / 180, A = az * Math.PI / 180;
   const M = earthFixedAtLiftoff;
-  // Up, east and north at the pad (geocentric latitude for the plane).
+  // Up, east and north at the pad, by its geocentric latitude: up is the
+  // line from the Earth's centre, which the ascent's sphere is drawn about.
   const up = matTVec(M, [Math.cos(la) * Math.cos(lo), Math.cos(la) * Math.sin(lo), Math.sin(la)]);
   const east = matTVec(M, [-Math.sin(lo), Math.cos(lo), 0]);
   const north = matTVec(M, [-Math.sin(la) * Math.cos(lo), -Math.sin(la) * Math.sin(lo), Math.cos(la)]);

@@ -6,7 +6,8 @@
 // the app's own additions: a rotating atmosphere, and the ascent's end
 // state in three dimensions.
 
-import { stackPerformance, optimalStaging, ascent, ascentToState, ascentTrack, launchAzimuth, rotationBonus, circularSpeed, deltaVToOrbit, deltaVDeparture, deltaVToApoapsis, levelAscent, EARTH } from './rocket.js';
+import { geodetic } from './sixdof.js';
+import { stackPerformance, optimalStaging, ascent, ascentToState, ascentTrack, geocentricLatDeg, launchAzimuth, rotationBonus, circularSpeed, deltaVToOrbit, deltaVDeparture, deltaVToApoapsis, levelAscent, EARTH } from './rocket.js';
 import { G0 } from './constants.js';
 import { rvToElements } from './orbital.js';
 
@@ -102,11 +103,23 @@ header("CASE 4: the app's launches: a rotating Earth, and the end state in 3D");
   // The whole ascent in 3D, for drawing: it starts on the pad, moving with
   // the Earth's surface along the plane, and ends on the burnout state.
   const track = ascentTrack(res, { lat: 28.5, lon: 0, az, earthFixedAtLiftoff: I });
-  const pad = [Math.cos(28.5 * Math.PI / 180), 0, Math.sin(28.5 * Math.PI / 180)].map((x) => x * EARTH.R / 1000);
+  const latC = geocentricLatDeg(28.5) * Math.PI / 180;
+  const pad = [Math.cos(latC), 0, Math.sin(latC)].map((x) => x * EARTH.R / 1000);
   const last = track.at(-1), d = (a, b) => Math.hypot(a[0] - b[0], a[1] - b[1], a[2] - b[2]);
   console.log(`  track: ${track.length} states; starts ${(d(track[0].r, pad) * 1000).toFixed(3)} m from the pad at ${(Math.hypot(...track[0].v) * 1000).toFixed(1)} m/s; ends ${(d(last.r, s.r) * 1e6).toExponential(1)} mm from the burnout state`);
   check('the track starts on the pad at the rotation\'s speed along the plane, and ends on the burnout state', d(track[0].r, pad) < 1e-6 && Math.abs(Math.hypot(...track[0].v) * 1000 - rotationBonus(28.5, az)) < 1e-6 && d(last.r, s.r) < 1e-9 && d(last.v, s.v) < 1e-12);
   check('every point of the track is at the ascent\'s height', res.history.every((p, i) => Math.abs(Math.hypot(...track[i].r) * 1000 - EARTH.R - p.h) < 1e-6));
+  // A pad's latitude is geodetic, as published: the angle of the WGS-84
+  // ellipsoid's normal. The track starts above the pad on the line through
+  // the Earth's centre, so straight down from its first point (as the scene
+  // lowers the stack) is the ground at the pad: there the latitude is 28.5
+  // deg. Read as geocentric it was 28.66 deg, 18 km north.
+  const F84 = 1 / 298.257223563, B84 = EARTH.R * (1 - F84);
+  const u = track[0].r.map((x) => x / Math.hypot(...track[0].r));
+  const down = u.map((x) => x / Math.sqrt((u[0] ** 2 + u[1] ** 2) / EARTH.R ** 2 + u[2] ** 2 / B84 ** 2));
+  const ground = geodetic(down, EARTH.R, F84);
+  console.log(`  straight down from the track's start: ${(ground.lat * 180 / Math.PI).toFixed(6)} deg, ${(ground.lon * 180 / Math.PI).toFixed(6)} deg, ${ground.h.toExponential(1)} m up`);
+  check('straight down from the track\'s start is the pad: 28.5 deg (geodetic) within 1e-9 deg', Math.abs(ground.lat * 180 / Math.PI - 28.5) < 1e-9 && Math.abs(ground.lon) < 1e-12);
 }
 
 header('CASE 5: working backwards, from a job to the delta-v and the rocket');
