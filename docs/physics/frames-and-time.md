@@ -28,7 +28,9 @@ The Lambert solver's "prograde" test looks at the sign of the $z$
 component of $\mathbf r_1\times\mathbf r_2$, so it needs a frame whose $z$ axis
 is near the orbit normals of the planets: the ecliptic. EQJ and ecliptic
 J2000 differ by a rotation about $x$ through the J2000 mean obliquity
-$\varepsilon = 23.4392911°$:
+$\varepsilon = 84381.448'' = 23.4392911°$, the one SPICE's ECLIPJ2000 is built
+with [1] (CSPICE's `pxform_c` from J2000 to ECLIPJ2000 gives 84381.448000'')
+and the small bodies' and moons' ecliptic elements are taken in:
 
 $$
 \mathbf r_\text{ecl} =
@@ -36,8 +38,13 @@ $$
 \mathbf r_\text{EQJ}
 $$
 
-and the transpose goes back. `helioStateEcl` and `eclToEqj` use
-astronomy-engine's own rotation (the same $\varepsilon$); a craft's
+and the transpose goes back. `eqjToEcl` and `eclToEqj` in `ephemeris.js`
+are this rotation, and `helioStateEcl`, the scene's bodies and its craft
+(`craftPaths.ts`) all go through them. astronomy-engine's own
+`Rotation_EQJ_ECL` takes 0.40909260059599012 rad, IAU 2006's 84381.406''
+[2], which drew the planets 22 km (the Earth) to 116 km (Jupiter) from the
+craft and the small bodies until 3 December 2026, so the orrery does not
+use it. A craft's
 heliocentric orbital elements are taken in the ecliptic, so their
 inclinations are measured from it.
 

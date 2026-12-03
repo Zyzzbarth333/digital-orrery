@@ -14,11 +14,13 @@
 
 import { fileURLToPath } from 'node:url';
 import { runnerImport } from 'vite';
+import '@digital-orrery/physics/deNode.js';
+import { eqjToEcl, helioStateEcl, helioStateEqj } from '@digital-orrery/physics/ephemeris.js';
 
 const root = fileURLToPath(new URL('../..', import.meta.url));
 const load = async (id) => (await runnerImport(id, { root, configFile: false, logLevel: 'error' })).module;
 const { zoomPath } = await load('/src/scene/cameraRig.ts');
-const { conicPoints, conicAround } = await load('/src/scene/craftPaths.ts');
+const { conicPoints, conicAround, eqjToEclFast } = await load('/src/scene/craftPaths.ts');
 
 let passed = 0, failed = 0;
 function check(name, fn) {
@@ -99,6 +101,20 @@ check('conicAround puts the craft at the middle vertex, and the conic about it',
   const mid = c.ahead[24];
   return c.ahead.length === 49 && len(mid) === 0 && c.ahead.every((p) => rel(len([p[0] + r[0], p[1] + r[1], p[2] + r[2]]), 6778) < 1e-9) && c.back.length === 0;
 });
+
+// ---- one ecliptic ----
+// The scene draws everything in ecliptic J2000: the bodies through
+// ephemeris.js's eqjToEcl, the craft through craftPaths.ts's eqjToEclFast,
+// and both must turn by the same obliquity, the J2000 one SPICE's
+// ECLIPJ2000 and JPL's ecliptic elements use, 84381.448" (frames-and-time.md).
+// 0.042" between them puts a craft 30 km from where its planet is drawn.
+const EPS = (84381.448 / 3600) * (Math.PI / 180);
+const byEps = ([x, y, z]) => [x, Math.cos(EPS) * y + Math.sin(EPS) * z, -Math.sin(EPS) * y + Math.cos(EPS) * z];
+const apart = (a, b) => Math.hypot(a[0] - b[0], a[1] - b[1], a[2] - b[2]);
+const EARTH_EQJ = helioStateEqj('earth', new Date('2026-11-10T15:00:00Z')).r;
+check('eqjToEcl turns by the J2000 obliquity of 84381.448" (within 1 mm at 1 au)', () => apart(eqjToEcl(EARTH_EQJ), byEps(EARTH_EQJ)) < 1e-6);
+check('a craft at the Earth (eqjToEclFast) is drawn where the Earth is (helioStateEcl), within 1 mm', () =>
+  apart(eqjToEclFast(EARTH_EQJ), helioStateEcl('earth', new Date('2026-11-10T15:00:00Z')).r) < 1e-6);
 
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);
