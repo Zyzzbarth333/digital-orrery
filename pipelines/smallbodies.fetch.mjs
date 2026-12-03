@@ -35,8 +35,20 @@ export const GROUPS = [
   { key: 'comets', params: { 'sb-kind': 'c', fields: COM } },
 ];
 
-// Up to four tries, 5 s more apart each time.
-const get = async (params) => JSON.parse(await fetchText(`${API}?${Object.entries(params).map(([k, v]) => `${k}=${encodeURIComponent(v)}`).join('&')}`, { retries: 3, retryMs: 5000 }));
+// Up to four tries, 5 s more apart each time; an answer that is not
+// whole JSON (cut off, or an HTML error page) is tried again too.
+const get = async (params) => {
+  const url = `${API}?${Object.entries(params).map(([k, v]) => `${k}=${encodeURIComponent(v)}`).join('&')}`;
+  for (let attempt = 1; ; attempt++) {
+    try {
+      return JSON.parse(await fetchText(url));
+    } catch (err) {
+      if (attempt >= 4) throw err;
+      console.warn(`  retry ${attempt}: ${err.message}`);
+      await sleep(5000 * attempt);
+    }
+  }
+};
 
 if (import.meta.url === `file://${process.argv[1]}`) {
   for (const g of GROUPS) {
