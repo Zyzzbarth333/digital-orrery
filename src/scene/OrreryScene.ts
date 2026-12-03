@@ -264,6 +264,12 @@ export class OrreryScene {
   // the container's clientWidth and clientHeight, which force the browser to
   // lay out again after the label layers have written their styles.
   private view: ViewSize;
+  // The sky's size for the scene's own sums. Until a resize finds the host
+  // laid out (a sky built while hidden), 1 by 1, as before the layers
+  // shared ViewSize: the overlay then measures 0, and the eye's adaptation
+  // divided by it went NaN for good.
+  private get viewW(): number { return this.view.w || 1; }
+  private get viewH(): number { return this.view.h || 1; }
   // Pixels per radian at the view's centre, this frame.
   private pxScale = 1;
   // Read once: a live MediaQueryList follows the setting as it changes.
@@ -936,7 +942,7 @@ export class OrreryScene {
   // so the point under it stays under it at the pivot's depth.
   private panPixels(dx: number, dy: number): void {
     if (!dx && !dy) return;
-    const h = this.view.h;
+    const h = this.viewH;
     const kmPerPx = (this.camDist * 2 * Math.tan((this.camera.fov * Math.PI) / 360)) / h;
     const m = this.camera.matrixWorld.elements;
     // The camera's right and up (render frame) in the ecliptic: render
@@ -1057,7 +1063,7 @@ export class OrreryScene {
   // Shift the projection so the pivot sits in the middle of the uncovered
   // part of the sky.
   private applyInset(): void {
-    const w = this.view.w, h = this.view.h;
+    const w = this.viewW, h = this.viewH;
     if (this.inset > 0.5 || this.insetBottom > 0.5) this.camera.setViewOffset(w, h, this.inset / 2, this.insetBottom / 2, w, h);
     else this.camera.clearViewOffset();
     this.camera.updateProjectionMatrix();
@@ -1238,7 +1244,7 @@ export class OrreryScene {
   // The camera turned, and every layer drawn and labelled for the frame.
   private updateLayers(f: FrameContext): void {
     const { tMs, date, now, dtReal, cam, crafts, sunPos, inv } = f;
-    this.pxScale = pxPerRad(this.camera.fov, this.view.h);
+    this.pxScale = pxPerRad(this.camera.fov, this.viewH);
     this.craftLayer.setView(this.pxScale);
     const probe = this.focusProbe !== null ? this.spacecraft.modelPose(tMs) : null;
     this.craftLayer.place(crafts, cam, UNIT_KM, { sunEcl: this.states.sun.r as Vec3, earthEcl: this.states.earth.r as Vec3 }, probe ? [probe] : []);
@@ -1277,18 +1283,18 @@ export class OrreryScene {
     this.groundTrack.update(tMs, this.meshes.get('earth'), inv);
     this.spacecraft.update(tMs, cam, inv);
     this.guides.update({ camera: this.camera, states: this.states, cam, meshes: this.meshes, materials: this.materials,
-      focus: f.focus, width: this.view.w, height: this.view.h, level: inv, date, pivot: f.pivot });
+      focus: f.focus, width: this.viewW, height: this.viewH, level: inv, date, pivot: f.pivot });
     this.guides.render(this.renderer);
     this.magnetic.update({ camera: this.camera, meshes: this.meshes, materials: this.materials,
-      focus: f.focus, width: this.view.w, height: this.view.h, level: inv, date, running: this.clock.snapshot.playing });
+      focus: f.focus, width: this.viewW, height: this.viewH, level: inv, date, running: this.clock.snapshot.playing });
 
     this.smallBodies.renderHaze(this.renderer, this.camera);
     // Each atmosphere's view table, from where the camera is now.
     for (const shell of this.atmospheres.values()) renderViewTable(this.renderer, shell, this.camera, shell.position, shell.userData.sunDir, UNIT_KM);
     this.surfacePatch.update(SurfacePatch.nearest(this.meshes, (k) => k === 'sun'));
-    this.sky.update(this.camera, this.view.w, this.view.h, inv, this.adapt);
+    this.sky.update(this.camera, this.viewW, this.viewH, inv, this.adapt);
     this.post.render(this.renderer, this.scene, this.camera);
-    this.labels.place({ meshes: this.meshes, baryPos: this.baryPos, camera: this.camera, w: this.view.w, h: this.view.h, pxPerRad: this.pxScale, focus: this.focus, onBody: this.target === null });
+    this.labels.place({ meshes: this.meshes, baryPos: this.baryPos, camera: this.camera, w: this.viewW, h: this.viewH, pxPerRad: this.pxScale, focus: this.focus, onBody: this.target === null });
     this.requestVisibleSurfaces();
     const { w, h } = this.view;
     this.craftLayer.label(crafts, cam, UNIT_KM, this.camera, w, h);
@@ -1345,7 +1351,7 @@ export class OrreryScene {
     // The Sun's disc in frame would blind an eye to faint stars outright;
     // it is tempered to a third so the overview keeps a sky.
     let light = 0.35 * this.sunVisible * Math.max(0, Math.min(1, (35 - thetaSun) / 20));
-    const h = this.view.h, w = this.view.w;
+    const h = this.viewH, w = this.viewW;
     for (const b of BODIES) {
       if (b.key === 'sun') continue;
       const p = this.meshes.get(b.key)!.position;
