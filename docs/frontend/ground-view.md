@@ -1,0 +1,196 @@
+# The ground view (design)
+
+**Status:** Approved by Isaac (3 Dec 2026); the plan follows.
+**Builds on:** the interactive sky ([interactive-sky.md](interactive-sky.md), whose section 3 names this step), the camera near the ground ([camera.md](camera.md#close-to-the-ground)), and ADR-0002, whose terrain later gives this view its ground ([ADR-0002](../adr/0002-streamed-terrain-and-assembly-bay.md)).
+
+## Intent
+
+Stand at a place on the Earth and see the sky as it is there and then, the way a planetarium app shows it. Stellarium and Night Sky are the reference for what an observer expects to find and do. Their look is not: the view keeps the orrery's 1970s flight-hardware design ([DESIGN.md](../../DESIGN.md)) and its own physics underneath, so the sky from the ground and the system from orbit are one model.
+
+The view serves two people:
+- **The visitor, often on a phone:** "what's that bright one?", what's up tonight, and when the ISS goes over.
+- **The engineer:** altitude and azimuth with their sources, the refraction and extinction models named, and rise and set times that can be checked.
+
+## Goals (the first version)
+
+1. **Stand on the Earth** at your location, with the browser's permission (as the satellite plate's passes already ask), or at a typed or picked place. The eye is 1.7 m above the WGS-84 ellipsoid until terrain gives a ground.
+2. **Look around by dragging,** with a mouse or a finger: azimuth and altitude, and the field of view as the zoom.
+3. **The sky as it is there and then:**
+   - the stars, constellation lines and names (the interactive sky);
+   - the planets, the Sun and the Moon with its phase;
+   - satellites crossing, from the pass code that already exists;
+   - all at their topocentric directions at the app's clock time, so time warp turns the sky.
+4. **The horizon:**
+   - a mask at the eye's height on the ellipsoid, with the horizon's dip;
+   - the cardinal points;
+   - an altitude–azimuth grid, as a switch.
+5. **Night first:**
+   - dark when the Sun is below −18°;
+   - a twilight gradient by the Sun's altitude (civil, nautical, astronomical), with the stars fading as the sky brightens;
+   - with the Sun up, a flat pale sky in which only the Sun, the Moon and the brightest planets show.
+6. **The air:**
+   - refraction (Saemundsson [1]) lifts every drawn direction and the numbers alike;
+   - extinction by airmass (Kasten and Young [2]) dims what is low;
+   - the stars' twinkle (`scintillation.js`) carries over.
+7. **Readouts:** choosing an object gives its apparent and true altitude, azimuth, airmass, and rise, transit and set times, in the plates the app already uses.
+8. **What's up tonight:** a list of what can be seen from here through the night:
+   - the planets, the Moon, bright stars and the ISS's passes;
+   - each with its times and highest altitude;
+   - choosing one turns the view to it.
+9. **Getting there and back:**
+   - "Stand here" on the Earth's plate and on a place picked in the chart view;
+   - a URL form, `?ground=lat,lon`, so a view can be shared;
+   - Esc returns to the orbit view.
+10. **Phones:** the sky full screen under the app's band, and the list and readouts in the sheet.
+
+## Non-goals (later slices)
+
+- **Pointing the phone at the sky** (device orientation and compass). This is the next slice.
+- **A full daylight sky** (sky scattering from the ground).
+- **A horizon from terrain.** It comes with ADR-0002's phase 1, which replaces the mask with ground.
+- **Other bodies.** The Moon's landing sites come first: no air, and the Earth in their sky.
+- **Further features:**
+  - light pollution;
+  - deep-sky objects (the interactive sky's own later steps);
+  - telescope control;
+  - photographic landscapes;
+  - a camera passthrough.
+
+## Anti-goals (a failure even if it works)
+
+- Looking like Stellarium or Night Sky: their layouts, landscapes, icons or styles.
+- A second drawing of the planets, Moon or Sun that can disagree with the orbit view.
+- Numbers the picture contradicts, such as refraction in a readout but not in what is drawn.
+- Asking for the location before the visitor asks for it, or sending it anywhere. It stays on this device, and goes into a URL only when the visitor shares one.
+- A phone frame time worse than today's Earth close-up by more than the gate allows.
+
+## Constraints
+
+- **Frames:**
+  - the observer's place is geodetic on WGS-84 (the pads' fix, #243);
+  - it turns with the Earth by its rotation model and the Earth orientation data (`earthRotation.js`);
+  - the sky and the bodies share one ecliptic (#242).
+- **Precision:** positions are in 64-bit numbers about a floating origin at the camera ([scene](scene.md#floating-origin)). ADR-0002 asks for the depth in metres before any ground view ships, so it is this view's first slice.
+- **The atmosphere shell** takes the ellipsoid as the ground, and seen from inside it at ground level it is opaque fog (ADR-0002's spike). The ground view hides it and draws its own twilight dome.
+- **Cost:** the view must hold the phone frame gate.
+- **Dependencies:** none new. astronomy-engine, already a dependency, is the cross-check for the numbers.
+
+## Approaches
+
+Three ways of building it were weighed on 3 Dec 2026:
+- **A. A camera mode in the existing scene.** It draws what the orbit view draws, from an observer's eye, and terrain later drops into the same scene. Risk: the whole scene's cost on phones.
+- **B. A separate planetarium view,** like the chart view, computing topocentric directions itself. It gets clean maths and a cheap phone view, but it is a second drawing of everything, and it makes terrain hard.
+- **C. The scene's sky in a fixed planetarium projection,** with a drawn horizon and no Earth. It is simpler than A, but it gives up the terrain and still needs most of A's camera.
+
+**Chosen: A, B and C combined, each for its part.**
+- **A draws the view:** the camera mode in the scene.
+- **B's maths become a physics module,** `observer.js`. It gives the numbers, drives refraction in the drawing so picture and numbers agree, and fills "What's up tonight".
+- **C's horizon mask is the ground** until ADR-0002's terrain replaces it.
+
+## Decided after review (3 Dec 2026)
+
+A builder's read of the first draft asked eight questions.
+
+**Isaac's decisions:**
+- **Times.** They are shown in the device's own time zone, with UTC beside them. There is no time-zone map: the usual one is ODbL, a share-alike licence like the one turned down for constellation lines. A shared view of another place therefore shows the viewer's own zone and UTC.
+- **The place is kept on this device,** in the browser's storage, as the satellite plate keeps its place, and shared with it. A `?ground=` link from someone else shows their place for that visit without overwriting the saved one.
+
+**Calls made for the plan (Isaac to check):**
+- **What ground mode draws:**
+  - the sky layer, the Sun, the Moon, the planets and satellites;
+  - not the orbit lines, guides, fields, belts, small bodies, trails or the Earth's own mesh, clouds and night lights.
+
+  The horizon mask is the ground. Everything drawn takes refraction, so nothing drawn contradicts the numbers.
+- **"Apparent" means the geometric direction plus refraction,** which matches what the orbit view draws. Light-time and aberration are left out: under 30″ for the planets and 20.5″ for the stars, about a pixel at a 10° field. The readouts say "geometric + refraction", and the astronomy-engine check is run with aberration off.
+- **Satellite passes take refraction everywhere,** so the drawn ISS rises at the listed time. The satellite plate's rise and set times move by a few seconds, and golden's pass lines are re-recorded in a reviewed diff.
+- **Choosing a body in ground mode** turns the view to it and opens its plate, from the rail, FIND or a sky marker alike, and says so if it is below the horizon. The ground is left only by Esc or a "Fly there" button.
+- **Getting there is a flight,** as every move in the app is: down to about 1 km over the place, then a fade into the ground view. Leaving is the reverse. This keeps clear of the shell's fog near the ground.
+- **The depth in metres comes first** (ADR-0002's decision 7, measured in its spike), as slice 0. It doesn't wait for ADR-0001's hosting decision.
+
+## The design
+
+### `packages/physics/src/observer.js`
+
+The observer's numbers, testable on their own:
+- **The site:** geodetic latitude, longitude and height to an Earth-fixed position and its east–north–up frame, through the Earth's rotation at the time. `passes.js` already does this for satellites (`siteOf`, `lookAngles`), and the two should share one implementation.
+- **Topocentric direction:** from a body's position (the kernel's ICRF state, minus the site), its azimuth and true altitude, then its apparent altitude by refraction.
+- **Refraction:** Saemundsson's formula [1], for the standard air of 1010 hPa and 10 °C by default, and its inverse for drawing.
+- **Airmass and extinction:** Kasten and Young [2]. The default coefficient is a stated value in magnitudes per airmass, in the V band.
+- **Rise, transit and set:**
+  - refraction at the horizon (−34′), with the Sun's and Moon's semi-diameters;
+  - the Moon's parallax from its true topocentric distance;
+  - the highest altitude.
+- **Tonight:** for a site and a night (astronomical dusk to dawn), what rises above a set altitude, with its times.
+
+### The camera mode (`src/scene`)
+
+- **The camera:** at the site on the Earth's body-fixed frame, so it moves with the Earth, 1.7 m along the local up.
+  - It is aimed by azimuth and altitude in the local east–north–up frame.
+  - The field of view runs from 10° to 100°.
+- **Controls:**
+  - dragging turns the azimuth and altitude, the altitude held between −5° and 90°;
+  - the wheel and a pinch change the field of view;
+  - the arrow keys turn it.
+- **In ground mode:**
+  - the atmosphere shell is off;
+  - the horizon mask is drawn;
+  - the twilight dome sits behind the stars;
+  - the stars' and bodies' drawn directions are lifted by the observer module's refraction, a uniform for the sky layer's shader and a nudge toward the zenith for each body.
+- **The sky's brightness:** set from the Sun's altitude, it fades the stars through the visibility the sky layer already takes.
+- **Labels:** the cardinal points on the horizon, and the objects as they are labelled today.
+
+### The interface (`src/app`)
+
+- **Entry:** "Stand here" buttons, and the place: your location, typed latitude and longitude, or a pick in the chart view.
+- **The band:** the place, the time in the device's zone and in UTC, and the Sun's altitude and twilight stage.
+- **Controls and readouts:**
+  - the grid switch;
+  - the "What's up tonight" plate;
+  - the readouts on picking;
+  - Esc back.
+- **Phones:** the sky full screen; the list and readouts in the sheet.
+
+## Checks
+
+- **The numbers:** `observer.test.mjs`:
+  - apparent altitude and azimuth against astronomy-engine's `Horizon` with its normal refraction, for the planets, the Moon and bright stars, at several sites and times;
+  - rise and set against astronomy-engine's `SearchRiseSet`;
+  - refraction against Saemundsson's values [1];
+  - airmass against Kasten and Young's table [2].
+- **Picture against numbers:** the drawn place of Jupiter and of the Moon in a ground view against the observer module's apparent direction, within a pixel at a 45° field.
+- **Golden:** every API number is unchanged, apart from the satellite passes' refraction, re-recorded in a reviewed diff; the new tests' lines are added.
+- **Screenshots:** new gate views at a fixed place and UTC time, for example Brisbane at 11:00 UTC on 10 Nov 2026 (21:00 there), and Kennedy at astronomical dusk.
+- **Phones:** `npm run bench:frames` at 390 × 844 and DPR 2 for a ground view, within ADR-0002's 2 ms of today's Earth close-up.
+- **Access:** the view can be turned from the keyboard, and every readout is text.
+
+## Slices
+
+0. The depth in metres, app-wide (ADR-0002's decision 7).
+1. `observer.js` and its tests, and refraction in `passes.js`.
+2. The ground camera, the horizon mask, dragging and the URL.
+3. Refraction and extinction in the drawing, and the twilight dome.
+4. The readouts, "What's up tonight", and the phone layout.
+
+Later:
+- pointing the phone;
+- the daylight sky;
+- the Moon's landing sites;
+- the terrain horizon (with ADR-0002 phase 1).
+
+## Left to the builder
+
+- The twilight dome's colours, from DESIGN.md's tokens.
+- The default extinction coefficient and its source.
+- The list's altitude and brightness limits.
+- The grid's look.
+- The label tiers.
+- How the atmosphere shell is switched off.
+- File and function names beyond those above.
+
+## References
+
+[1] T. Saemundsson, "Atmospheric refraction," *Sky and Telescope*, vol. 72, p. 70, 1986. Not opened. The formula is also given in J. Meeus, *Astronomical Algorithms*, 2nd ed., Willmann-Bell, 1998, ch. 16 (not opened). To be checked when `observer.js` is written.
+
+[2] F. Kasten and A. T. Young, "Revised optical air mass tables and approximation formula," *Applied Optics*, vol. 28, no. 22, p. 4735, 1989, doi: 10.1364/AO.28.004735. Title, authors, volume, issue and first page checked on Crossref, 3 Dec 2026.
+
+[3] D. Cross, "astronomy-engine," the `Horizon` and `SearchRiseSet` functions. [Online]. Available: https://github.com/cosinekitty/astronomy
