@@ -24,6 +24,7 @@
 import fs from 'node:fs';
 import { sys, kt, helioOf, about } from '../validation/flown.lib.mjs';
 import { advance, accelHeliocentric } from '@digital-orrery/physics/nbody.js';
+import { G0 } from '@digital-orrery/physics/constants.js';
 import { createState } from '@digital-orrery/physics/nbody.js';
 import { helioStateEqj } from '@digital-orrery/physics/ephemeris.js';
 import { makeEnvironment } from '@digital-orrery/physics/environment.js';
@@ -54,7 +55,7 @@ function fly(a, ms, env, extra = FINE) {
 }
 // Orion as a cannonball with the app's Cr A/m at the start (ORION_CRAFT,
 // the validation's fit), its mass falling at each burn.
-const after = massAfterBurns(ORION_ENGINE.isp * 9.80665 / 1000).map((x) => ({ t: kt(x.ms), ratio: x.ratio }));
+const after = massAfterBurns(ORION_ENGINE.isp * G0 / 1000).map((x) => ({ t: kt(x.ms), ratio: x.ratio }));
 const M0 = 26000;
 const ORION = {
   mass: M0, area: ORION_CRAFT.area * M0 / (ORION_CRAFT.dryMass + ORION_CRAFT.fuel), cr: ORION_CRAFT.cr,

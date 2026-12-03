@@ -15,8 +15,9 @@ import type { SimClock } from './clock';
 import type { Mission } from './mission';
 import {
   stackPerformance, optimalStaging, levelAscent, ascentToState, ascentTrack, launchAzimuth, rotationBonus, realAtmosphere,
-  deltaVToOrbit, deltaVDeparture, deltaVToApoapsis, circularSpeed, surfaceSpeed, EARTH, G0,
+  deltaVToOrbit, deltaVDeparture, deltaVToApoapsis, circularSpeed, surfaceSpeed, EARTH,
 } from '@digital-orrery/physics/rocket.js';
+import { G0 } from '@digital-orrery/physics/constants.js';
 import { bodyAxesEqj } from '@digital-orrery/physics/orientation.js';
 import { LAUNCHERS } from '@digital-orrery/physics/launchers.js';
 import { SourceTag } from './source-tag';

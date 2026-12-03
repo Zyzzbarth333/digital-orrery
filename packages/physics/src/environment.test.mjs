@@ -4,7 +4,8 @@
 // against an independent reference (docs/physics/environment.md).
 
 import './deNode.js';
-import { makeEnvironment, shadow, SOLAR_PRESSURE, solidTide, earthFixedAt, LIGHT } from './environment.js';
+import { makeEnvironment, shadow, SOLAR_PRESSURE, solidTide, earthFixedAt } from './environment.js';
+import { C_KM_S } from './constants.js';
 import { AU_KM as AU } from './constants.js';
 import { MU_SUN, bodyConstants } from './bodies.js';
 import { solarSystemBodies } from './bodies.js';
@@ -194,7 +195,7 @@ header('RELATIVITY: the Schwarzschild term against perihelion and perigee advanc
       const c1 = centre(st.t);
       return ecc(st.r.map((x, i) => x - c1.r[i]), st.v.map((x, i) => x - c1.v[i]), mu);
     };
-    return { got: angle(run(true), run(false)), want: orbits * 6 * Math.PI * mu / (LIGHT * LIGHT * a * (1 - e * e)) };
+    return { got: angle(run(true), run(false)), want: orbits * 6 * Math.PI * mu / (C_KM_S * C_KM_S * a * (1 - e * e)) };
   };
   // Mercury's orbit about the Sun alone: 42.98"/century (Einstein's 43").
   const sunOnly = { bodiesAt: () => [], muSun: MU_SUN };
@@ -229,7 +230,7 @@ header('RELATIVITY: the Schwarzschild term against perihelion and perigee advanc
     const R = f[0] * rh[0] + f[1] * rh[1] + f[2] * rh[2], S = f[0] * th[0] + f[1] * th[1] + f[2] * th[2];
     rate += Math.sqrt(p / muE) / E * (-R * Math.cos(nu) + S * (1 + rr / p) * Math.sin(nu)) / N;
   }
-  const schw = 3 * muE ** 1.5 / (LIGHT * LIGHT * A ** 2.5 * (1 - E * E)), lt = 4 * muE * 980 / (LIGHT * LIGHT * A ** 3 * (1 - E * E) ** 1.5);
+  const schw = 3 * muE ** 1.5 / (C_KM_S * C_KM_S * A ** 2.5 * (1 - E * E)), lt = 4 * muE * 980 / (C_KM_S * C_KM_S * A ** 3 * (1 - E * E) ** 1.5);
   const yr = 365.25 * 86400 * 206264.806;
   console.log(`  a 12,270 km equatorial Earth orbit, e = 0.1, orbit-averaged: perigee advance ${(rate * yr).toFixed(4)}"/year; Schwarzschild ${(schw * yr).toFixed(4)} less Lense-Thirring ${(lt * yr).toFixed(4)} = ${((schw - lt) * yr).toFixed(4)}"/year (LAGEOS: about 3.28 and 0.03)`);
   check("the Earth's terms advance the perigee as the formulas have it (within 0.1 %)", Math.abs(rate / (schw - lt) - 1) < 0.001);

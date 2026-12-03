@@ -23,8 +23,10 @@ const CHECK_BODIES = [
 const CHECK_DATES = ['2026-01-01 00:00', '2026-07-01 00:00', '2027-01-01 00:00'];
 
 const D2R = Math.PI / 180;
+// The answer whatever its status: a body Horizons can't answer is skipped
+// below with a warning, not the end of the run.
 const ask = async (q) => {
-  const text = await fetchText(horizonsUrl(q));
+  const text = await (await fetch(horizonsUrl(q), { headers: { 'User-Agent': 'digital-orrery data fetch' } })).text();
   await sleep(1200);
   return text;
 };

@@ -20,6 +20,7 @@
 
 import { ascent } from './rocket.js';
 import { standardAtmosphere } from './atmosphere.js';
+import { G0 } from './constants.js';
 
 // ------------------------------------------------------------- the file
 
@@ -325,7 +326,7 @@ export function vehicleFromOrk(sim, motors = []) {
   const v = col('v');
   return {
     name: sim.name, stages, payload, liftoff: m[0], refArea: area0, diameter: 2 * Math.sqrt(area0 / Math.PI), flagged,
-    gravity: Number.isFinite(g) ? g : 9.80665, air,
+    gravity: Number.isFinite(g) ? g : G0, air,
     // The whole flight's tables, and each stage's (a stack drags
     // differently from its upper stage alone), until its separation.
     drag: {

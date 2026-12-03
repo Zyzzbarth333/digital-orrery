@@ -17,6 +17,7 @@ import fs from 'node:fs';
 import { ARTEMIS1_BURNS, AAS, massAfterBurns } from './artemis1.lib.mjs';
 import { sys, kt, about, coast as coastAbout, MOON_RADIUS } from './flown.lib.mjs';
 import { helioStateEqj } from '@digital-orrery/physics/ephemeris.js';
+import { G0 } from '@digital-orrery/physics/constants.js';
 import { makeEnvironment } from '@digital-orrery/physics/environment.js';
 import { ORION_CRAFT, ORION_ENGINE } from '@digital-orrery/physics/orion.js';
 import { dot, norm, sub } from '@digital-orrery/physics/vec.js';
@@ -112,7 +113,7 @@ for (let i = 0; i < starts.length; i++) if (ends[i].ms - starts[i].ms >= 3600e3)
 // Moon's shadows on Orion as a cannonball. Orion's mass falls at each burn
 // (massAfterBurns: the rocket equation at the main engine's Isp), so the
 // push of the same sunlight grows by 28 % over the mission.
-const after = massAfterBurns(ORION_ENGINE.isp * 9.80665 / 1000).map((x) => ({ t: kt(x.ms), ratio: x.ratio }));
+const after = massAfterBurns(ORION_ENGINE.isp * G0 / 1000).map((x) => ({ t: kt(x.ms), ratio: x.ratio }));
 const ratioAt = (t) => { let f = 1; for (const x of after) if (x.t <= t) f = x.ratio; return f; };
 // Sunlight at a reference Cr A/m of 4.6e-3 m^2/kg at the start (Cr 1.3,
 // 92 m^2 for 26 t), the mass falling or held; and the same without

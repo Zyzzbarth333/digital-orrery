@@ -38,11 +38,13 @@
 // Output (SI): { rho kg/m^3, T K, Texo K, n: { N2, O2, O, Ar, He, H } m^-3,
 //   M kg/kmol, p Pa, logRho }
 
+import { G0 } from './constants.js';
+
 const D2R = Math.PI / 180;
 const RGAS = 8.31432;                      // J/(mol K)
 const AV = 6.02257e23;
 const RE_EFF = 6356.766;                   // km, MET's spherical Earth
-const gravity = (z) => 9.80665 / (1 + z / RE_EFF) ** 2;   // m/s^2, z in km
+const gravity = (z) => G0 / (1 + z / RE_EFF) ** 2;   // m/s^2, z in km
 
 // Molecular masses (N2, O2, O, Ar, He, H), sea-level volume fractions,
 // thermal diffusion factors.
