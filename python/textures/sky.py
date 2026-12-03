@@ -68,7 +68,7 @@ GREEK = ["alp", "bet", "gam", "del", "eps", "zet", "eta", "the", "iot", "kap", "
          "omi", "pi", "rho", "sig", "tau", "ups", "phi", "chi", "psi", "ome"]
 
 
-def fetch(src: Path) -> None:
+def fetch_sources(src: Path) -> None:
     for rel, url in URLS.items():
         p = src / rel
         if p.exists():
@@ -300,7 +300,7 @@ def main() -> int:
     a = ap.parse_args()
     if (a.src / "sky" / "d3-celestial.commit").exists() and (a.src / "sky" / "d3-celestial.commit").read_text().strip() != D3_COMMIT:
         sys.exit("the cached d3-celestial files are from another commit")
-    fetch(a.src)
+    fetch_sources(a.src)
     stars = hipparcos(a.src)
     check_order(stars, a.out)
     iau, des = iau_names(a.src), bsc(a.src)
