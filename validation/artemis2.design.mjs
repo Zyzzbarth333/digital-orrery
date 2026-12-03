@@ -40,6 +40,7 @@
 
 import fs from 'node:fs';
 import { createState, advance } from '@digital-orrery/physics/nbody.js';
+import { G0 } from '@digital-orrery/physics/constants.js';
 import { vnbDirection } from '@digital-orrery/physics/kernelHost.js';
 import { helioStateEqj } from '@digital-orrery/physics/ephemeris.js';
 import { ORION_ENGINE } from '@digital-orrery/physics/orion.js';
@@ -51,7 +52,7 @@ import {
 import { sys, kt, vnb } from './flown.lib.mjs';
 import { sub, norm, dot, cross, unit } from '@digital-orrery/physics/vec.js';
 
-const FT = 0.3048, MI = 1.609344, G0 = 9.80665;
+const FT = 0.3048, MI = 1.609344;
 export const TARGETS = {
   flybyAltKm: 4067 * MI, flybyMs: Date.parse('2026-04-06T23:00:46Z'),
   eiAltKm: 121.92, eiMs: Date.parse('2026-04-10T23:53:00Z'),

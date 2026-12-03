@@ -26,6 +26,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { elementState } from '@digital-orrery/physics/moons.js';
+import { AU_KM } from '@digital-orrery/physics/constants.js';
 import { cacheDir, cachedFetch, cachedHorizons, soeRows } from './lib/net.mjs';
 
 const CACHE = cacheDir('moons');
@@ -161,7 +162,7 @@ const DENK_ALBEDO = 0.06;
 // Denk's own formula (his table's note 9): D = 1 au (2 / sqrt(p))
 // 10^(-0.2 (H - M_sun)), with 1 au = 149,597,870.7 km and the Sun's
 // apparent V magnitude M_sun = -26.71: 1361 km / sqrt(p) 10^(-H/5).
-const AU_KM = 149597870.7, M_SUN = -26.71;
+const M_SUN = -26.71;
 const diameterFromH = (H, p) => AU_KM * (2 / Math.sqrt(p)) * 10 ** (-0.2 * (H - M_SUN));
 // Grav et al. (2015), Table 3: diameter (km), its error, visible albedo (%).
 const NEOWISE = {

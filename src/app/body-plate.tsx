@@ -27,9 +27,8 @@ import type { IrregularMoon } from '../scene/irregularMoons';
 import { siderealDays, obliquity, solarDays, density, escapeSpeed, sunRotationDays, galacticYears } from '@digital-orrery/physics/bodyfacts.js';
 import { byLabel } from './peek';
 import { norm, sub } from '@digital-orrery/physics/vec.js';
-import { AU_KM } from '@digital-orrery/physics/constants.js';
+import { AU_KM, C_KM_S } from '@digital-orrery/physics/constants.js';
 
-const C_KM_S = 299792.458;
 
 // A moon's motion row: JPL's satellite ephemeris where its system's table
 // for the year is loaded, else the fallback the catalogue names.

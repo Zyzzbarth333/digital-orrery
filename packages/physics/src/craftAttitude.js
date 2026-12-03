@@ -42,8 +42,7 @@ import { makeAttitude, advanceAttitude, limitCycle, setMode, setInertia, thrustA
 import { propagate } from './orbital.js';
 import { density } from './atmosphere.js';
 import { bodyAxesEqj } from './orientation.js';
-import { EARTH_ROTATION } from './constants.js';
-import { G0 } from './rocket.js';
+import { EARTH_ROTATION, G0 } from './constants.js';
 import { dot, norm, unit, clampUnit } from './vec.js';
 
 const D2R = Math.PI / 180;

@@ -14,9 +14,9 @@ import { bodyState } from '../scene/OrreryScene';
 import type { IrregularMoon } from '../scene/irregularMoons';
 import { irregularStateEqjAtTt, irregularSource } from '@digital-orrery/physics/irregularMoons.js';
 import { eqjToEcl, ttSeconds } from '@digital-orrery/physics/ephemeris.js';
+import { C_KM_S } from '@digital-orrery/physics/constants.js';
 import { keepDesignation } from './find-rank';
 
-const C_KM_S = 299792.458;
 const PLANET = { jupiter: 'Jupiter', saturn: 'Saturn', neptune: 'Neptune' } as const;
 
 export function IrregularMoonPlate({ clock, moon: m }: { clock: SimClock; moon: IrregularMoon }) {

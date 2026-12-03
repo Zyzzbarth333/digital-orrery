@@ -15,7 +15,8 @@
 //                          out: thrust-to-weight, sea-level Isp, size, drag
 //   stackAsLauncher        a sized stack as the ROCKET tab's vehicle
 
-import { optimalStaging, deltaVToOrbit, stackPerformance, G0 } from './rocket.js';
+import { optimalStaging, deltaVToOrbit, stackPerformance } from './rocket.js';
+import { G0 } from './constants.js';
 import { LAUNCHERS } from './launchers.js';
 
 // Stage technology: Isp from Curtis Table 6.1 ("Some typical specific

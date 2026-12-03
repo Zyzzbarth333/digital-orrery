@@ -36,6 +36,7 @@
 
 import fs from 'node:fs';
 import { advance, createState } from '@digital-orrery/physics/nbody.js';
+import { G0 } from '@digital-orrery/physics/constants.js';
 import { solarSystemBodies } from '@digital-orrery/physics/bodies.js';
 import { KERNEL_EPOCH_MS, kernelSeconds, kernelMs, stepCraft, vnbDirection } from '@digital-orrery/physics/kernelHost.js';
 import { helioStateEqj } from '@digital-orrery/physics/ephemeris.js';
@@ -143,7 +144,7 @@ for (const b of burns) {
   console.log(`${b.key.padEnd(8)} ${new Date(b.tMid).toISOString().slice(0, 19)}  ${fmt(b.seconds)}  ${(b.mag * 1000).toFixed(3).padStart(9)} m/s ${b.ftps.toFixed(1).padStart(7)} ft/s   ${b.dir.map((x) => x.toFixed(3).padStart(6)).join(' ')}          ${b.nasa ? b.nasa.note : 'not in NASA\'s posts'}`);
 }
 const tli = burns.find((b) => b.key === 'TLI');
-console.log(`  injection burn on the rocket equation: ${(tli.rocket.a0 * 1000).toFixed(3)} m/s^2 at ignition, exhaust velocity ${(tli.rocket.ve * 1000).toFixed(0)} m/s (Isp ${(tli.rocket.ve * 1000 / 9.80665).toFixed(1)} s), mass ratio ${(1 - tli.seconds / tli.rocket.tau).toFixed(3)}`);
+console.log(`  injection burn on the rocket equation: ${(tli.rocket.a0 * 1000).toFixed(3)} m/s^2 at ignition, exhaust velocity ${(tli.rocket.ve * 1000).toFixed(0)} m/s (Isp ${(tli.rocket.ve * 1000 / G0).toFixed(1)} s), mass ratio ${(1 - tli.seconds / tli.rocket.tau).toFixed(3)}`);
 
 // ---------------- 4. the whole mission with the burns ----------------
 const report = (name, d) => {

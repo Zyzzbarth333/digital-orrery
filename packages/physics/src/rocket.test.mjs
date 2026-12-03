@@ -6,7 +6,8 @@
 // the app's own additions: a rotating atmosphere, and the ascent's end
 // state in three dimensions.
 
-import { stackPerformance, optimalStaging, ascent, ascentToState, ascentTrack, launchAzimuth, rotationBonus, circularSpeed, deltaVToOrbit, deltaVDeparture, deltaVToApoapsis, levelAscent, EARTH, G0 } from './rocket.js';
+import { stackPerformance, optimalStaging, ascent, ascentToState, ascentTrack, launchAzimuth, rotationBonus, circularSpeed, deltaVToOrbit, deltaVDeparture, deltaVToApoapsis, levelAscent, EARTH } from './rocket.js';
+import { G0 } from './constants.js';
 import { rvToElements } from './orbital.js';
 
 let failures = 0;

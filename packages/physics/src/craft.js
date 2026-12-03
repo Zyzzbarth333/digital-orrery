@@ -35,8 +35,7 @@ import { vnbDirection, SUN_AT_ORIGIN } from './kernelHost.js';
 import { CraftAttitude } from './craftAttitude.js';
 import { thrustAxis } from './attitude.js';
 import { dot, cross, norm, unit, sub, scale } from './vec.js';
-import { EARTH_ROTATION } from './constants.js';
-import { G0 } from './rocket.js';
+import { EARTH_ROTATION, G0 } from './constants.js';
 
 /** @import { CraftRequest, CraftResult, CraftFailure } from './kernelHost.js' */
 /**

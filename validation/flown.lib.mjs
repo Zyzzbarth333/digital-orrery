@@ -11,6 +11,7 @@
 // Times are Unix ms, UTC.
 
 import '@digital-orrery/physics/deNode.js';
+import { AU_KM } from '@digital-orrery/physics/constants.js';
 import { createState, advance } from '@digital-orrery/physics/nbody.js';
 import { solarSystemBodies } from '@digital-orrery/physics/bodies.js';
 import { KERNEL_EPOCH_MS, kernelSeconds, aimTo, stepCraft } from '@digital-orrery/physics/kernelHost.js';
@@ -286,7 +287,7 @@ export function closestApproach(key, rows, centre, from = -Infinity, to = Infini
 // Returns { pieces: [{ from, to (ms), k: [R, T, N] }], base, fitted (km at
 // each obs: no sunlight, fitted) }.
 export function fitSunlightPieces(a, obs, env, pieceDays) {
-  const AU = 1.495978707e8, P1 = 1361 / 299792458 / 1000;   // km/s^2 per m^2/kg at 1 AU
+  const P1 = 1361 / 299792458 / 1000;   // km/s^2 per m^2/kg at 1 AU
   const b = obs.at(-1), days = (b.ms - a.ms) / 864e5;
   const n = Math.max(1, Math.round(days / pieceDays)), axes = days < 5 ? [0] : [0, 1, 2];
   const edges = Array.from({ length: n + 1 }, (_, i) => a.ms + (b.ms - a.ms) * i / n);
@@ -294,7 +295,7 @@ export function fitSunlightPieces(a, obs, env, pieceDays) {
     const f = (t, r, v, out) => {
       env(t, r, v, out);
       if (ax < 0 || t < t0 || t >= t1) return out;
-      const d = norm(r), R = [r[0] / d, r[1] / d, r[2] / d], N = unit(cross(r, v)), T = cross(N, R), u = [R, T, N][ax], k = P1 * AU * AU / (d * d);
+      const d = norm(r), R = [r[0] / d, r[1] / d, r[2] / d], N = unit(cross(r, v)), T = cross(N, R), u = [R, T, N][ax], k = P1 * AU_KM * AU_KM / (d * d);
       out[0] += k * u[0]; out[1] += k * u[1]; out[2] += k * u[2];
       return out;
     };

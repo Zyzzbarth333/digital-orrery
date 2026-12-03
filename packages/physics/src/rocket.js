@@ -12,8 +12,8 @@
 
 import { density, standardAtmosphere } from './atmosphere.js';
 import { dot, cross, matTVec } from './vec.js';
+import { G0 } from './constants.js';
 
-export const G0 = 9.80665;           // m/s^2, standard gravity (defines Isp)
 
 // Each stage's mass at ignition and burnout, its delta-v (vacuum Isp), burn
 // time and thrust-to-weight at ignition, bottom stage first; the stack's

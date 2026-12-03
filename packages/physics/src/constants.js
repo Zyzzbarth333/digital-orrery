@@ -7,6 +7,8 @@
 export const AU_KM = 149597870.7;               // km, the astronomical unit (IAU 2012 B2)
 export const SUN_RADIUS_KM = 695700;            // km, the Sun's nominal radius (IAU 2015 B3)
 export const EARTH_ROTATION = 7.2921158553e-5;  // rad/s, the Earth's sidereal spin (IERS)
+export const C_KM_S = 299792.458;               // km/s, the speed of light (exact, SI)
+export const G0 = 9.80665;                      // m/s^2, standard gravity (exact; defines Isp)
 
 
 /* ===================================

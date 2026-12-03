@@ -56,12 +56,10 @@ import { density } from './atmosphere.js';
 import { makeEntryGuidance, liftDirection, chuteArea, chuteHeights, heightAbove, aeroAt, machAt } from './entry.js';
 import { sunVisible } from './discs.js';
 import { clampUnit, matMul } from './vec.js';
-import { AU_KM, EARTH_ROTATION, SUN_RADIUS_KM } from './constants.js';
+import { AU_KM, C_KM_S, EARTH_ROTATION, SUN_RADIUS_KM } from './constants.js';
 
 const MOON_ROTATION = 2 * Math.PI / (27.321661 * 86400);   // rad/s, sidereal month
 export const SOLAR_PRESSURE = 1361 / 299792458; // N/m^2 at 1 AU (IAU 2015 B3 nominal irradiance)
-
-export const LIGHT = 299792.458;               // km/s
 
 // The visible fraction with several occulting bodies, taking the deepest
 // (two at once is an overlap the app never meets; the deeper is the
@@ -75,7 +73,7 @@ export function shadow(r, bodies, sunRadius = SUN_RADIUS_KM) {
   const sunRel = [-r[0], -r[1], -r[2]];
   for (const b of bodies) {
     let x = b.r[0] - r[0], y = b.r[1] - r[1], z = b.r[2] - r[2];
-    if (b.v) { const tau = Math.hypot(x, y, z) / LIGHT; x -= b.v[0] * tau; y -= b.v[1] * tau; z -= b.v[2] * tau; }
+    if (b.v) { const tau = Math.hypot(x, y, z) / C_KM_S; x -= b.v[0] * tau; y -= b.v[1] * tau; z -= b.v[2] * tau; }
     const f = sunVisible(sunRel, [x, y, z], b.radius, sunRadius);
     if (f < nu) nu = f;
   }
@@ -160,7 +158,7 @@ const EARTH_SPIN_J = 980;
 // and v relative to the body (IERS 2010 eq. 10.12, beta = gamma = 1). Adds
 // into out.
 function schwarzschild(mu, x, y, z, vx, vy, vz, out) {
-  const r2 = x * x + y * y + z * z, r = Math.sqrt(r2), c2 = LIGHT * LIGHT;
+  const r2 = x * x + y * y + z * z, r = Math.sqrt(r2), c2 = C_KM_S * C_KM_S;
   const k = mu / (c2 * r2 * r), a = 4 * mu / r - (vx * vx + vy * vy + vz * vz), b = 4 * (x * vx + y * vy + z * vz);
   out[0] += k * (a * x + b * vx); out[1] += k * (a * y + b * vy); out[2] += k * (a * z + b * vz);
 }
@@ -299,7 +297,7 @@ export function makeEnvironment(sys, craft = {}) {
   // Earth's Schwarzschild and Lense-Thirring terms within 1.5 million km
   // (geocentric r and v; J along the Earth's pole of date).
   if (craft.relativity ?? true) {
-    const vE = [0, 0, 0], c2 = LIGHT * LIGHT;
+    const vE = [0, 0, 0], c2 = C_KM_S * C_KM_S;
     terms.push((t, r, v, out) => {
       if (!v) return;
       if (sys.muSun > 0) schwarzschild(sys.muSun, r[0], r[1], r[2], v[0], v[1], v[2], out);

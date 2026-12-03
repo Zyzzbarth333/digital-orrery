@@ -15,9 +15,8 @@ import { PROBE_GROUPS, type Probe, type SpacecraftLayer } from '../scene/spacecr
 import { sunlightAt, sunlightRow } from './sunlight';
 import { probeModelKey, probeNote } from '../scene/probeModels';
 import { norm, sub } from '@digital-orrery/physics/vec.js';
-import { AU_KM } from '@digital-orrery/physics/constants.js';
+import { AU_KM, C_KM_S } from '@digital-orrery/physics/constants.js';
 
-const C_KM_S = 299792.458;
 const CENTRE_NAME: Record<string, string> = { sun: 'the Sun', mercury: 'Mercury', venus: 'Venus', earth: 'the Earth', moon: 'the Moon', mars: 'Mars', jupiter: 'Jupiter' };
 const KIND: Record<string, string> = { mercury: 'Mercury orbiter', moon: 'Lunar orbiter', mars: 'Mars orbiter', jupiter: 'Jupiter orbiter', lagrange: 'Observatory near the Sun-Earth line', cruise: 'Probe in interplanetary space' };
 const MONTH: Record<string, number> = { Jan: 0, Feb: 1, Mar: 2, Apr: 3, May: 4, Jun: 5, Jul: 6, Aug: 7, Sep: 8, Oct: 9, Nov: 10, Dec: 11 };

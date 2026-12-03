@@ -6,7 +6,8 @@
 // (docs/physics/rocket.md#real-launchers).
 
 import { LAUNCHERS, F9_ASCENT_PROP } from './launchers.js';
-import { levelAscent, launchAzimuth, rotationBonus, stackPerformance, surfaceSpeed, EARTH, G0 } from './rocket.js';
+import { levelAscent, launchAzimuth, rotationBonus, stackPerformance, surfaceSpeed, EARTH } from './rocket.js';
+import { G0 } from './constants.js';
 import { sizeLauncher, launchBudget, stackAsLauncher, typicalLauncher, STAGE_TECH } from './staging.js';
 
 let failures = 0;

@@ -25,6 +25,7 @@
 //    is from every coarse sample left out.
 
 import '@digital-orrery/physics/deNode.js';
+import { G0 } from '@digital-orrery/physics/constants.js';
 import fs from 'node:fs';
 import { MISSIONS } from '../validation/missions.data.mjs';
 import { vectors, toRow, stepResiduals, findEvents, burnFromSamples, ringingRegions, steadyBurn, fitSteadyBurn, iso, bodyState, distanceTo, sys, kt, coast } from '../validation/flown.lib.mjs';
@@ -161,7 +162,7 @@ fineEvents.sort((x, y) => x.onFrom - y.onFrom);
 // for the length of a burn fitted steady: its change at the engine's
 // thrust.
 let massNow = M.craft.dryMass + M.craft.fuel;
-const ve = M.craft.isp * 9.80665 / 1000;
+const ve = M.craft.isp * G0 / 1000;
 const craftEnv = { mass: M.craft.dryMass + M.craft.fuel, area: M.craft.area, cr: M.craft.cr };
 
 // Each burn named: the published one it matches (by its day, or within an

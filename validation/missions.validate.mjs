@@ -17,6 +17,7 @@
 //   node validation/missions.validate.mjs [id ...]   (all, by default)
 
 import '@digital-orrery/physics/deNode.js';
+import { C_KM_S, EARTH_ROTATION, G0 } from '@digital-orrery/physics/constants.js';
 import fs from 'node:fs';
 import { MISSIONS } from './missions.data.mjs';
 import { toRow, coast, about, steadyBurn, fitSteadyBurn, fitSunlightPieces, sys, kt, bodyState, closestApproach, burnFromSamples } from './flown.lib.mjs';
@@ -28,7 +29,6 @@ const check = (name, ok) => { console.log(`  ${ok ? 'PASS' : 'FAIL'}  ${name}`);
 const header = (s) => { console.log('='.repeat(72)); console.log(s); console.log('='.repeat(72)); };
 const hhmm = (ms) => new Date(ms).toISOString().slice(0, 19).replace('T', ' ');
 const RE = 6378.137, F_WGS84 = 1 / 298.257223563;
-const G0 = 9.80665;
 const RADIUS = { earth: RE, moon: 1737.4, venus: 6051.8, mercury: 2439.4, mars: 3396.2 };
 
 // Height above the WGS-84 ellipsoid of a geocentric J2000 position at ms
@@ -305,7 +305,7 @@ for (const id of ids) {
       // to six Earth flybys, d the declinations of the incoming and outgoing
       // asymptotes. The kernel has no such term: what it leaves at the end of
       // the pass is the bound on one in the reconstruction.
-      const K = 2 * 7.2921158553e-5 * RE / 299792.458;
+      const K = 2 * EARTH_ROTATION * RE / C_KM_S;
       const vinf = (p) => { const v2 = dot(p.v, p.v) - 2 * 398600.4418 / norm(p.r); return Math.sqrt(Math.max(v2, 0)); };
       const asym = (p, sign) => {
         // The asymptote's direction from the osculating hyperbola.

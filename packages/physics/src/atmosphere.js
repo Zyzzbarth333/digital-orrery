@@ -13,8 +13,9 @@
 
 import { metAtmosphere } from './atmosphereMET.js';
 import { spaceWeatherAt } from './spaceWeather.js';
+import { G0 } from './constants.js';
 
-const G0 = 9.80665, RSTAR = 8314.32, M0 = 28.9644, R_GEO = 6356.766;   // m/s^2, J/(kmol K), kg/kmol, km
+const RSTAR = 8314.32, M0 = 28.9644, R_GEO = 6356.766;   // J/(kmol K), kg/kmol, km
 // Base geopotential altitude (km), temperature (K) and lapse rate (K/km).
 const LAYERS = [[0, 288.15, -6.5], [11, 216.65, 0], [20, 216.65, 1.0], [32, 228.65, 2.8], [47, 270.65, 0], [51, 270.65, -2.8], [71, 214.65, -2.0], [84.852, 186.946, 0]];
 const P_BASE = [101325];
