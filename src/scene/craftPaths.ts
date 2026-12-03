@@ -16,6 +16,7 @@
 // Math.hypot norm: several times faster, and Trail.push takes one for each
 // craft each frame.
 import { dot, cross, len, scale } from '@digital-orrery/physics/vec.js';
+import { eqjToEcl } from '@digital-orrery/physics/ephemeris.js';
 
 type V3 = [number, number, number];
 
@@ -105,12 +106,9 @@ export function conicAround(r: number[], v: number[], mu: number, rMax: number, 
   return { ahead, back };
 }
 
-// J2000 equatorial -> ecliptic, by the mean obliquity at J2000 (the same
-// rotation astronomy-engine and the rest of the scene use).
-const EPS = (23.4392911 * Math.PI) / 180, CE = Math.cos(EPS), SE = Math.sin(EPS);
-export function eqjToEclFast(a: number[]): V3 {
-  return [a[0], CE * a[1] + SE * a[2], -SE * a[1] + CE * a[2]];
-}
+// J2000 equatorial -> ecliptic: ephemeris.js's eqjToEcl, the rotation the
+// bodies are drawn by, so a craft and its planet share one frame.
+export const eqjToEclFast = (a: number[]): V3 => eqjToEcl(a) as V3;
 
 // The flown path, relative to the primary, kept while the primary is the
 // same: a point whenever the craft has moved 0.5 % of its distance from the

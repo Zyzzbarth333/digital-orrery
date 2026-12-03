@@ -259,8 +259,10 @@ keepDesignation: one line for a designation
   PASS  conicPoints of a hyperbola pass periapsis and end at the drawn reach
   PASS  conicPoints of a radial path (no angular momentum) draw nothing
   PASS  conicAround puts the craft at the middle vertex, and the conic about it
+  PASS  eqjToEcl turns by the J2000 obliquity of 84381.448" (within 1 mm at 1 au)
+  PASS  a craft at the Earth (eqjToEclFast) is drawn where the Earth is (helioStateEcl), within 1 mm
 
-18 passed, 0 failed
+20 passed, 0 failed
 
 >>> node src/scene/renderScale.test.mjs
   PASS  slow frames step the ratio down by 0.2 at the second slow window
@@ -961,7 +963,7 @@ CASE 17: the planets' major moons, flown with their gravity: Europa, Titan
   PASS  the parking orbit at Europa holds the way out (as the stay turns it) to 0.5 deg, so leaving costs within 1 % of the price
   down on Europa: landed on europa: 2.1 m/s at touchdown, 1681 m/s for the descent (descent orbit 58, braking 1513 at 8.30 m/s^2, across 31.5, last 78) (tolerance 3 m/s)
   PASS  Earth orbit to a Europa landing, flown: a descent, down under 3 m/s, no trouble
-  Titan entry 2034-05-17: 5.226 km/s about Titan; perigee 1000.01 km up against 1000 planned (tolerance 5 km)
+  Titan entry 2034-05-17: 5.225 km/s about Titan; perigee 1000.01 km up against 1000 planned (tolerance 5 km)
   PASS  Earth orbit to Titan, flown: aimed at Titan, an entry at the planned height within 5 km, no trouble
   Europa flyby: europa, europa, europa, europa, europa; closest 2060.8 km from Europa's centre, planned 2060.8 (tolerance 5 km)
   PASS  a flyby of Europa via Jupiter is aimed at Europa and passes within 5 km of the planned periapsis; flown on, it falls into Jupiter as its plan does, and that is its only trouble
@@ -973,7 +975,7 @@ CASE 12: near 180 degrees round the Sun, the broken plane (Abilleira 2007)
 ============================================================
   23 d at the Moon: 180.40 deg round the Sun; direct 15.69 km/s on a plane tilted 20.1 deg; broken plane 4.572 km/s with 60.9 m/s at the break; the plan's deep-space burn 4.558
   PASS  at 180.4 deg the direct arc tilts over 10 deg and costs over three times the broken plane; the planner takes a deep-space burn, cheaper still
-  first arc 0.0e+0 deg off the Earth's plane; the break at 47.0 % of the flight (2027-03-26); two-body gaps at the break 2.9e-6 km and at Mars 4.5e-6 km
+  first arc 0.0e+0 deg off the Earth's plane; the break at 47.0 % of the flight (2027-03-26); two-body gaps at the break 2.8e-6 km and at Mars 4.6e-6 km
   PASS  the first arc lies in the Earth's orbit plane (to 1e-6 deg), the arcs join at the break and reach Mars (to 1 m, two-body), the break near halfway as Abilleira has it (40 to 60 %)
   the break: 60.869 m/s against 2 v_h sin(d/2) = 60.869 (v_h 24.02 km/s); the turn 0.1452 deg, Mars -0.1373 deg off the plane and 71.09 deg on: Napier 0.1452 deg
   PASS  the burn at the break is the pure plane change (to 1e-3 of it), and its turn the one Napier's rule gives for Mars's height off the plane (to 1 %)
@@ -1079,7 +1081,7 @@ CASE 8: resonant returns to the same body (Galileo, 1989-95)
 ============================================================
 CASE 15: burn nodes on a leg of two arcs (a deep-space burn, a bi-elliptic leg)
 ============================================================
-  deep-space burn, a node with no burn before the break: misses Mars by 0.001 m, break 59.122 m/s (planned 59.122); after it: 0.002 m
+  deep-space burn, a node with no burn before the break: misses Mars by 0.002 m, break 59.122 m/s (planned 59.122); after it: 0.001 m
   PASS  a node with no burn before or after the break leaves the deep-space burn as planned: on target to 1 m, the same delta-v to 1e-9 km/s
   a 50 m/s prograde node before the break: misses by 853 thousand km, the break 82.8 m/s; aimed (at the break point): 0.002 m off, total 8.539323 km/s against 8.539323
   PASS  a push before the break misses and the break burn pays for it; aiming the node at the break point brings it back on target to 1 m and to the plan's delta-v (1e-6 km/s)
@@ -1119,7 +1121,7 @@ CASE 9: landings, flown: down to the Moon, a stay, up and home; and a moon left 
   PASS  up into orbit for under 10 % over its speed, then home: through the air at Earth, no impact
   PASS  the way home within 10 km of the aimed point, the entry perigee within 5 km of the planned 120 km
   PASS  flown in the full model (the Moon's GRAIL field to degree 50, mascons and all; the Earth's field, drag and sunlight), with no trouble: no fallback to the bare model
-  flown live in the full model: landed on moon; lift off from moon; landed on earth; down 61 m from the headless flight's site
+  flown live in the full model: landed on moon; lift off from moon; landed on earth; down 32 m from the headless flight's site
   PASS  flown live by the Craft in the full model: down on the Moon within 100 m of the headless site and held, up into orbit after the stay, down at Earth, never crashed
   the bare model's burns flown live in the full one: came down on moon at 39 m/s: not a landing; impact on moon
   PASS  the bare model's burns, flown live with the mascons on, miss their site (a crash, or kilometres off): why the craft no longer flies bare
@@ -1311,7 +1313,7 @@ CASE 18: a craft's own first leg near 180 degrees round the Sun (Abilleira 2007;
 ============================================================
   leaving 18 Nov: 180.39 deg round the Sun; direct 12.723 km/s on a plane tilted 14.3 deg to the craft's; broken plane 5.474; the plan's deep-space burn 5.471, 42 m/s on 2027-03-21
   PASS  at 180.4 deg from the craft the direct arc tilts over 10 deg and costs over twice the plan; the planner takes a deep-space burn, cheaper than the broken plane
-  broken plane: its first arc 0.0e+0 deg off the craft's orbit plane (1.001 deg off the Earth's); from the craft's place 0.0e+0 km; two-body gaps at the break 2.4e-6 km and at Mars 2.1e-6 km
+  broken plane: its first arc 0.0e+0 deg off the craft's orbit plane (1.001 deg off the Earth's); from the craft's place 0.0e+0 km; two-body gaps at the break 2.5e-6 km and at Mars 2.1e-6 km
   PASS  the broken plane's first arc leaves from the craft (to 1 m) in the craft's own orbit plane (to 1e-6 deg; the Earth's is 0.5 deg or more off), and the arcs join and reach Mars (to 1 m, two-body)
   leaving 9 to 29 Nov: a deep-space burn on 18 days (11 to 28 Nov, its burn 6 14 21 27 32 36 39 42 43 44 43 42 39 35 31 25 18 9 m/s); price 5.181 5.203 5.229 5.257 5.287 5.319 5.354 5.391 5.430 5.471 5.514 5.558 5.605 5.654 5.704 5.757 5.811 5.866 5.924 5.983 6.044 km/s; largest second difference 3.7 m/s, direct 10211 m/s (tolerances 0.1 m/s, 10 m/s, 20 m/s)
   PASS  from the craft across the band the plan is never dearer than the direct arc or the broken plane (to 0.1 m/s), its burn under 10 m/s where it takes over from the direct arc, and its price smooth (second difference under 20 m/s a day) where the direct arc's leaps (over 1 km/s)
@@ -1388,7 +1390,7 @@ CASE 26: down a planet's well to its moon when the aims' trial runs fall into th
 ============================================================
   Io orbit, two days after the porkchop arrival from a June 2027 start: 2 aim(s) at the planet's B-plane; Io passed 0.1 km off the planned periapsis; corrections 377 m/s
   PASS  Io orbit, two days after the porkchop arrival from a June 2027 start: an aim whose runs fall into the planet aims at its B-plane instead; nothing hit, the moon within 5 km of the planned periapsis, corrections under 0.5 km/s, no trouble
-  a Europa flyby on the porkchop dates from a January 2028 start: 2 aim(s) at the planet's B-plane; Europa passed 0.1 km off the planned periapsis; corrections 407 m/s
+  a Europa flyby on the porkchop dates from a January 2028 start: 2 aim(s) at the planet's B-plane; Europa passed 0.1 km off the planned periapsis; corrections 411 m/s
   PASS  a Europa flyby on the porkchop dates from a January 2028 start: an aim whose runs fall into the planet aims at its B-plane instead; nothing hit, the moon within 5 km of the planned periapsis, corrections under 0.5 km/s, no trouble
   Rhea orbit, 12 h after the porkchop arrival from a November 2026 start: 1 aim(s) at the planet's B-plane; Rhea passed 0.0 km off the planned periapsis; corrections 334 m/s
   PASS  Rhea orbit, 12 h after the porkchop arrival from a November 2026 start: an aim whose runs fall into the planet aims at its B-plane instead; nothing hit, the moon within 5 km of the planned periapsis, corrections under 0.5 km/s, no trouble
@@ -1401,16 +1403,16 @@ CASE 27: from a planet's parking orbit to its moon, left from where the craft is
   flown 10 turns, J2 alone: node 0.9995 of eq. (4.52); the argument of latitude's excess over n 1.0022 of first-order theory
   PASS  the parking orbit flown in the zonal field: its node and its argument of latitude move at first-order J2 theory's rates, within 1 % of J2's share
   PASS  parkedAt at the start is the start, to a kilometre
-  Jupiter orbit 344,000 km up for 32.57 d, then Io: leaves from where the craft is, 1574 m/s; 15.72 km/s in all
+  Jupiter orbit 344,000 km up for 32.57 d, then Io: leaves from where the craft is, 1573 m/s; 15.72 km/s in all
   PASS  the leg to Io leaves from the craft's place on its parking orbit at the departure (to a metre), for the burn from the craft's velocity there
-  flown: phase at jupiter: 0.0 deg off where the plan has the craft; 8 turns on a phasing orbit, 2 x 0.1 m/s; phase at jupiter: 7.3 deg off where the plan has the craft; 7 turns on a phasing orbit, 2 x 17.0 m/s; depart jupiter: 1625 m/s, 13 min from the planned time, 1.0 deg from the planned point (the plan's 1574); corrections 0.94 km/s; hits io
+  flown: phase at jupiter: 0.0 deg off where the plan has the craft; 8 turns on a phasing orbit, 2 x 0.1 m/s; phase at jupiter: 7.3 deg off where the plan has the craft; 7 turns on a phasing orbit, 2 x 17.0 m/s; depart jupiter: 1623 m/s, 13 min from the planned time, 1.0 deg from the planned point (the plan's 1573); corrections 0.94 km/s; hits io
   PASS  flown: the craft phased in two passes to the plan's place, leaving within an hour of the planned time for within 5 % of the planned burn, for under 1.5 km/s of corrections in all (5.15 waiting for the craft to come round)
 ============================================================
 CASE 28: into a parking orbit the next leg leaves from, the capture where and when the plan has it
 ============================================================
   200,000 km up: 2 point aims; capture at jupiter: 9510 m/s (impulsive 9493), steered from 269901 km (pitch -2.2 then -2.5 deg), yawed 2.44 deg to the plan's plane (0.89 to 0.000 deg off); Jupiter 10 km off; the first phase pass 0.2 deg; depart jupiter: 2310 m/s, 6 min from the planned time, 1.4 deg from the planned point (the plan's 2305)
   PASS  200,000 km up: two aims at the planned periapsis, the capture within 50 km of its radius and yawed (2.44 deg) into the plan's plane to 0.01 degrees, the craft within 2 degrees of the plan's place after it, and the departure within an hour and 5 % of the plan's
-  344,000 km up: 2 point aims; capture at jupiter: 7875 m/s (impulsive 7865), steered from 413900 km (pitch -1.0 then -1.1 deg), yawed 2.15 deg to the plan's plane (0.80 to 0.000 deg off); Jupiter 11 km off; the first phase pass 0.0 deg; depart jupiter: 1625 m/s, 13 min from the planned time, 1.0 deg from the planned point (the plan's 1574)
+  344,000 km up: 2 point aims; capture at jupiter: 7875 m/s (impulsive 7865), steered from 413900 km (pitch -1.0 then -1.1 deg), yawed 2.15 deg to the plan's plane (0.80 to 0.000 deg off); Jupiter 11 km off; the first phase pass 0.0 deg; depart jupiter: 1623 m/s, 13 min from the planned time, 1.0 deg from the planned point (the plan's 1573)
   PASS  344,000 km up: two aims at the planned periapsis, the capture within 50 km of its radius and yawed (2.15 deg) into the plan's plane to 0.01 degrees, the craft within 2 degrees of the plan's place after it, and the departure within an hour and 5 % of the plan's
   PASS  a capture as the last stop is aimed as before: no point aims, no plan's plane to yaw into
 RESULT: all checks PASSED
@@ -2963,7 +2965,7 @@ CASE 2: why the craft hits Jupiter on the way to Io
 CASE 3: what to change: Earth to Io orbit, 13.7 km/s against a budget of 8
 ============================================================
   trajectory: Io is reached through Jupiter's gravity: the approach stays 352,272 km over its cloud tops; the kernel's flight drifted into it
-    Stop in Jupiter orbit first, 344,000 km up: 16.93 km/s, +3.24
+    Stop in Jupiter orbit first, 344,000 km up: 16.92 km/s, +3.24
     Leave Earth 2029-01-05 instead: 13.11 km/s, -0.57
   windows: 
     Leave Earth 2029-01-05, its best date: 13.11 km/s, -0.57

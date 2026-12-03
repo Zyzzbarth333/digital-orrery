@@ -88,8 +88,8 @@ export function decodeSmallBodies(buffer) {
   return out;
 }
 
-// The obliquity of the J2000 ecliptic (IAU 1976, 84381.448"), as
-// astronomy-engine's and SPICE's ECLIPJ2000 use it.
+// The obliquity of the J2000 ecliptic (IAU 1976, 84381.448"), as SPICE's
+// ECLIPJ2000 and ephemeris.js's eqjToEcl use it.
 const EPS = 84381.448 / 3600 * Math.PI / 180, CE = Math.cos(EPS), SE = Math.sin(EPS);
 
 // The NAIF id of a numbered asteroid by its SBDB designation (2000000 plus

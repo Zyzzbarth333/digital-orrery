@@ -76,7 +76,13 @@ const BODIES = {
   moon: Astronomy.Body.Moon,
 };
 
-const EQJ_TO_ECL = Astronomy.Rotation_EQJ_ECL();
+// Ecliptic J2000: EQJ turned about x by the J2000 obliquity, 84381.448",
+// the one SPICE's ECLIPJ2000 and JPL's ecliptic elements use
+// (docs/physics/frames-and-time.md). astronomy-engine's Rotation_EQJ_ECL
+// takes IAU 2006's 84381.406", 0.042" off it: the planets were drawn 22 km
+// (the Earth) to 116 km (Jupiter) from the craft and small bodies, which
+// use 84381.448".
+const EPS = (84381.448 / 3600) * (Math.PI / 180), CE = Math.cos(EPS), SE = Math.sin(EPS);
 
 function bodyOf(key) {
   const b = BODIES[key];
@@ -199,21 +205,17 @@ export function helioStateEqjAtTt(key, tt) {
 export function helioStateEcl(key, date) {
   const de = deState(key, date);
   if (de) return { r: eqjToEcl(de.r), v: eqjToEcl(de.v) };
-  const s = Astronomy.HelioState(bodyOf(key), date);
-  return toKm(Astronomy.RotateState(EQJ_TO_ECL, s));
+  const s = toKm(Astronomy.HelioState(bodyOf(key), date));
+  return { r: eqjToEcl(s.r), v: eqjToEcl(s.v) };
 }
-
-const ECL_TO_EQJ = Astronomy.Rotation_ECL_EQJ();
 
 // Rotate an ecliptic J2000 vector [x, y, z] back to equatorial J2000 (EQJ),
 // the frame the n-body kernel uses.
 export function eclToEqj(v) {
-  const r = Astronomy.RotateVector(ECL_TO_EQJ, new Astronomy.Vector(v[0], v[1], v[2], new Astronomy.AstroTime(0)));
-  return [r.x, r.y, r.z];
+  return [v[0], CE * v[1] - SE * v[2], SE * v[1] + CE * v[2]];
 }
 
 // Rotate an equatorial J2000 (EQJ) vector [x, y, z] into ecliptic J2000.
 export function eqjToEcl(v) {
-  const r = Astronomy.RotateVector(EQJ_TO_ECL, new Astronomy.Vector(v[0], v[1], v[2], new Astronomy.AstroTime(0)));
-  return [r.x, r.y, r.z];
+  return [v[0], CE * v[1] + SE * v[2], -SE * v[1] + CE * v[2]];
 }
