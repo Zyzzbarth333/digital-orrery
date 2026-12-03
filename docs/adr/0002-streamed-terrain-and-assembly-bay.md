@@ -1,6 +1,6 @@
 # ADR-0002: A streamed, true-scale Earth near the ground, and an assembly bay for rockets
 
-**Status:** Proposed (19 Nov 2026)
+**Status:** Proposed (19 Nov 2026). Part 1's phase 0 decided (3 Dec 2026): see its result under Phases and gates.
 **Date:** 19 Nov 2026
 **Deciders:** Isaac Ziebarth
 **Builds on:** [ADR-0001](0001-data-physics-and-boundaries.md): the data outside git, behind a manifest; the physics in `packages/physics`, behind the golden snapshot; the long-term data host on Cloudflare R2 behind a domain of Isaac's own.
@@ -121,9 +121,9 @@ Estimates for phase 0 to measure:
 ### Phases and gates
 
 **Phase 0: a spike, local only, nothing hosted**
-1. [ ] 3DTilesRendererJS over Kennedy, with AWS Terrain Tiles for the heights and GIBS for the imagery, in the existing scene.
-2. [ ] Depth: try w in metres in the logarithmic depth, and the reversed depth buffer.
-3. [ ] **Gate:**
+1. [x] 3DTilesRendererJS over Kennedy, with AWS Terrain Tiles for the heights and GIBS for the imagery, in the existing scene.
+2. [x] Depth: try w in metres in the logarithmic depth, and the reversed depth buffer.
+3. [x] **Gate:**
    - **Frame:** the tiles meet the body-fixed Earth and the ROCKET tab's pad within a pixel at 2 m up, with no jitter as the Earth turns under time warp.
    - **Depth:** a stack on the pad shows no z-fighting from 2 m to 1,000 km.
    - **Phone:** `npm run bench:frames -- --gpu intel --size 390x844 --dpr 2` is within 2 ms of today's Earth close-up, with the tile cache capped at a stated byte limit.
@@ -131,11 +131,54 @@ Estimates for phase 0 to measure:
    - **Golden snapshot** unchanged (`npm run golden -- --api`): no physics moves.
    - **Decision:** option 1 or option 2, written into this ADR.
 
+
+**Phase 0 result (3 Dec 2026).** The figures below are the spike's own measurements. The spike drew Kennedy's LC-39A and 39B from 3,000 km down to 2 m, behind `?terrain=1`, with 3d-tiles-renderer 0.5.4:
+- heights from AWS Terrain Tiles, through a subclass of the library's own `TerrariumMeshPlugin` that adds EGM96's N (−29.85 m at the Cape) for ellipsoidal heights;
+- imagery from GIBS's HLS S30 layer for 10 Nov 2026 (30 m), on the terrain's Web Mercator tiling, which the plugin's overlay must share;
+- the tiles in the Earth mesh's own body-fixed position and rotation, streaming only below the height where the 8k maps go soft.
+
+Its code is kept on a local branch, `spike/terrain-kennedy` (9e270c1), as a record; it is not for merging.
+
+| Gate | Measured | Verdict |
+|---|---|---|
+| Frame | The tiles' frame against the app's within 3e-4 px. At 2 m, a stack's base sits 0.7 mm (0.014 px) from the drawn terrain | Pass |
+| Jitter | Over 8.5 simulated hours at 1 h/s, the tiles and the base move under 6e-4 px; the ground image shifts under 0.015 px between shots 2 s apart | Pass |
+| Depth | Today's log depth resolves 1 m at every height, so a stack on its pad fights. In metres it resolves 1 mm at 2 m and 100 m, 1 cm at 1 km, 10 cm at 10 km and 1 m at 100 km. The reversed buffer resolves 1 mm to 10 cm over the same range. At 1,000 km all three fight at 1 m or less, about 0.05 % of a pixel there | Pass, with either |
+| Phone, Intel (390 × 844 at DPR 2) | Today's Earth close-up 24.6 ms; the terrain at 10 km 35–41 ms, and 30.3 ms at a 2 px screen-space error; at 300 m 39.8 ms, and 36.2 ms at 2 px. The load average was 28–44, and rounds varied by ±5 ms | **Fail**: 5.6 ms over at best |
+| Phone, RTX 5070 Ti | Earth close-up 16.0 ms; terrain at 10 km 13.2 ms and at 300 m 14.9 ms, both at 2 px | Pass |
+| Bundle | 35.1 kB gzipped, in a chunk loaded by dynamic import only; the app's own chunk grows 1.3 kB | Pass |
+| Golden | `node validation/golden.mjs --api` all identical | Pass |
+
+**Decisions (3 Dec 2026):**
+1. **Option 1, 3DTilesRendererJS.** It fits the floating origin and the body-fixed frame exactly, its skirts and stitched borders left no cracks, and its cache caps work. About 500 lines replace the loading, cache, level of detail and overlay compositing a quadtree of our own would need. The Intel cost is per pixel (the bump map and the overlay), which option 2 would pay too.
+2. **Depth: the logarithmic depth with w in metres.** It needs no extension, costs what today's does, and resolves under 0.5 % of a pixel's footprint from 2 m to 100 km. The reversed buffer is about ten times finer from 1 to 100 km, but it switches the logarithmic depth off for the whole app, needs a float depth target, and gains nothing at 1,000 km. It stays the fallback.
+3. **Phones: a 2 px screen-space error target**, with phase 1 closing the rest of the Intel gap (below). The phone gate stays as written: within 2 ms of today's Earth close-up.
+
+**What the spike found besides:**
+- **Two bugs in the app, both fixed.**
+  - The planets were turned into the ecliptic by astronomy-engine's obliquity and the craft by the J2000 one, so every craft was drawn 22 km from the Earth it orbits (#242).
+  - The ROCKET tab read the pads' geodetic latitudes as geocentric, putting the pad 18 km north (#243).
+- **Placing objects.** The plugin's `sampleCartographicElevation` is 0.3–0.7 m off the drawn mesh; a raycast against the drawn tiles is within 0.1 mm.
+- **The air near the ground.** The atmosphere shell takes the ellipsoid as the ground. At the Cape the real ground is 15–30 m below it, so a camera standing there sees opaque fog; the 2 m shots were taken without air.
+- **The terrain's detail.** The plugin fetches even zoom levels only, so the Terrarium heights stop at zoom 14 (8.4 m a pixel), with at most 32 × 32 vertices a tile (33 m apart).
+- **Library behaviour to work round:**
+  - the overlay compositor threw "image source is detached" when the cache reached its tile cap;
+  - `TilesGroup` doesn't force its children's matrices;
+  - the float height texture needs `OES_texture_float_linear`, not yet checked on phones.
+- **Pad coordinates.** The ROCKET tab's LC-39B coordinates fall on the flame trench, about 100 m north of the hardstand.
+- **Datums.** The hardstand tops read 14.0 m above EGM96 at LC-39A (14.6 m published) and 15.7 m at LC-39B (16.8 m published), against NASA's 2004 LC-39 fact sheet as the spike read it (not re-checked here; its "sea level" datum is unverified). EGM96 − EGM2008 is −0.17 m at the pads, and the body's IAU ellipsoid lies 0.4 m inside WGS-84.
+
 **Phase 1: pad regions, our own tiles**
 1. [ ] Prerequisites from ADR-0001: phase B's gate closed (a fresh clone runs, and the site loads on a phone), and the domain and R2 decision taken.
-2. [ ] A pipeline in `pipelines/terrain/`: GLO-30 to ellipsoidal heights, to quantized-mesh [12] or 3D Tiles [21]; Sentinel-2 cloudless 2016 to KTX2; one manifest entry for each set.
-3. [ ] Upload to R2, and fetch the tiles through the loaders' base URL.
-4. [ ] **Gate:**
+2. [ ] From phase 0:
+   - close the Intel phone gap with KTX2 imagery and the body's own shader on the tiles, at a 2 px error on phones;
+   - ship the depth in metres;
+   - let the atmosphere know the terrain's ground;
+   - place objects by raycast;
+   - correct the pads' coordinates to their hardstands.
+3. [ ] A pipeline in `pipelines/terrain/`: GLO-30 to ellipsoidal heights, to quantized-mesh [12] or 3D Tiles [21]; Sentinel-2 cloudless 2016 to KTX2; one manifest entry for each set.
+4. [ ] Upload to R2, and fetch the tiles through the loaders' base URL.
+5. [ ] **Gate:**
    - **Heights:** heights at sampled points match the GLO-30 rasters within the tiles' stated quantisation. The EGM2008 conversion is checked against NGA's own geoid values at a few points.
    - **Credits:** every notice and disclaimer [5], [15], [17] is in the credits table and the app.
    - **Cost:** a descent's bytes and tile count on a phone are measured and written to [performance](../performance.md).
