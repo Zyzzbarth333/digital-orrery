@@ -88,12 +88,14 @@ and their float32 positions about the primary missed it by up to 500 m.
 Close up, they are drawn relative to the craft
 ([Mission](mission.md#the-readout)).
 
-In the scene's 24-bit depth buffer, the logarithmic depth resolves
-$\Delta w \approx 2^{-24} \ln 2 \, \log_2(\text{far} + 1)\,(1 + w)$, with $w$
-in render units: about 1.4 m anywhere within a few hundred kilometres. Lines don't write depth, so this
-doesn't matter for them. A 3D model of the craft seen from 50 m would
-need its own pass (the second way above) for parts closer together than
-that.
+In the scene's 24-bit depth buffer, the logarithmic depth counts in metres
+([Scene](scene.md#floating-origin)) and resolves
+$\Delta w \approx 2^{-24} \ln 2\,(\log_2(\text{far} + 1) + \log_2 K)\,(1 + w)$,
+with $w$ in metres, $K = 10^6$ metres per render unit and far the far plane
+in render units: about 7 µm at 2 m, 0.1 mm at 50 m and 0.2 m at 100 km.
+Lines don't write depth, so this doesn't matter for them. A 3D model of the
+craft seen from 50 m is resolved to a tenth of a millimetre, so it needs no
+pass of its own (the second way above) for its parts to be told apart.
 
 ### Panning
 
