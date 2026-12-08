@@ -245,6 +245,8 @@ export class OrreryScene {
   private dayHidden = new Set<FocusKey>();
   private planetMags = new Map<BodyKey, number>();
   private planetMagsAt = NaN;
+  // Whether a drawn direction is under the ground view's horizon.
+  private belowGround = (p: THREE.Vector3): boolean => this.ground?.belowHorizon(p) ?? false;
   private buffer = new THREE.Vector2();
   private scale: RenderScale;
   private states = {} as Record<FocusKey, BodyState>;
@@ -1619,15 +1621,19 @@ export class OrreryScene {
       this.spacecraft.modelled = false;
       this.camera.updateMatrixWorld();
       // The sky's light by the Sun's true altitude, the stars it leaves,
-      // and the air in the sky's layers.
+      // and the air in the sky's layers, the satellites and the craft.
       this.skyLeft = ground.setSun(this.sunTrue);
       this.updateDaySky(ground, tMs);
       this.sky.setAir(this.zenith);
       if (this.stars) setAir(this.stars.material as THREE.ShaderMaterial, this.zenith);
+      this.satellites.setAir(this.zenith, this.belowGround);
+      this.spacecraft.setAir(this.zenith);
     } else {
       this.skyLeft = 1;
       this.sky.setAir(null);
       if (this.stars) setAir(this.stars.material as THREE.ShaderMaterial, null);
+      this.satellites.setAir(null);
+      this.spacecraft.setAir(null);
       this.craftLayer.setView(this.pxScale);
       const probe = this.focusProbe !== null ? this.spacecraft.modelPose(tMs) : null;
       this.craftLayer.place(crafts, cam, UNIT_KM, { sunEcl: this.states.sun.r as Vec3, earthEcl: this.states.earth.r as Vec3 }, probe ? [probe] : []);

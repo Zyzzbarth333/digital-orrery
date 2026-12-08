@@ -21,6 +21,9 @@
 //   planet, an L-point observatory's half a year about the Earth, a probe's
 //   two months about the Sun, centred on the clock and resampled as it
 //   moves.
+// - From the ground (setAir) a marker is placed where the air lifts its
+//   craft, by refraction at its true altitude (air.ts,
+//   docs/frontend/ground-view.md#the-air); the paths are not.
 
 import * as THREE from 'three';
 import { eqjToEcl } from '@digital-orrery/physics/ephemeris.js';
@@ -32,6 +35,7 @@ import { probeModelKey } from './probeModels';
 import type { ModelPose } from './craftModels';
 import { eqjToRenderMatrix, UNIT_KM } from './units';
 import { makeMarker } from './view';
+import { airLift } from './air';
 import { norm } from '@digital-orrery/physics/vec.js';
 import { SUN_RADIUS_KM } from '@digital-orrery/physics/constants.js';
 
@@ -76,6 +80,8 @@ export class SpacecraftLayer {
   private cam: V3 = [0, 0, 0];
   private focusKey: string | null = null;
   private disposed = false;
+  // On the ground, the place's zenith (render axes, unit); null elsewhere.
+  private up: THREE.Vector3 | null = null;
   // A marker clicked: the scene flies there.
   onPick: (key: string) => void = () => {};
   // The craft list, once the index has loaded.
@@ -191,6 +197,11 @@ export class SpacecraftLayer {
     return { key: `probe:${key}`, spec: { kind: 'probe', key: m }, rEcl: r, axes: [[1, 0, 0], [0, 1, 0], [0, 0, 1]], firing: false };
   }
 
+  // Each frame: the place's zenith on the ground, or null off it.
+  setAir(up: THREE.Vector3 | null): void {
+    this.up = up ? (this.up ?? new THREE.Vector3()).copy(up) : null;
+  }
+
   setFocus(key: string | null): void {
     this.focusKey = key;
     for (const [k, el] of this.markers) el.classList.toggle('focused', k === key);
@@ -292,7 +303,8 @@ export class SpacecraftLayer {
   shade: ((r: V3) => { nu: number; state: string; by: string | null }) | null = null;
 
   // hide: a place (render axes, from the camera) out of sight besides, as
-  // under the ground view's horizon (labels.ts).
+  // under the ground view's horizon (labels.ts); on the ground it is given
+  // the lifted place, and it hides what the Earth would.
   label(camera: THREE.Camera, w: number, h: number, hide?: (p: THREE.Vector3) => boolean): void {
     const ix = this.index;
     if (!ix) return;
@@ -309,8 +321,11 @@ export class SpacecraftLayer {
       const rel: V3 = [o[0] + re[0] - cam[0], o[1] + re[1] - cam[1], o[2] + re[2] - cam[2]];
       const dCentre = Math.hypot(o[0] - cam[0], o[1] - cam[1], o[2] - cam[2]);
       if (!focused && dCentre > GROUP[c.group].showKm) { el.style.display = 'none'; continue; }
-      if (behind(rel, [o[0] - cam[0], o[1] - cam[1], o[2] - cam[2]], s.centre === 'sun' ? SUN_RADIUS_KM : BODY_BY_KEY[s.centre as BodyKey]?.radiusKm ?? 0)) { el.style.display = 'none'; continue; }
+      // From the ground the Earth hides what the horizon does (hide).
+      const ground = this.up !== null && s.centre === 'earth';
+      if (!ground && behind(rel, [o[0] - cam[0], o[1] - cam[1], o[2] - cam[2]], s.centre === 'sun' ? SUN_RADIUS_KM : BODY_BY_KEY[s.centre as BodyKey]?.radiusKm ?? 0)) { el.style.display = 'none'; continue; }
       this.tmp.set(rel[0] / UNIT_KM, rel[2] / UNIT_KM, -rel[1] / UNIT_KM);
+      if (this.up) airLift(this.tmp, this.up, this.tmp);
       if (hide?.(this.tmp)) { el.style.display = 'none'; continue; }
       const ndc = this.tmp.project(camera);
       if (ndc.z > 1 || ndc.z < -1) { el.style.display = 'none'; continue; }
