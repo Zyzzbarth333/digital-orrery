@@ -75,7 +75,8 @@ the camera on the Earth at a place, as a planetarium app would
   rests at the −5° floor), and its FLY THERE key leaves the ground and
   flies to it as that kind would from orbit; a star has none. Only Esc,
   HOME, FLY THERE, or choosing the Earth (under the feet) leave. A debris
-  cloud has no place of its own and still flies.
+  cloud has no place of its own: the view stays, its plate opens with FLY
+  THERE and no altitude.
 - **The eye:** 1.7 m above the WGS-84 ellipsoid along the local up,
   carried round by the Earth's body-fixed frame, and aimed by azimuth and
   altitude in the place's east–north–up frame. The altitude is held

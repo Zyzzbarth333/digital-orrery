@@ -534,6 +534,16 @@ export class OrreryScene {
   focusOnSatCloud(key: string): void {
     const c = this.satellites.cloudView(key);
     if (!c) return;
+    // On the ground the view stays: a cloud has no place of its own to turn
+    // to (no altitude, so no "below the horizon"), and FLY THERE flies to it.
+    if (this.groundPhase === 'on') {
+      this.setFocusTarget(null);
+      this.groundFocus = null;
+      this.groundGoal = { geo: () => null, fly: () => this.focusOnSatCloud(key) };
+      this.satellites.setCloud(key);
+      this.onSatCloudPick(key);
+      return;
+    }
     this.setFocusTarget(null);
     this.focus = 'earth';
     this.loadSurfaces('earth');
