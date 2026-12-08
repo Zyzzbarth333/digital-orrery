@@ -3518,11 +3518,11 @@ Heavens-Above, ISS over Greenwich (51.4769, -0.0005), 18-28 Nov 2026, passes abo
   PASS  any pass of ours they leave out peaks under 10.5°
   PASS  culmination times within 1 s of theirs (worst 0.696 s)
   PASS  peak elevations within their whole degree (worst 0.51° from it)
-  PASS  10° crossings within their whole second, 44 passes peaking at 11° or more (worst 1.30 s, 21 Nov 16:02:50, peak 46.19°)
-  PASS  directions at 10°, peak and 10° in their 16-point compass sector (worst 0.23° outside, 22 Nov 18:28:21, peak 82.45° at 191.0°, 278.2° to 103.8°, theirs W SSW ESE)
+  PASS  10° crossings within their whole second, 44 passes peaking at 11° or more (worst 1.30 s, 21 Nov 16:02:50, peak 46.21°)
+  PASS  directions at 10°, peak and 10° in their 16-point compass sector (worst 0.23° outside, 22 Nov 18:28:21, peak 82.46° at 191.0°, 278.3° to 103.8°, theirs W SSW ESE)
   PASS  visible, daylight or unlit as they have it, 47 passes
   PASS  4 passes in detail, 22 events: culminations, 10° crossings and shadow edges within 1.5 s (worst 1.18 s, Drops below altitude 10° 21:42:46)
-  PASS  rises and sets at 0°, geometric, within 1.5 s (worst 0.82 s)
+  PASS  rises and sets at a true 0° within 1.5 s (worst 0.82 s)
   PASS  directions at their times within their rounding (worst 0.00° beyond it)
   PASS  ranges at their times within 0.5 km past a second's change (worst 0.37 km)
   PASS  the Sun's altitude within 0.06° (worst 0.049°)
@@ -3531,14 +3531,17 @@ Heavens-Above, ISS over Sydney Observatory (-33.8597, 151.2048), 18-28 Nov 2026,
   PASS  any pass of ours they leave out peaks under 10.5°
   PASS  culmination times within 1 s of theirs (worst 0.461 s)
   PASS  peak elevations within their whole degree (worst 0.48° from it)
-  PASS  10° crossings within their whole second, 40 passes peaking at 11° or more (worst 1.24 s, 26 Nov 14:20:41, peak 61.06°)
+  PASS  10° crossings within their whole second, 40 passes peaking at 11° or more (worst 1.24 s, 26 Nov 14:20:41, peak 61.07°)
   PASS  directions at 10°, peak and 10° in their 16-point compass sector (worst 0.00° outside, )
   PASS  visible, daylight or unlit as they have it, 43 passes
   PASS  3 passes in detail, 16 events: culminations, 10° crossings and shadow edges within 1.5 s (worst 1.12 s, Drops below altitude 10° 00:07:18)
-  PASS  rises and sets at 0°, geometric, within 1.5 s (worst 0.85 s)
+  PASS  rises and sets at a true 0° within 1.5 s (worst 0.85 s)
   PASS  directions at their times within their rounding (worst 0.00° beyond it)
   PASS  ranges at their times within 0.5 km past a second's change (worst 0.20 km)
   PASS  the Sun's altitude within 0.06° (worst 0.051°)
+Rises are apparent: the ISS seen over Greenwich rises before its geometric rise
+  PASS  the rise is 9.6 s before the geometric rise (1 to 15 s)
+  PASS  its true elevation at the rise is -0.574°, within 0.01° of trueAltDeg(0) = -0.574°
 
 All pass checks passed.
 

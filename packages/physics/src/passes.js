@@ -27,8 +27,10 @@
 // The observer is a point on the WGS-84 ellipsoid (geodetic latitude,
 // longitude east, height above the ellipsoid). Elevation is the angle
 // above the plane normal to the ellipsoid there, azimuth clockwise from
-// north: the geometric direction, without refraction (it lifts a satellite
-// on the horizon by 0.6 deg, which brings its rise a few seconds early).
+// north. The elevation reported (elDeg) is the apparent one, refracted for
+// 1010 hPa and 10 C (observer.js apparentAltDeg, which lifts a satellite on
+// the horizon by 0.6 deg), so a pass rises when it is seen to; trueElDeg is
+// the geometric elevation.
 //
 // Visible: the satellite in sunlight (satellites.js inShadow, the Earth's
 // shadow as a cylinder) while the Sun is more than 6 deg below the
@@ -42,6 +44,7 @@ import { eopAt } from './eop.js';
 import { helioStateEqj } from './ephemeris.js';
 import { J2000_UTC_MS } from './timescale.js';
 import { lookAngles } from './site.js';
+import { apparentAltDeg } from './observer.js';
 import { dot, matMul, matVec, transpose } from './vec.js';
 
 const DEG = Math.PI / 180;
@@ -84,13 +87,15 @@ export function sunElevation(site, utcMs) {
 
 /**
  * Where a satellite is in a site's sky at an instant, and its ITRF position:
- * { t, azDeg, elDeg, rangeKm, r } | null where SGP4 stops.
+ * { t, azDeg, elDeg (apparent), trueElDeg, rangeKm, r, rTeme } | null where
+ * SGP4 stops.
  */
 export function lookAt(sat, site, utcMs) {
   const s = stateTeme(sat, utcMs);
   if (!s) return null;
   const r = matVec(temeToItrf(utcMs), s.r);
-  return { t: utcMs, ...lookAngles(site, r), r, rTeme: s.r };
+  const { azDeg, elDeg: trueElDeg, rangeKm } = lookAngles(site, r);
+  return { t: utcMs, azDeg, elDeg: apparentAltDeg(trueElDeg), trueElDeg, rangeKm, r, rTeme: s.r };
 }
 
 /**
@@ -108,7 +113,7 @@ const pick = (p) => p && { t: p.t, azDeg: p.azDeg, elDeg: p.elDeg, rangeKm: p.ra
 
 /**
  * The passes of a satellite over a site from fromMs for `days`: each whose
- * highest point is at least minPeakDeg up, with its rise and set (0 deg,
+ * highest point is at least minPeakDeg up (apparent), with its rise and set (0 deg,
  * null where they fall outside the search), its culmination, the times it
  * crosses aboveDeg (10, where Heavens-Above's tables start and end), and
  * when between the times it crosses minVisibleDeg it can be seen.

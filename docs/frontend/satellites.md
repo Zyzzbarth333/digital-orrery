@@ -513,9 +513,12 @@ and **û** east, north and up (the ellipsoid's normal there):
 
 $$\boldsymbol\rho = \mathbf r_\text{ITRF} - \mathbf r_\text{s},\qquad \sin h = \frac{\boldsymbol\rho\cdot\hat{\mathbf u}}{|\boldsymbol\rho|},\qquad A = \operatorname{atan2}(\boldsymbol\rho\cdot\hat{\mathbf e},\ \boldsymbol\rho\cdot\hat{\mathbf n})$$
 
-The elevation *h* is geometric. Refraction, which lifts a satellite on the
-horizon by about 0.6°, is left out: its rise would come a few seconds
-earlier.
+The elevation *h* so found is geometric (`trueElDeg`). The passes report
+the apparent one (`elDeg`), refracted for 1010 hPa and 10 °C by
+`observer.js`'s `apparentAltDeg` ([frames-and-time.md](../physics/frames-and-time.md)),
+which lifts a satellite on the horizon by about 0.6°. A pass therefore
+rises when it is seen to: for the ISS over Greenwich, 9.6 s before its
+geometric rise, and its 10° crossings are of apparent elevation too.
 
 **Finding the passes.** The search runs in a worker, from half a period
 before the clock to three days after it:
@@ -631,7 +634,7 @@ holds seven of those passes in detail.
 - **Culminations:** within 0.70 s of the instant Heavens-Above's link
   gives for each, which it rounds to the second on the page.
 - **Peak elevations:** within their whole degree (worst 0.51° from it).
-- **The 10° crossings:** within 1.3 s, for the 86 passes that peak at
+- **The 10° crossings:** (true elevation, as theirs) within 1.3 s, for the 86 passes that peak at
   11° or more. A pass that peaks within a degree of 10 crosses it at
   times a hundredth of a degree moves by seconds. Heavens-Above's own
   move by 4 s between its summary and its details.
@@ -639,12 +642,13 @@ holds seven of those passes in detail.
   compass sector, within 0.23° (the peaks above 85°, where the azimuth
   turns fast, are left out).
 - **Visible, daylight or in shadow:** as they have it for all 90. Four
-  passes over each place are sunlit only below 10°, and count as visible.
+  passes over each place are sunlit only below 10°, and count as visible. One Sydney pass is sunlit for the last 1.4 s of
+  its apparent pass, which refraction shows and Heavens-Above does not.
 - **The detailed passes** (rise, 10°, shadow edge, peak, 10°, set: 38
   events):
   - the times, shadow edges included, within 1.2 s;
-  - rises and sets at 0° within 0.85 s, so Heavens-Above's are geometric
-    too;
+  - rises and sets at a true 0° within 0.85 s, so Heavens-Above's are
+    geometric (ours, apparent, come about 10 s earlier);
   - azimuth and elevation at their times within their rounding (half a
     degree each, plus the satellite's motion in a second);
   - ranges within 0.4 km past a second's change;
