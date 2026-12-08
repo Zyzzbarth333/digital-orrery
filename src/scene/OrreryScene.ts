@@ -27,6 +27,7 @@
 // and label in an HTML overlay.
 
 import * as THREE from 'three';
+import { applyMetreDepth } from './depth';
 import { eqjToEcl, eclToEqj, ttSeconds } from '@digital-orrery/physics/ephemeris.js';
 import { bodyAxesEqj } from '@digital-orrery/physics/orientation.js';
 import { MOONS_OF } from '@digital-orrery/physics/moons.js';
@@ -71,6 +72,9 @@ import { UNIT_KM, toRender } from './units';
 import { pxPerRad, ViewSize } from './view';
 import { add, clampUnit, cross, dot, norm, sub } from '@digital-orrery/physics/vec.js';
 import { AU_KM, SUN_RADIUS_KM } from '@digital-orrery/physics/constants.js';
+
+// The depth buffer counts in metres (depth.ts), before any material compiles.
+applyMetreDepth();
 
 // The bodies' states and the frame, which the app takes from here (bodyState.ts).
 export { baryState, bodyState, type BodyState, type Frame } from './bodyState';

@@ -264,6 +264,15 @@ keepDesignation: one line for a designation
 
 20 passed, 0 failed
 
+>>> node src/scene/depth.test.mjs
+  PASS  the vertex chunk scales w by K, in metres
+  PASS  the fragment chunk divides by the far term plus log2 K
+  PASS  applying it twice leaves the chunks the same
+  PASS  a 2 m view resolves better than a millimetre
+  PASS  a 100 km view resolves better than a metre
+
+5 passed, 0 failed
+
 >>> node src/scene/renderScale.test.mjs
   PASS  slow frames step the ratio down by 0.2 at the second slow window
   PASS  a descent that does not shorten the frames goes to the floor, is undone, and holds 30 s
