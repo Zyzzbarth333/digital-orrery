@@ -42,7 +42,7 @@ const FILES = [
   'packages/physics/src/transfers.test.mjs', 'packages/physics/src/parkingPlane.test.mjs', 'packages/physics/src/landing.test.mjs', 'packages/physics/src/lunarPlane.test.mjs',
   'src/browser/kernelClient.test.mjs', 'packages/physics/src/barycentres.test.mjs', 'packages/physics/src/deTable.test.mjs', 'src/browser/dataLoad.test.mjs',
   'packages/physics/src/corona.test.mjs', 'packages/physics/src/rings.test.mjs', 'packages/physics/src/discs.test.mjs', 'packages/physics/src/umbra.test.mjs', 'packages/physics/src/marsTime.test.mjs', 'packages/physics/src/timescale.test.mjs',
-  'packages/physics/src/satellites.test.mjs', 'packages/physics/src/passes.test.mjs', 'packages/physics/src/spacecraft.test.mjs',
+  'packages/physics/src/satellites.test.mjs', 'packages/physics/src/passes.test.mjs', 'packages/physics/src/observer.test.mjs', 'packages/physics/src/spacecraft.test.mjs',
   'validation/artemis2.validate.mjs', 'validation/artemis2.design.mjs --check', 'validation/artemis1.validate.mjs',
   ...MISSIONS.map((id) => `validation/missions.validate.mjs ${id}`),
 ];

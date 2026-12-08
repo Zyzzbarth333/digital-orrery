@@ -8,7 +8,8 @@
 // Out: { id, passes, ms }
 
 import { satrecOf } from '@digital-orrery/physics/satellites.js';
-import { siteOf, findPasses } from '@digital-orrery/physics/passes.js';
+import { findPasses } from '@digital-orrery/physics/passes.js';
+import { siteOf } from '@digital-orrery/physics/site.js';
 import { loadDeTable } from '../browser/deLoad.js';
 
 const ready = loadDeTable();

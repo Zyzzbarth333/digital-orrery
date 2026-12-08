@@ -1004,7 +1004,7 @@ export const TAG_INFO = {
     source: 'Montenbruck and Gill, Satellite Orbits, 3.4.2; docs/frontend/lighting.md',
   },
 
-  // passes.js findPasses, lookAngles
+  // passes.js findPasses, site.js lookAngles
   'sat-pass': {
     what: 'Where the satellite is in the sky from the place: SGP4\'s position turned from TEME into the Earth\'s own frame, then seen from the place on the WGS-84 ellipsoid. Azimuth is clockwise from north, elevation above the horizon, without refraction.',
     tex: ['\\mathbf r_\\text{ITRF} = W\\,R_3(\\theta_\\text{GMST})\\,\\mathbf r_\\text{TEME}', '\\sin h = \\hat{\\mathbf u}\\cdot\\frac{\\mathbf r_\\text{ITRF} - \\mathbf r_\\text{site}}{|\\mathbf r_\\text{ITRF} - \\mathbf r_\\text{site}|}'],

@@ -482,8 +482,9 @@ satellite can be drawn on the Earth, its next pass over the place brighter.
 | ![The Earth from 22,000 km at 18:23 UTC on 18 November 2026: the ISS's ground track in pale amber across the Atlantic and on round the Earth, the stretch of its pass over Greenwich in bright amber over Britain, just inside the night side](satellite-passes-track.jpg) | ![The plate's passes: the place's latitude, longitude and height, then each pass with a VISIBLE, DAYLIGHT or IN SHADOW lamp, its rise, peak and set with times, directions and ranges, and when it can be seen](satellite-passes-plate.jpg) |
 | The ISS over Greenwich, 18 Nov 2026 18:23 UTC: its ground track, the pass in bright amber | The plate's passes for the same evening |
 
-Code: [`packages/physics/src/passes.js`](../../packages/physics/src/passes.js) (the
-physics), [`passes.worker.ts`](../../src/app/passes.worker.ts) and
+Code: [`packages/physics/src/passes.js`](../../packages/physics/src/passes.js) and
+[`site.js`](../../packages/physics/src/site.js) (the physics),
+[`passes.worker.ts`](../../src/app/passes.worker.ts) and
 [`satellite-passes.tsx`](../../src/app/satellite-passes.tsx) (the
 plate), [`groundTrack.ts`](../../src/scene/groundTrack.ts) (the line on
 the Earth).

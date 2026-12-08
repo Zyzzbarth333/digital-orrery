@@ -18,7 +18,8 @@
 
 import * as THREE from 'three';
 import { satrecOf, stateTeme } from '@digital-orrery/physics/satellites.js';
-import { siteOf, temeToItrf, subPoint } from '@digital-orrery/physics/passes.js';
+import { temeToItrf } from '@digital-orrery/physics/passes.js';
+import { siteOf, subPoint } from '@digital-orrery/physics/site.js';
 
 type Sat = ReturnType<typeof satrecOf>;
 export interface TrackSite { lat: number; lon: number; heightKm: number }

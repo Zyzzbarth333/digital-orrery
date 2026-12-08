@@ -12,7 +12,7 @@ they come from, and how each part is checked.
 
 | Page | Covers |
 | --- | --- |
-| [Frames, units and time](physics/frames-and-time.md) | J2000 equatorial and ecliptic frames, the scene mapping, heliocentric vs barycentric, time scales |
+| [Frames, units and time](physics/frames-and-time.md) | J2000 equatorial and ecliptic frames, the scene mapping, heliocentric vs barycentric, time scales, the observer on the ground |
 | [Ephemerides, barycentres and GM](physics/ephemerides-and-gm.md) | DE442 and the satellite kernels, load order, DE442 vs DE440, which GM goes with which position |
 | [Two-body propagation and elements](physics/two-body.md) | Universal variables, Stumpff functions, the bracketed root solve, Lagrange coefficients, state to elements |
 | [Lambert's problem](physics/lambert.md) | Universal-variable Lambert, the zero-revolution branch, bracketing for transfers over 180° |

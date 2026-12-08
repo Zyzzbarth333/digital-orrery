@@ -17,7 +17,8 @@
 import './deNode.js';
 import { readFileSync } from 'node:fs';
 import { ommFromTle, satrecOf, stateTeme, temeToEqj } from './satellites.js';
-import { siteOf, subPoint, temeToItrf, lookAt, findPasses, sunElevation } from './passes.js';
+import { temeToItrf, lookAt, findPasses, sunElevation } from './passes.js';
+import { siteOf, subPoint } from './site.js';
 import { earthFixedAxes } from './orientation.js';
 import { matVec } from './vec.js';
 

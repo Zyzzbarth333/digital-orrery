@@ -189,7 +189,7 @@ Later:
 
 ## References
 
-[1] T. Saemundsson, "Atmospheric refraction," *Sky and Telescope*, vol. 72, p. 70, 1986. Not opened. The formula is also given in J. Meeus, *Astronomical Algorithms*, 2nd ed., Willmann-Bell, 1998, ch. 16 (not opened). To be checked when `observer.js` is written.
+[1] T. Saemundsson, "Atmospheric refraction," *Sky and Telescope*, vol. 72, no. 1, p. 70, Jul. 1986. Not opened. Its formula, R = 1.02′ / tan(h + 10.3°/(h + 5.11°)) for a true altitude h, was checked on 8 Dec 2026 in A. Jenkins, "The Sun's position in the sky," *European Journal of Physics*, vol. 34, no. 3, pp. 633–652, 2013, eq. (19), doi: 10.1088/0143-0807/34/3/633 (arXiv:1208.1043), and it is `refractionDeg`'s ([frames and time](../physics/frames-and-time.md#the-observer)). It is also given in J. Meeus, *Astronomical Algorithms*, 2nd ed., Willmann-Bell, 1998, ch. 16 (not opened).
 
 [2] F. Kasten and A. T. Young, "Revised optical air mass tables and approximation formula," *Applied Optics*, vol. 28, no. 22, p. 4735, 1989, doi: 10.1364/AO.28.004735. Title, authors, volume, issue and first page checked on Crossref, 3 Dec 2026.
 

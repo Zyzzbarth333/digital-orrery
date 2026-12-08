@@ -133,6 +133,53 @@ at a leap second. Outside 2000 to 2126 the Earth turns on UTC, 180 m out.
 since a double holds a Julian date only to 40 µs (2 cm of the Earth's
 turn).
 
+## The observer
+
+`observer.js` gives a body's place in the sky of a place on the Earth, for
+the [ground view](../frontend/ground-view.md). The place is `site.js`'s,
+which the satellite passes share: geodetic latitude, longitude and height
+on the WGS-84 ellipsoid, as an Earth-fixed (ITRF) position with east, north
+and up axes, up along the ellipsoid's normal.
+
+A body's geocentric position (EQJ, km) is turned into the Earth-fixed frame
+by the drawn Earth's own matrix (`earthRotation.js` with the day's Earth
+orientation, as in [UT1](#ut1)). The site is subtracted, and azimuth
+(clockwise from north) and true altitude are read off the site's axes.
+Subtracting the site gives the Moon its parallax, up to 1°, from its true
+distance; a star sits $10^{12}$ km out along its catalogue direction. The
+direction is geometric. Light-time and aberration are left out, under 30″
+for the planets and 20.5″ for the stars.
+
+Refraction is Saemundsson's formula [4], [5], for a true altitude $h$:
+
+$$R = \frac{1.02'}{\tan\left(h + \frac{10.3°}{h + 5.11°}\right)},$$
+
+for air at 1010 hPa and 10 °C (Meeus [6], not opened). It is
+astronomy-engine's `Refraction('normal', h)` [2] to the bit, below the
+horizon too: under −1°, $R$ keeps its value at −1°, scaled down linearly to
+0 at the nadir. The apparent altitude is $h + R$. Going back from it to the
+true altitude takes an iteration, to $10^{-12}$°.
+
+Airmass is Kasten and Young's formula [7],
+$X = 1 / \left(\cos z + 0.50572\,(96.07995° - z)^{-1.6364}\right)$, with
+$z$ the apparent zenith distance in degrees. It is 1.000 at the zenith and
+37.9 at the horizon, and infinite below −1°.
+
+A body rises or sets when the true altitude of its centre is −0.5667° (34′
+of refraction at the horizon) less its semi-diameter, so its upper limb is
+on the refracted horizon. It transits when it crosses the meridian on the
+zenith's side. Each event is bracketed by sampling every 10 minutes, then
+bisected to a second, so a body up or down for under 10 minutes is missed.
+About one day a month the Moon has no transit. "Tonight" runs the same
+search from astronomical dusk to dawn and keeps what reaches 10° up, with
+its rise, set and highest point.
+
+`observer.test.mjs` checks all this against astronomy-engine [2], with
+aberration off on both sides. From Brisbane and Greenwich at 11:00 UTC on
+10 November 2026, the Sun, the planets and Sirius agree within 37″ in
+azimuth and 25″ in altitude, and the Moon within 2.3″. The Sun's and the
+Moon's rises, transits and sets that day agree within 2.3 s.
+
 ## References
 
 [1] NAIF, "SPICE Required Reading: Frames, Time and PCK (ITRF93)." [Online]. Available: https://naif.jpl.nasa.gov/pub/naif/toolkit_docs/C/req/
@@ -140,3 +187,11 @@ turn).
 [2] D. Cross, "astronomy-engine documentation (EQJ, ECL, rotation functions)." [Online]. Available: https://github.com/cosinekitty/astronomy
 
 [3] International Astronomical Union, "Resolution B2 on the re-definition of the astronomical unit of length," 2012.
+
+[4] T. Saemundsson, "Atmospheric refraction," *Sky and Telescope*, vol. 72, no. 1, p. 70, Jul. 1986 (the Astronomical Computing column). Not opened; its formula is checked in [5].
+
+[5] A. Jenkins, "The Sun's position in the sky," *European Journal of Physics*, vol. 34, no. 3, pp. 633–652, 2013, doi: 10.1088/0143-0807/34/3/633. [Online]. Available: https://arxiv.org/abs/1208.1043. Its eq. (19) is Saemundsson's formula, opened 8 Dec 2026.
+
+[6] J. Meeus, *Astronomical Algorithms*, 2nd ed. Richmond, VA, USA: Willmann-Bell, 1998, ch. 16. Not opened.
+
+[7] F. Kasten and A. T. Young, "Revised optical air mass tables and approximation formula," *Applied Optics*, vol. 28, no. 22, p. 4735, 1989, doi: 10.1364/AO.28.004735. Checked on Crossref, 8 Dec 2026.

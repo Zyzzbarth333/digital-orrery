@@ -3542,6 +3542,59 @@ Heavens-Above, ISS over Sydney Observatory (-33.8597, 151.2048), 18-28 Nov 2026,
 
 All pass checks passed.
 
+>>> node src/physics/observer.test.mjs
+Refraction (Saemundsson) against astronomy-engine's Refraction('normal', h)
+  PASS  the same at 13 altitudes from -90° to 90°, the taper below -1° included (worst 0.0e+0°)
+  PASS  -1°, 0°, 10°, 45° and 90° give 0.646581, 0.483032, 0.090128, 0.016878, -0.000032° (0.646581, 0.483032, 0.090128, 0.016878, -0.000032)
+  PASS  outside -90° to 90°: 0, as astronomy-engine gives
+The inverse: true altitude from apparent
+  PASS  trueAltDeg(apparentAltDeg(h)) returns h within 1e-9°, h from -30° to 90° every 0.01° (worst 2.0e-13° at -0.52°)
+  PASS  apparentAltDeg(h) is h + refractionDeg(h)
+Airmass (Kasten and Young 1989)
+  PASS  90°: 0.9997, 30°: 1.9943, 10°: 5.586, 0°: 37.9196 to 1e-4 (0.99971, 1.99429, 5.58604, 37.91961)
+  PASS  Infinity below -1°, finite at -1°
+The Earth the numbers turn with is the drawn one
+  PASS  topocentric's azimuth, altitude and range are orientation.js earthFixedAxes's to the bit, 1969 to 2130
+Topocentric azimuth and apparent altitude from Brisbane, 10 Nov 2026 11:00 UTC, against astronomy-engine's Horizon (normal refraction)
+  PASS  sun: az 223.928°, alt -31.705° (true -32.125°); off by 1.1" in azimuth and 2.0" in altitude (within 0.02°)
+  PASS  moon: az 227.175°, alt -18.727° (true -19.241°); off by 1.6" in azimuth and 2.0" in altitude (within 0.005°)
+  PASS  mercury: az 216.503°, alt -42.401° (true -42.745°); off by 20.4" in azimuth and 24.5" in altitude (within 0.02°)
+  PASS  venus: az 199.449°, alt -48.989° (true -49.284°); off by 3.3" in azimuth and 6.5" in altitude (within 0.02°)
+  PASS  mars: az 98.586°, alt -49.516° (true -49.808°); off by 13.5" in azimuth and 9.9" in altitude (within 0.02°)
+  PASS  jupiter: az 102.139°, alt -50.260° (true -50.546°); off by 11.0" in azimuth and 9.4" in altitude (within 0.02°)
+  PASS  saturn: az 2.997°, alt 61.485° (true 61.476°); off by 37.1" in azimuth and 4.6" in altitude (within 0.02°)
+  PASS  uranus: az 53.478°, alt 18.393° (true 18.343°); off by 8.9" in azimuth and 2.5" in altitude (within 0.02°)
+  PASS  neptune: az 348.333°, alt 62.594° (true 62.585°); off by 10.6" in azimuth and 11.2" in altitude (within 0.02°)
+  PASS  Sirius: az 106.663°, alt 4.450° (true 4.269°); off by 0.6" in azimuth and 0.7" in altitude (within 0.01°)
+Topocentric azimuth and apparent altitude from Greenwich, 10 Nov 2026 11:00 UTC, against astronomy-engine's Horizon (normal refraction)
+  PASS  sun: az 168.785°, alt 20.685° (true 20.641°); off by 2.0" in azimuth and 1.2" in altitude (within 0.02°)
+  PASS  moon: az 158.616°, alt 9.750° (true 9.657°); off by 2.3" in azimuth and 0.8" in altitude (within 0.005°)
+  PASS  mercury: az 180.467°, alt 26.389° (true 26.355°); off by 28.9" in azimuth and 12.3" in altitude (within 0.02°)
+  PASS  venus: az 195.499°, alt 26.044° (true 26.010°); off by 5.4" in azimuth and 4.8" in altitude (within 0.02°)
+  PASS  mars: az 262.948°, alt 25.461° (true 25.426°); off by 13.4" in azimuth and 5.1" in altitude (within 0.02°)
+  PASS  jupiter: az 260.322°, alt 25.178° (true 25.142°); off by 11.3" in azimuth and 5.7" in altitude (within 0.02°)
+  PASS  saturn: az 31.023°, alt -32.813° (true -33.225°); off by 21.7" in azimuth and 2.2" in altitude (within 0.02°)
+  PASS  uranus: az 333.406°, alt -13.131° (true -13.685°); off by 8.7" in azimuth and 2.4" in altitude (within 0.02°)
+  PASS  neptune: az 39.207°, alt -31.835° (true -32.255°); off by 8.6" in azimuth and 9.9" in altitude (within 0.02°)
+  PASS  Sirius: az 277.352°, alt -26.848° (true -27.303°); off by 0.9" in azimuth and 0.4" in altitude (within 0.01°)
+Rise, transit and set from Brisbane over 10 Nov 2026 (its local day), against astronomy-engine's SearchRiseSet and SearchHourAngle
+  PASS  sun: rise 18:51:08, 0.7 s; set 08:12:48, 2.3 s (within 60 s; semi-diameter 0.2690°)
+  PASS  sun: transit 01:31:47, 1.4 s, 79.630° high (79.633° refracted, astronomy-engine's 79.632°)
+  PASS  moon: rise 18:57:43, -0.4 s; set 09:13:32, 0.9 s (within 60 s; semi-diameter 0.2490°)
+  PASS  moon: transit 02:03:15, 0.2 s, 86.743° high (86.744° refracted, astronomy-engine's 86.744°)
+Rise, transit and set from Greenwich over 10 Nov 2026 (its local day), against astronomy-engine's SearchRiseSet and SearchHourAngle
+  PASS  sun: rise 07:09:12, 1.0 s; set 16:18:02, 1.7 s (within 60 s; semi-diameter 0.2690°)
+  PASS  sun: transit 11:43:56, 1.6 s, 21.301° high (21.344° refracted, astronomy-engine's 21.345°)
+  PASS  moon: rise 08:53:44, -1.2 s; set 16:13:48, 1.4 s (within 60 s; semi-diameter 0.2483°)
+  PASS  moon: transit 12:36:40, 0.1 s, 12.203° high (12.278° refracted, astronomy-engine's 12.278°)
+Never setting, never rising: Canopus (Dec -52.7°)
+  PASS  at 70° S: always up, no rise or set, transit 03:07:21 at 72.71° (90° - 70° + 52.7°)
+  PASS  at 60° N: always down, no rise or set, highest -22.71° (90° - 60° - 52.7°)
+Tonight from Brisbane, astronomical dusk to dawn, against the altitudes every minute
+  PASS  7 of 10 up 10° or more between 09:38:35 and 17:24:45 UTC (neptune 63.1°, saturn 61.5°, uranus 41.7°, Canopus 64.8°, Sirius 79.3°, mars 30.7°, jupiter 30.8°), in order of their highest, magnitudes carried through; rise and set within 60 s, highest within 0.02°
+
+all passed
+
 >>> node src/physics/spacecraft.test.mjs
 Spacecraft from JPL Horizons: 28 craft, 24 months, tolerance 2 km
   PASS  522 held-out samples, each inside a packed day
