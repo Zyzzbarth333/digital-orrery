@@ -103,7 +103,7 @@ A builder's read of the first draft asked eight questions.
   The horizon mask is the ground. Everything drawn takes refraction, so nothing drawn contradicts the numbers.
 - **"Apparent" means the geometric direction plus refraction,** which matches what the orbit view draws. Light-time and aberration are left out: under 30″ for the planets and 20.5″ for the stars, about a pixel at a 10° field. The readouts say "geometric + refraction", and the astronomy-engine check is run with aberration off.
 - **Satellite passes take refraction everywhere,** so the drawn ISS rises at the listed time. The satellite plate's rise and set times move by a few seconds, and golden's pass lines are re-recorded in a reviewed diff.
-- **Choosing a body in ground mode** turns the view to it and opens its plate, from the rail, FIND or a sky marker alike, and says so if it is below the horizon. The ground is left only by Esc or a "Fly there" button.
+- **Choosing in ground mode** (a body, star, satellite, spacecraft, craft, small body or landing site) turns the view to it and opens its plate, from the rail, FIND or a sky marker alike, and says so if it is below the horizon. The ground is left only by Esc or a "Fly there" button.
 - **Getting there is a flight,** as every move in the app is: down to about 1 km over the place, then a fade into the ground view. Leaving is the reverse. This keeps clear of the shell's fog near the ground.
 - **The depth in metres comes first** (ADR-0002's decision 7, measured in its spike), as slice 0. It doesn't wait for ADR-0001's hosting decision.
 

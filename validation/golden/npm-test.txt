@@ -303,6 +303,15 @@ keepDesignation: one line for a designation
 
 13 passed, 0 failed
 
+>>> node src/scene/groundAim.test.mjs
+  PASS  starGeo puts a star 1e12 km out along its direction
+  PASS  a star's sky place is the same however far out it is put (within 1e-3 deg)
+  PASS  a direction and its opposite have opposite true altitudes and azimuths 180 deg apart
+  PASS  exactly one of a direction and its opposite is above the horizon
+  PASS  refraction only lifts: the apparent altitude is at or over the true one
+
+5 passed, 0 failed
+
 >>> node src/scene/renderScale.test.mjs
   PASS  slow frames step the ratio down by 0.2 at the second slow window
   PASS  a descent that does not shorten the frames goes to the floor, is undone, and holds 30 s

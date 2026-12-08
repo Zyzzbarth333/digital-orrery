@@ -29,7 +29,7 @@
 import * as THREE from 'three';
 import { applyMetreDepth } from './depth';
 import { eqjToEcl, eclToEqj, ttSeconds } from '@digital-orrery/physics/ephemeris.js';
-import { topocentric } from '@digital-orrery/physics/observer.js';
+import { skyOf, starGeo } from './groundAim';
 import { bodyAxesEqj } from '@digital-orrery/physics/orientation.js';
 import { MOONS_OF } from '@digital-orrery/physics/moons.js';
 import { wantMoonTables } from '@digital-orrery/physics/moonTables.js';
@@ -386,6 +386,8 @@ export class OrreryScene {
   private groundView: GroundView | null = null;
   // The body last chosen on the ground, labelled as the focus until it is left.
   private groundFocus: FocusKey | null = null;
+  // What was last chosen on the ground (aimGroundAt).
+  private groundGoal: { geo: () => Vec3 | null; fly: (() => void) | null } | null = null;
   private groundPhase: 'off' | 'descend' | 'in' | 'on' | 'out' = 'off';
   private groundGrid = false;
   private fade = 0;
@@ -429,6 +431,7 @@ export class OrreryScene {
     if (pdes.startsWith('site:')) { this.focusOnSite(pdes.slice(5)); return; }
     const irr = pdes.startsWith('irr:') ? pdes.slice(4) : null;
     if (irr ? !this.irregulars.has(irr) : !this.smallBodies.body(pdes)) return;
+    if (this.groundPhase === 'on') { this.aimGroundAt(() => this.geoOf(this.smallAnchor(pdes).pos()), () => this.focusOnSmall(pdes), () => this.onSmallPick(pdes)); return; }
     if (this.rig.flying && this.rig.destination.id === `small:${pdes}`) return;
     this.setFocusTarget({ kind: 'small', id: pdes });
     this.smallBodies.setFocus(irr ? null : pdes);
@@ -474,6 +477,7 @@ export class OrreryScene {
     const site = SITE_BY_KEY[key];
     if (!site) return;
     const id = `site:${key}`;
+    if (this.groundPhase === 'on') { this.aimGroundAt(() => this.geoOf(this.smallAnchor(id).pos()), () => this.focusOnSite(key), () => this.onSmallPick(id)); return; }
     if (this.rig.flying && this.rig.destination.id === `small:${id}`) return;
     const sb = this.siteSmallBody(key);
     if (sb && !this.smallBodies.body(sb)) return;
@@ -517,6 +521,7 @@ export class OrreryScene {
   // Fly to a named satellite: 200 km out, or the distance last zoomed to.
   focusOnSatellite(id: number): void {
     if (!this.satellites.sat(id)) return;
+    if (this.groundPhase === 'on') { this.aimGroundAt(() => this.geoOf(this.satellites.positionKm(id, this.clock.snapshot.timeMs, this.states.earth.r)), () => this.focusOnSatellite(id), () => this.onSatPick(id)); return; }
     if (this.rig.flying && this.rig.destination.id === `sat:${id}`) return;
     this.setFocusTarget({ kind: 'sat', id });
     this.satellites.setFocus(id);
@@ -568,6 +573,7 @@ export class OrreryScene {
       void this.spacecraft.placed(key, now).then(() => { if (ticket === this.probeTicket) this.focusOnProbe(key, true); });
       return;
     }
+    if (this.groundPhase === 'on') { this.aimGroundAt(() => this.geoOf(this.spacecraft.positionKm(key, now())), () => this.focusOnProbe(key), () => this.onProbePick(key)); return; }
     // Arriving from elsewhere at a sunlit craft, the camera turns to its
     // Sun side, a little off the line (as viewFromSun's), so the arrays face
     // it lit. Not in a body's shadow (the Sun's side is the planet then),
@@ -770,7 +776,7 @@ export class OrreryScene {
     const eqjToRender = renderToEqj().transpose();
     this.sky = new SkyLayer(this.scene, this.overlay, import.meta.env.BASE_URL, (d) => this.behindDisc(d));
     this.sky.eqjToRender = (v) => v.applyMatrix3(eqjToRender).normalize();
-    this.sky.onPick = (i) => this.onStarPick(i);
+    this.sky.onPick = (i) => { if (i !== null && this.groundPhase === 'on') this.aimStar(i, false); this.onStarPick(i); };
     this.irregulars.onPick = (key) => this.focusOnSmall(`irr:${key}`);
     this.sites = new LandingSiteLayer(this.overlay);
     this.sites.onPick = (key) => this.focusOnSite(key);
@@ -822,6 +828,7 @@ export class OrreryScene {
 
   // Follow a craft: fly to it, or (immediate) start there.
   focusOnCraft(id: number, immediate = false): void {
+    if (this.groundPhase === 'on' && !immediate) { this.aimGroundAt(() => this.geoOf(this.craftAnchor(id).pos()), () => this.focusOnCraft(id), () => {}); return; }
     this.setFocusTarget({ kind: 'craft', id });
     const d = this.craftDist ?? 2.0e4;
     if (immediate) this.rig.jumpTo(this.craftAnchor(id), d);
@@ -836,17 +843,23 @@ export class OrreryScene {
     // On the ground a choice turns the view to the body (the Earth, under
     // the feet, leaves instead); "Fly there" (flyThere) is the way off.
     if (this.groundPhase === 'on') {
-      if (key === 'earth') this.leaveGround(); else this.aimGround(key);
+      if (key === 'earth') this.leaveGround();
+      else this.aimGroundAt(() => this.geoOf(this.states[key]?.r ?? (key === 'sun' ? [0, 0, 0] : null)), () => this.flyToBody(key),
+        () => { this.groundFocus = key; this.onFocusChange(key); });
       return;
     }
     this.flyToBody(key);
   }
 
-  // Leave the ground, if on it, and fly to a body.
-  flyThere(key: FocusKey): void {
+  // Leave the ground, if on it, and fly to what was last chosen on it, by
+  // that kind's own flight. Without a flight (a star), only leave.
+  flyThere(): void {
+    const fly = this.groundGoal?.fly;
     this.leaveGround();
-    this.flyToBody(key);
+    fly?.();
   }
+  // Whether what was last chosen on the ground can be flown to.
+  get groundCanFly(): boolean { return !!this.groundGoal?.fly; }
 
   private flyToBody(key: FocusKey): void {
     if (this.rig.flying && this.rig.destination.id === `body:${key}`) return;
@@ -889,6 +902,7 @@ export class OrreryScene {
     const g = (this.groundView ??= this.makeGround());
     g.setPlace(p);
     this.groundFocus = null;
+    this.groundGoal = null;
     if (this.groundOn) {
       this.groundPhase = 'on';
       this.fadeGoal = 0;
@@ -909,29 +923,39 @@ export class OrreryScene {
     this.groundPhase = 'descend';
   }
 
-  // Where a body or barycentre is in the ground view's sky now, from the
-  // eye's place: its azimuth and apparent altitude (geometric + refraction),
-  // deg. Null off the ground, or before the first frame.
-  groundSky(key: FocusKey): { azDeg: number; apparentAltDeg: number } | null {
-    const g = this.ground, e = this.states.earth?.r;
-    if (!g || !e) return null;
-    const r = this.states[key]?.r ?? (key === 'sun' ? [0, 0, 0] : null);
-    if (!r) return null;
-    const t = topocentric(g.eyeSite, this.clock.snapshot.timeMs, eclToEqj(sub(r as Vec3, e)));
-    return { azDeg: t.azDeg, apparentAltDeg: t.apparentAltDeg };
+  // A place in the scene's frame (heliocentric ecliptic km) as the Earth's
+  // centre sees it, or null before there is one.
+  private geoOf(r: readonly number[] | null | undefined): Vec3 | null {
+    const e = this.states.earth?.r;
+    return r && e ? sub(r as Vec3, e) : null;
   }
 
-  // Turn the ground view to a body, the way a planetarium app does: its
-  // plate opens (the app hears the focus change), the view stays on the
-  // ground, and the plate says when it is below the horizon. The label's
-  // focus tier follows the choice until the ground is left.
-  private aimGround(key: FocusKey): void {
-    const sky = this.groundSky(key);
-    if (!sky) return;
+  // Where what was last chosen on the ground is in its sky now: azimuth and
+  // apparent altitude (geometric + refraction), deg. Null off the ground.
+  groundTargetSky(): { azDeg: number; apparentAltDeg: number } | null {
+    const g = this.ground, geo = this.groundGoal?.geo();
+    return g && geo ? skyOf(g.eyeSite, this.clock.snapshot.timeMs, geo) : null;
+  }
+
+  // The one way a choice on the ground is taken, whatever its kind: the
+  // view turns to the target's apparent azimuth and altitude (or stays
+  // where it is: turn false), the plate opens (pick) and says when it is
+  // below the horizon, and fly is how "Fly there" gets to it (none for a
+  // star). geo: its place as the Earth's centre sees it, now.
+  private aimGroundAt(geo: () => Vec3 | null, fly: (() => void) | null, pick: () => void, turn = true): void {
+    const g = this.groundView!, p = geo();
+    if (!p) return;
     this.setFocusTarget(null);
-    this.groundFocus = key;
-    this.groundView!.aimAt(sky.azDeg, sky.apparentAltDeg);
-    this.onFocusChange(key);
+    this.groundFocus = null;
+    this.groundGoal = { geo, fly };
+    if (turn) { const sky = skyOf(g.eyeSite, this.clock.snapshot.timeMs, p); g.aimAt(sky.azDeg, sky.apparentAltDeg); }
+    pick();
+  }
+
+  // A star chosen on the ground, by its direction.
+  private aimStar(index: number, turn: boolean): void {
+    const d = this.sky.dir(index, new THREE.Vector3());
+    this.aimGroundAt(() => starGeo([d.x, -d.z, d.y]), null, () => {}, turn);
   }
 
   // Leave the ground (Escape): a fade, then a flight from a kilometre over
@@ -997,6 +1021,7 @@ export class OrreryScene {
     if (!on) {
       this.setFov(ORBIT_FOV);
       this.groundFocus = null;
+      this.groundGoal = null;
       if (this.rig.destination.id === GROUND_ID) { this.flyOut(); this.onFocusChange('earth'); }   // framing the Earth, whatever was chosen on the ground
     }
     this.onGround(on);
@@ -1120,6 +1145,7 @@ export class OrreryScene {
   // above the centre, clear of the body the camera is on (turnTo). Not on a
   // landing site, whose view is turned in the site's frame.
   turnToStar(index: number): void {
+    if (this.groundPhase === 'on') { this.aimStar(index, true); return; }
     if (this.siteFrom || this.drawnSiteKey()) return;
     const d = this.sky.dir(index, new THREE.Vector3());
     this.turnTo(d);

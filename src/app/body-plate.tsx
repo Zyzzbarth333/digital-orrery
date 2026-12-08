@@ -45,9 +45,9 @@ function moonRow(key: MoonKey, date: Date, fallback: string): Row {
 // it leaves the tab order and stops re-rendering.
 // sat: the satellite plate (satellite-plate.tsx), when one is in view.
 // onStand: the Earth's STAND HERE key (OrreryScene.standAt).
-// ground: on the ground, where a body or barycentre is in the sky
-// (OrreryScene.groundSky) and the way off to it (FLY THERE).
-export type GroundSky = { altDeg: (k: FocusKey) => number | null; onFly: (k: FocusKey) => void };
+// ground: on the ground, where what was chosen is in the sky
+// (OrreryScene.groundTargetSky) and the way off to it (FLY THERE; none for a star).
+export type GroundSky = { altDeg: () => number | null; onFly: (() => void) | null };
 export function Plate({ clock, focus, frame = 'sun', covered = false, small = null, sat = null, irregular = null, onStand, ground }: { clock: SimClock; focus: FocusKey; frame?: Frame; covered?: boolean; small?: Named | null; sat?: ReactNode ; irregular?: IrregularMoon | null; onStand?: () => void; ground?: GroundSky }) {
   const [collapsed, setCollapsed] = useState(true);
   return (
@@ -55,7 +55,9 @@ export function Plate({ clock, focus, frame = 'sun', covered = false, small = nu
       <span className="pnl" aria-hidden="true">R1</span>
       <button className="key plate-toggle" onClick={() => setCollapsed(!collapsed)} aria-expanded={!collapsed}>{collapsed ? 'Show data' : 'Hide data'}</button>
       <div className="tab-panel">
-        {!covered && (irregular ? <IrregularMoonPlate clock={clock} moon={irregular} /> : sat ? sat : small ? <SmallBodyPlate clock={clock} body={small} />
+        {!covered && (irregular ? <><GroundStrip clock={clock} ground={ground} /><IrregularMoonPlate clock={clock} moon={irregular} /></>
+          : sat ? <><GroundStrip clock={clock} ground={ground} />{sat}</>
+          : small ? <><GroundStrip clock={clock} ground={ground} /><SmallBodyPlate clock={clock} body={small} /></>
           : isBary(focus) ? <BaryPlate clock={clock} bary={focus} frame={frame} ground={ground} /> : <DataPlate clock={clock} focus={focus} frame={frame} onStand={onStand} ground={ground} />)}
       </div>
     </aside>
@@ -69,20 +71,34 @@ function period(days: number): { value: string; unit: string } {
 
 // On the ground, above a body's data: FLY THERE, which leaves the ground
 // for the normal flight.
-function GroundKeys({ rows, focus, ground }: { rows: Row[]; focus: FocusKey; ground: GroundSky }) {
+function GroundKeys({ rows, ground }: { rows: Row[]; ground: GroundSky }) {
   return (
     <>
-      <div className="keys-row wrap">
-        <button type="button" className="key small" onClick={() => ground.onFly(focus)} title="Leave the ground and fly to it">Fly there</button>
-      </div>
+      {ground.onFly && <div className="keys-row wrap"><button type="button" className="key small" onClick={ground.onFly} title="Leave the ground and fly to it">Fly there</button></div>}
       <Readout rows={rows} />
     </>
   );
 }
 
+// Above any other plate on the ground (a satellite, a probe, a small body,
+// a site, a star): FLY THERE, and "Below the horizon" while it is under it.
+function GroundStrip({ clock, ground }: { clock: SimClock; ground?: GroundSky }) {
+  useClock(clock);
+  if (!ground) return null;
+  const alt = ground.altDeg();
+  const below = alt !== null && alt < 0;
+  if (!ground.onFly && !below) return null;
+  return (
+    <div className="keys-row wrap">
+      {ground.onFly && <button type="button" className="key small" onClick={ground.onFly} title="Leave the ground and fly to it">Fly there</button>}
+      {below && <span className="hint" role="status">Below the horizon</span>}
+    </div>
+  );
+}
+
 // The plate's kind line on the ground: it says when the body is under the horizon.
-const belowHorizon = (ground: GroundSky | undefined, k: FocusKey, kind: string) => {
-  const alt = ground?.altDeg(k) ?? null;
+const belowHorizon = (ground: GroundSky | undefined, kind: string) => {
+  const alt = ground?.altDeg() ?? null;
   return alt !== null && alt < 0 ? `${kind}, below the horizon` : kind;
 };
 
@@ -272,8 +288,8 @@ function DataPlate({ clock, focus, frame = 'sun', onStand, ground }: { clock: Si
         <span className="hint">{placeLabel(loadPlace())}</span>
       </div>
     </>
-  ) : ground && focus !== 'earth' ? <GroundKeys rows={rows} focus={focus} ground={ground} /> : undefined;
-  return <PlateBody title={b.name} kind={focus === 'earth' ? kind : belowHorizon(ground, focus, kind)} rows={rows} peek={peek} readout={stand} />;
+  ) : ground && focus !== 'earth' ? <GroundKeys rows={rows} ground={ground} /> : undefined;
+  return <PlateBody title={b.name} kind={focus === 'earth' ? kind : belowHorizon(ground, kind)} rows={rows} peek={peek} readout={stand} />;
 }
 
 // The plate for a barycentre: where it is, what it is the centre of, and
@@ -306,5 +322,5 @@ function BaryPlate({ clock, bary, frame = 'sun', ground }: { clock: SimClock; ba
   });
   const kind = bary === 'ssb' ? 'Centre of mass of the solar system' : bary === 'emb' ? 'Centre of mass of Earth and the Moon' : `Centre of mass of the ${body.name} system`;
   // The phone's peek: how far from Earth, and from the frame's centre.
-  return <PlateBody title={b.name} kind={belowHorizon(ground, bary, kind)} rows={rows} peek={byLabel(rows, 'From Earth', ssb ? 'From the SSB' : 'From the Sun')} readout={ground ? <GroundKeys rows={rows} focus={bary} ground={ground} /> : undefined} />;
+  return <PlateBody title={b.name} kind={belowHorizon(ground, kind)} rows={rows} peek={byLabel(rows, 'From Earth', ssb ? 'From the SSB' : 'From the Sun')} readout={ground ? <GroundKeys rows={rows} ground={ground} /> : undefined} />;
 }

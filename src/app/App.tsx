@@ -677,7 +677,7 @@ export function App() {
   const plate = (
     <Plate clock={clock} focus={focus} frame={frame} covered={consoleOpen && !wide && !phone && pins.plate} small={smallBody} irregular={infoView ? null : irregularMoonOn}
       onStand={() => scene.current?.standAt(loadPlace())}
-      ground={grounded ? { altDeg: (k) => scene.current?.groundSky(k)?.apparentAltDeg ?? null, onFly: (k) => scene.current?.flyThere(k) } : undefined}
+      ground={grounded ? { altDeg: () => scene.current?.groundTargetSky()?.apparentAltDeg ?? null, onFly: scene.current?.groundCanFly ? () => scene.current?.flyThere() : null } : undefined}
       sat={infoView?.star !== undefined && scene.current ? <StarPlate index={infoView.star} sky={scene.current.sky} />
         : infoView?.guide ? <GuidePlate clock={clock} pick={infoView.guide} />
         : infoView?.orbit ? <OrbitPlate clock={clock} body={infoView.orbit} />

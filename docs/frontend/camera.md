@@ -65,14 +65,17 @@ the camera on the Earth at a place, as a planetarium app would
 ([design](ground-view.md); `src/scene/groundView.ts`, `src/app/place.ts`):
 - **Getting there:** a flight to 1 km over the place, then a 0.3 s fade
   through black into the view (a cut with reduced motion). Esc fades back
-  and flies out to the Earth's framing, and so does HOME or a flight to
-  anything but a body, from over the place.
-- **Choosing a body:** from the rail, FIND or a sky marker, it turns the
-  view to the body's apparent azimuth and altitude (geometric +
-  refraction) and opens its plate, which says "Below the horizon" while
-  it is under it (the view then rests at the −5° floor). The Earth, under
-  the feet, leaves instead. The plate's FLY THERE key leaves the ground
-  and flies to the body as it would from orbit.
+  and flies out to the Earth's framing, and so does HOME, from over the place.
+- **Choosing:** every choice from the rail, FIND or a sky marker (a body,
+  star, satellite, spacecraft, craft, small body or landing site) turns the
+  view to the target's apparent azimuth and altitude (geometric +
+  refraction) and opens its plate, one path for all (`aimGroundAt`; a
+  star is put 1e12 km out along its direction, `groundAim.ts`). The plate
+  says "Below the horizon" while the target is under it (the view then
+  rests at the −5° floor), and its FLY THERE key leaves the ground and
+  flies to it as that kind would from orbit; a star has none. Only Esc,
+  HOME, FLY THERE, or choosing the Earth (under the feet) leave. A debris
+  cloud has no place of its own and still flies.
 - **The eye:** 1.7 m above the WGS-84 ellipsoid along the local up,
   carried round by the Earth's body-fixed frame, and aimed by azimuth and
   altitude in the place's east–north–up frame. The altitude is held
