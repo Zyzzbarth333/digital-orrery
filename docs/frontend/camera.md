@@ -97,6 +97,11 @@ the camera on the Earth at a place, as a planetarium app would
   trails, the Earth's mesh (its clouds and night lights with it) and its
   atmosphere shell are hidden without touching their switches. The rail's
   Sky group gains an altitude–azimuth grid switch.
+- **The air:** the stars, lines and bodies are drawn lifted by refraction,
+  the stars dimmed by extinction toward the horizon, and a twilight dome
+  lights the sky by the Sun's altitude, fading the stars as it brightens.
+  By day only the Sun, the Moon and planets brighter than magnitude −1
+  show ([the air](ground-view.md#the-air); `src/scene/air.ts`).
 - **The place:** a link's place is for that visit only; the place kept on
   this device (the satellite plate's, `orrery.passes.place`) is left as
   it was. A refresh on the ground comes back framing the Earth.

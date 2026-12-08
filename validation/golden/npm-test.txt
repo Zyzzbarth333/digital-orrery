@@ -312,6 +312,23 @@ keepDesignation: one line for a designation
 
 5 passed, 0 failed
 
+>>> node src/scene/air.test.mjs
+Refraction in the picture (air.ts airLift, airLower)
+  PASS  airLift lifts -5° to 89.9° to observer.js apparentAltDeg, and returns it (worst 7.1e-12°)
+  PASS  keeping the azimuth (worst 1.8e-12°) and the length (worst 3.0e-16)
+  PASS  airLower undoes it (worst 1.9e-13°)
+  PASS  the zenith stays where it is
+The shaders' refraction and airmass are observer.js's
+  PASS  airRefractionDeg is refractionDeg from -91° to 91°, the taper below -1° included (worst 0.0e+0°)
+  PASS  airmassAt is airmass from -1° to 90° (worst 0.0e+0 of it), and huge below -1°
+  PASS  the shaders' k is 0.2 mag per airmass, observer.js extinctionMag's default
+The sky by the Sun's altitude (groundView.ts setSun, its twilight dome)
+  PASS  the stars' light left by the sky's: dimmed 0 mag at -40°, 0 mag at -18°, 1 mag at -15°, 2 mag at -12°, 3.5 mag at -9°, 5 mag at -6°, 8.5 mag at -3°, 12 mag at 0°, 12 mag at 30°
+  PASS  the dome's colours at the twilight stages are DESIGN.md's (-18°: #000000, -12°: #24204a, -6°: #2c4a7c, 0°: #8fa9bf)
+  PASS  the dome is left out while it would add nothing (the Sun below -24°), drawn above
+
+all passed
+
 >>> node src/scene/renderScale.test.mjs
   PASS  slow frames step the ratio down by 0.2 at the second slow window
   PASS  a descent that does not shorten the frames goes to the floor, is undone, and holds 30 s
@@ -3595,6 +3612,9 @@ The inverse: true altitude from apparent
 Airmass (Kasten and Young 1989)
   PASS  90°: 0.9997, 30°: 1.9943, 10°: 5.586, 0°: 37.9196 to 1e-4 (0.99971, 1.99429, 5.58604, 37.91961)
   PASS  Infinity below -1°, finite at -1°
+Extinction: k = 0.2 mag per airmass (V) times the airmass
+  PASS  90° and 0° give 0.1999 and 7.5839 mag to 1e-3 (0.1999, 7.5839)
+  PASS  another k scales it; Infinity below -1°
 The Earth the numbers turn with is the drawn one
   PASS  topocentric's azimuth, altitude and range are orientation.js earthFixedAxes's to the bit, 1969 to 2130
 Topocentric azimuth and apparent altitude from Brisbane, 10 Nov 2026 11:00 UTC, against astronomy-engine's Horizon (normal refraction)

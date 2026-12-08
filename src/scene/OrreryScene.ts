@@ -68,7 +68,10 @@ import { baryState, bodyState, ssbForLines, systemStates, SYSTEMS, type BodyStat
 import { OrbitLines } from './orbitLines';
 import { Lighting } from './lighting';
 import { attachPointer, TURN_PER_PX, wheelZoom } from './controls';
-import { GroundView } from './groundView';
+import { DAY_MAG, GroundView } from './groundView';
+import { airLift, setAir } from './air';
+import { extinctionMag } from '@digital-orrery/physics/observer.js';
+import { Body as AeBody, Illumination } from 'astronomy-engine';
 import type { Place } from '../app/place';
 import { BodyLabels } from './labels';
 import { UNIT_KM, toRender } from './units';
@@ -122,6 +125,12 @@ const EXPOSURE_GAIN = Math.max(1e-3, Number(QUERY.get('exposure')) || 1);
 const AIRLESS: ReadonlySet<BodyKey> = new Set<BodyKey>(['mercury', 'moon', 'pluto',
   ...BODIES.filter((b) => isPlanetMoon(b.key) && b.key !== 'titan').map((b) => b.key)]);
 type Vec3 = [number, number, number];
+// The planets whose magnitudes decide which show by day on the ground
+// (astronomy-engine's Illumination).
+const PLANET_BODY: Partial<Record<BodyKey, AeBody>> = {
+  mercury: AeBody.Mercury, venus: AeBody.Venus, mars: AeBody.Mars, jupiter: AeBody.Jupiter,
+  saturn: AeBody.Saturn, uranus: AeBody.Uranus, neptune: AeBody.Neptune, pluto: AeBody.Pluto,
+};
 
 // The unit vector a fraction t of the way from unit a to unit b, on the
 // great circle between them.
@@ -224,6 +233,18 @@ export class OrreryScene {
   private post: HdrPipeline;
   private sunVisible = 1;
   private adapt = 1;              // the eye's adaptation: 1 dark-adapted
+  // On the ground, the share of the stars' light the sky's own leaves
+  // (groundView.ts setSun); 1 elsewhere.
+  private skyLeft = 1;
+  // On the ground this frame: the local up (render axes), the Sun where
+  // it truly is (its mesh is drawn lifted), the Moon's lift (render
+  // units), and what the day hides (updateDaySky).
+  private zenith = new THREE.Vector3();
+  private sunTrue = new THREE.Vector3();
+  private moonLift = new THREE.Vector3();
+  private dayHidden = new Set<FocusKey>();
+  private planetMags = new Map<BodyKey, number>();
+  private planetMagsAt = NaN;
   private buffer = new THREE.Vector2();
   private scale: RenderScale;
   private states = {} as Record<FocusKey, BodyState>;
@@ -1535,9 +1556,52 @@ export class OrreryScene {
     for (const b of BARYS) toRender(sub(this.states[b.key].r, cam), this.baryPos.get(b.key)!);
     if (this.orbitLines.frame === 'ssb') toRender(sub(ssbForLines(date), cam), this.ssbLinePos);
     const sunPos = this.meshes.get('sun')!.position;
-    this.updateLighting(sunPos, cam, date);
-    if (!this.ground) this.orbitLines.place(tMs, this.meshes, this.ssbLinePos);
+    const ground = this.ground;
+    if (!ground) {
+      this.updateLighting(sunPos, cam, date);
+      this.orbitLines.place(tMs, this.meshes, this.ssbLinePos);
+      return sunPos;
+    }
+    // On the ground each body and barycentre is drawn where the air puts
+    // it (air.ts): turned toward the zenith by refraction at its true
+    // altitude, the observer's numbers. The light stays where it truly is:
+    // the bodies are lit by the Sun's true place, and the Earth (hidden,
+    // and the one body not lifted) stands for the lighting where the
+    // Moon's lift puts it, so its shadow falls on the drawn Moon as on the
+    // true one (a lunar eclipse low in the sky).
+    const up = toRender(this.earthFixedDir(ground.eyeSite.U, tMs), this.zenith).normalize();
+    this.sunTrue.copy(sunPos);
+    const moon = this.meshes.get('moon')!.position, earth = this.meshes.get('earth')!.position;
+    this.moonLift.copy(moon).negate();
+    for (const [key, m] of this.meshes) if (key !== 'earth') airLift(m.position, up, m.position);
+    for (const p of this.baryPos.values()) airLift(p, up, p);
+    this.moonLift.add(moon);
+    earth.add(this.moonLift);
+    this.updateLighting(this.sunTrue, cam, date);
+    earth.sub(this.moonLift);
     return sunPos;
+  }
+
+  // On the ground with the Sun up (its true altitude 0 or more), only the
+  // Sun, the Moon and the planets brighter than DAY_MAG after extinction
+  // at their apparent altitude show: the rest's markers and names are
+  // hidden. Planets' magnitudes are astronomy-engine's, worked out again
+  // after an hour of sim time.
+  private updateDaySky(ground: GroundView, tMs: number): void {
+    this.dayHidden.clear();
+    if (ground.sunAltDeg < 0) return;
+    if (!(Math.abs(tMs - this.planetMagsAt) < 3600e3)) {
+      const date = new Date(tMs);
+      for (const [key, body] of Object.entries(PLANET_BODY) as [BodyKey, AeBody][]) this.planetMags.set(key, Illumination(body, date).mag);
+      this.planetMagsAt = tMs;
+    }
+    for (const b of BODIES) {
+      if (b.key === 'sun' || b.key === 'moon') continue;
+      const mag = this.planetMags.get(b.key), p = this.meshes.get(b.key)!.position;
+      const alt = Math.asin(clampUnit(p.dot(this.zenith) / p.length())) * 180 / Math.PI;
+      if (mag === undefined || !(mag + extinctionMag(alt) < DAY_MAG)) this.dayHidden.add(b.key);
+    }
+    for (const b of BARYS) this.dayHidden.add(b.key);
   }
 
   // The camera turned, and every layer drawn and labelled for the frame.
@@ -1554,7 +1618,16 @@ export class OrreryScene {
     if (ground) {
       this.spacecraft.modelled = false;
       this.camera.updateMatrixWorld();
+      // The sky's light by the Sun's true altitude, the stars it leaves,
+      // and the air in the sky's layers.
+      this.skyLeft = ground.setSun(this.sunTrue);
+      this.updateDaySky(ground, tMs);
+      this.sky.setAir(this.zenith);
+      if (this.stars) setAir(this.stars.material as THREE.ShaderMaterial, this.zenith);
     } else {
+      this.skyLeft = 1;
+      this.sky.setAir(null);
+      if (this.stars) setAir(this.stars.material as THREE.ShaderMaterial, null);
       this.craftLayer.setView(this.pxScale);
       const probe = this.focusProbe !== null ? this.spacecraft.modelPose(tMs) : null;
       this.craftLayer.place(crafts, cam, UNIT_KM, { sunEcl: this.states.sun.r as Vec3, earthEcl: this.states.earth.r as Vec3 }, probe ? [probe] : []);
@@ -1592,7 +1665,7 @@ export class OrreryScene {
     }
     this.satellites.setView(this.pxScale);
     this.satellites.craftLit = this.craftLayer.modelsLit;
-    this.satellites.update(tMs, cam, this.states.earth.r, inv, this.adapt, this.states.moon.r);
+    this.satellites.update(tMs, cam, this.states.earth.r, inv, this.adapt * this.skyLeft, this.states.moon.r);
     this.groundTrack.update(tMs, this.meshes.get('earth'), inv);
     this.spacecraft.update(tMs, cam, inv);
     if (!ground) {
@@ -1608,11 +1681,11 @@ export class OrreryScene {
       if (shell.visible) renderViewTable(this.renderer, shell, this.camera, shell.position, shell.userData.sunDir, UNIT_KM);
     }
     this.surfacePatch.update(ground ? null : SurfacePatch.nearest(this.meshes, (k) => k === 'sun'));
-    this.sky.update(this.camera, this.viewW, this.viewH, inv, this.adapt);
+    this.sky.update(this.camera, this.viewW, this.viewH, inv, this.adapt * this.skyLeft);
     ground?.draw(this.viewW, inv);
     this.post.render(this.renderer, this.scene, this.camera);
     this.labels.place({ meshes: this.meshes, baryPos: this.baryPos, camera: this.camera, w: this.viewW, h: this.viewH, pxPerRad: this.pxScale, focus: this.groundFocus ?? this.focus, onBody: this.target === null,
-      hide: ground ? (p) => ground.belowHorizon(p) : undefined });
+      hide: ground ? (p, key) => ground.belowHorizon(p) || this.dayHidden.has(key) : undefined });
     this.requestVisibleSurfaces();
     const { w, h } = this.view;
     if (!ground) this.craftLayer.label(crafts, cam, UNIT_KM, this.camera, w, h);
@@ -1693,8 +1766,9 @@ export class OrreryScene {
     const target = 1 / (1 + 4 * light);
     const tau = target < this.adapt ? 0.3 : 2.0;
     this.adapt += (target - this.adapt) * (1 - Math.exp(-dt / tau));
-    if (this.starPoints) (this.starPoints.material as THREE.ShaderMaterial).uniforms.visibility.value = this.adapt;
-    if (this.stars) (this.stars.material as THREE.ShaderMaterial).uniforms.visibility.value = this.adapt;
+    // On the ground the sky's own light dims them too (skyLeft).
+    if (this.starPoints) (this.starPoints.material as THREE.ShaderMaterial).uniforms.visibility.value = this.adapt * this.skyLeft;
+    if (this.stars) (this.stars.material as THREE.ShaderMaterial).uniforms.visibility.value = this.adapt * this.skyLeft;
   }
 
   // Per-body sunlight and shadow casters (lighting.ts), and the camera's exposure.

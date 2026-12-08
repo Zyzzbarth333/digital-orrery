@@ -70,9 +70,10 @@ export class BodyLabels {
 
   // Markers and labels at each body's projected position. The dot hides once
   // the body itself is bigger than a few pixels.
-  // hide: a place (render axes, from the camera) out of sight besides
-  // behind a disc: under the ground view's horizon.
-  place(f: { meshes: Map<BodyKey, THREE.Mesh>; baryPos: Map<BaryKey, THREE.Vector3>; camera: THREE.Camera; w: number; h: number; pxPerRad: number; focus: FocusKey; onBody: boolean; hide?: (p: THREE.Vector3) => boolean }): void {
+  // hide: a body or barycentre, at its place (render axes, from the
+  // camera), out of sight besides behind a disc: under the ground view's
+  // horizon, or too faint to see by day.
+  place(f: { meshes: Map<BodyKey, THREE.Mesh>; baryPos: Map<BaryKey, THREE.Vector3>; camera: THREE.Camera; w: number; h: number; pxPerRad: number; focus: FocusKey; onBody: boolean; hide?: (p: THREE.Vector3, key: FocusKey) => boolean }): void {
     const { meshes, camera, w, h, pxPerRad } = f;
     this.seen.clear();
     const dpr = window.devicePixelRatio || 1;     // the screen's pixels, not the render scale
@@ -104,7 +105,7 @@ export class BodyLabels {
       const p = meshes.get(b.key)!.position;
       const ndc = this.tmp.copy(p).project(camera);
       const behind = ndc.z > 1 || ndc.z < -1;
-      if (behind || f.hide?.(p)) { el.style.display = 'none'; continue; }
+      if (behind || f.hide?.(p, b.key)) { el.style.display = 'none'; continue; }
       const distRender = p.length();
       const radiusPx = (b.radiusKm / UNIT_KM / distRender) * pxPerRad;
       // Whole device pixels: a fractional offset resamples the label's text.
@@ -136,7 +137,7 @@ export class BodyLabels {
       const el = this.barys.get(b.key)!;
       const bp = f.baryPos.get(b.key)!;
       const ndc = this.tmp.copy(bp).project(camera);
-      if (ndc.z > 1 || ndc.z < -1 || f.hide?.(bp)) { el.style.display = 'none'; continue; }
+      if (ndc.z > 1 || ndc.z < -1 || f.hide?.(bp, b.key)) { el.style.display = 'none'; continue; }
       const x = Math.round(((ndc.x + 1) / 2) * w * dpr) / dpr, y = Math.round(((1 - ndc.y) / 2) * h * dpr) / dpr;
       const r = rank(b.key);
       const ps = screen.get(b.of);

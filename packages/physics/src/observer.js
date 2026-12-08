@@ -7,6 +7,7 @@
 //   refractionDeg(h)                     -> lift of a true altitude h, deg
 //   apparentAltDeg(h), trueAltDeg(a)     -> h + refractionDeg(h), its inverse
 //   airmass(a)                           -> air crossed at apparent altitude a
+//   extinctionMag(a, k = 0.2)            -> light it loses, k mag per airmass
 //   topocentric(site, utcMs, r)          -> { azDeg, trueAltDeg, apparentAltDeg, rangeKm }
 //   riseTransitSet(site, dayMs, posAt)   -> { rise, transit, set, maxAltDeg, always }
 //   tonight(site, [t0, t1], items)       -> what is 10 deg up or more in a night
@@ -88,6 +89,16 @@ export function airmass(a) {
   if (a < -1) return Infinity;
   const z = 90 - a;
   return 1 / (Math.cos(z * DEG) + 0.50572 * (96.07995 - z) ** -1.6364);
+}
+
+/**
+ * The light lost to the air at an apparent altitude a (deg), magnitudes:
+ * k times the airmass, k in magnitudes per airmass. The default, 0.2, is a
+ * typical V-band value for a clear site (docs/frontend/ground-view.md has
+ * its source). Infinity below -1 deg.
+ */
+export function extinctionMag(a, k = 0.2) {
+  return k * airmass(a);
 }
 
 // J2000 (EQJ) -> ITRF at a UTC instant, with the day's Earth orientation

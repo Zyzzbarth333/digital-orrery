@@ -9,6 +9,10 @@
 // below level, outlined, with the cardinal points on it. Over it, as a
 // switch, an altitude-azimuth grid.
 //
+// Over the sky, the twilight dome (TwilightDome): the air's own light by
+// the Sun's altitude, black at night, through the twilight stages to a
+// flat pale sky by day, whose brightness dims the stars (skyDimMag).
+//
 // The Earth's mesh turns with the body-fixed frame (lighting.ts orient):
 // its local axes are the ITRF's, the frame site.js places the observer in.
 // The eye is placed from the mesh's position and quaternion, not its
@@ -42,6 +46,123 @@ const EDGE_HALF_PX = 0.6, EDGE_ALPHA = 0.7;
 const GRID_HALF_PX = 0.5, GRID_ALPHA = 0.3;
 const CARDINALS: [string, string][] = [['N', 'North'], ['E', 'East'], ['S', 'South'], ['W', 'West']];
 
+// The twilight dome's colours by the Sun's true altitude (deg), DESIGN.md
+// tokens: black at astronomical dusk (-18) and below, the chart tints'
+// indigo (#24204a) at nautical dusk (-12) and their blue (#2c4a7c) at civil
+// dusk (-6), and the sky's pale blue-grey (#8fa9bf, its names' colour) at
+// sunset (0) and all day. Between them the light is mixed linearly.
+const TWILIGHT: readonly (readonly [number, number])[] = [[-18, 0x000000], [-12, 0x24204a], [-6, 0x2c4a7c], [0, 0x8fa9bf]];
+// The stars dimmed by the sky's light (mag) at the same altitudes: none in
+// the dark, 2 and 5 through twilight (the faintest seen 6.5, then about
+// 4.5 and 1.5), and 12 at sunset and by day, which leaves none drawn (the
+// point layer draws to 1/512 of white, about magnitude 10.5 in the dark).
+const SKY_DIM: readonly (readonly [number, number])[] = [[-18, 0], [-12, 2], [-6, 5], [0, 12]];
+// Toward the horizon and the Sun's azimuth the dome shows the stage the
+// Sun reaches this much higher (deg), fading upward over GLOW_FALL.
+const GLOW_DEG = 6, GLOW_FALL = 15;
+// The dome's radius, km: beyond the mask's edge (2.3 km), nearer than any
+// satellite or body, so the depth test keeps it off the ground and puts
+// it in front of everything in the sky.
+const DOME_KM = 50;
+// With the Sun up, only the Sun, the Moon and planets brighter than this
+// (V, after extinction) are shown.
+export const DAY_MAG = -1;
+
+// A table of [altitude, value] at the twilight altitudes, read linearly,
+// held at its ends.
+function along(t: readonly (readonly [number, number])[], alt: number): number {
+  if (alt <= t[0][0]) return t[0][1];
+  for (let i = 1; i < t.length; i++) {
+    if (alt <= t[i][0]) return t[i - 1][1] + (t[i][1] - t[i - 1][1]) * (alt - t[i - 1][0]) / (t[i][0] - t[i - 1][0]);
+  }
+  return t[t.length - 1][1];
+}
+
+// How far the sky's light dims the stars (mag) with the Sun at a true
+// altitude (deg).
+function skyDimMag(sunAltDeg: number): number { return along(SKY_DIM, sunAltDeg); }
+
+const domeVertex = /* glsl */ `
+#include <common>
+#include <logdepthbuf_pars_vertex>
+varying vec3 vDir;
+void main() {
+  vDir = position;                   // the sphere is centred on the eye
+  gl_Position = projectionMatrix * viewMatrix * modelMatrix * vec4(position, 1.0);
+  #include <logdepthbuf_vertex>
+}
+`;
+const domeFragment = /* glsl */ `
+#include <common>
+#include <logdepthbuf_pars_fragment>
+uniform vec3 zenith;          // the local up, render axes
+uniform vec3 sunDir;          // the Sun's true direction, render axes
+uniform float sunAlt;         // its true altitude, deg
+uniform float level;          // 1 / exposure: a display level through the HDR output
+uniform vec3 c18, c12, c6, c0;
+varying vec3 vDir;
+vec3 stage(float alt) {
+  vec3 c = mix(c18, c12, clamp((alt + 18.0) / 6.0, 0.0, 1.0));
+  c = mix(c, c6, clamp((alt + 12.0) / 6.0, 0.0, 1.0));
+  return mix(c, c0, clamp((alt + 6.0) / 6.0, 0.0, 1.0));
+}
+void main() {
+  #include <logdepthbuf_fragment>
+  vec3 d = normalize(vDir);
+  float s = dot(d, zenith);
+  vec3 hd = d - s * zenith, hs = sunDir - dot(sunDir, zenith) * zenith;
+  float toward = length(hd) > 1e-6 && length(hs) > 1e-6 ? 0.5 + 0.5 * dot(normalize(hd), normalize(hs)) : 0.5;
+  float low = exp(-max(degrees(asin(clamp(s, -1.0, 1.0))), 0.0) / ${GLOW_FALL.toFixed(1)});
+  gl_FragColor = vec4(stage(sunAlt + ${GLOW_DEG.toFixed(1)} * low * toward * toward) * level, 1.0);
+  #include <colorspace_fragment>
+}
+`;
+
+// The twilight dome: a sphere about the eye whose light is added to all
+// that the sky shows, as the air's own light is: to the Milky Way and the
+// stars (for added light, the same as lying behind them), and to the
+// bodies' discs, so the dark part of a crescent Moon by day takes the
+// sky's colour rather than standing black on it. Drawn after the opaque
+// pass and depth tested, it stays off the ground (the mask). Its colour
+// is the twilight stage of the Sun's true altitude (TWILIGHT), flat by
+// day; in twilight the sky toward the Sun's azimuth and near the horizon
+// shows the stage a little further on. Not drawn while it would add
+// nothing.
+class TwilightDome {
+  readonly mesh: THREE.Mesh;
+  private material: THREE.ShaderMaterial;
+
+  constructor() {
+    const [c18, c12, c6, c0] = TWILIGHT.map(([, c]) => ({ value: new THREE.Color(c) }));
+    this.material = new THREE.ShaderMaterial({
+      vertexShader: domeVertex, fragmentShader: domeFragment,
+      side: THREE.BackSide, transparent: true, depthWrite: false, toneMapped: false,
+      blending: THREE.AdditiveBlending,
+      uniforms: { zenith: { value: new THREE.Vector3(0, 0, 1) }, sunDir: { value: new THREE.Vector3(0, 0, -1) }, sunAlt: { value: -90 }, level: { value: 1 }, c18, c12, c6, c0 },
+    });
+    this.mesh = new THREE.Mesh(new THREE.SphereGeometry(DOME_KM / UNIT_KM, 64, 32), this.material);
+    this.mesh.frustumCulled = false;
+    this.mesh.visible = false;
+  }
+
+  // Each frame on the ground: the zenith and the Sun's true direction
+  // (render axes, unit) and altitude (deg), and the display level.
+  update(zenith: THREE.Vector3, sunDir: THREE.Vector3, sunAltDeg: number, level: number, on: boolean): void {
+    const u = this.material.uniforms;
+    (u.zenith.value as THREE.Vector3).copy(zenith);
+    (u.sunDir.value as THREE.Vector3).copy(sunDir);
+    u.sunAlt.value = sunAltDeg;
+    u.level.value = level;
+    this.mesh.visible = on && sunAltDeg + GLOW_DEG > TWILIGHT[0][0];
+  }
+
+  dispose(): void {
+    this.mesh.removeFromParent();
+    this.mesh.geometry.dispose();
+    this.material.dispose();
+  }
+}
+
 export class GroundView {
   // Where the camera looks: azimuth clockwise from north, altitude above
   // level, and the vertical field of view, all degrees.
@@ -66,6 +187,10 @@ export class GroundView {
   private marks: HTMLDivElement[] = [];
   private dip = 0;                               // the horizon's dip, rad
   private rimUnits = 1;                          // the mask's radius, render units
+  private dome = new TwilightDome();
+  private sunDir = new THREE.Vector3(0, 0, -1);  // the Sun's true direction, render axes (setSun)
+  // The Sun's true altitude, deg, as of the last setSun.
+  sunAltDeg = -90;
 
   constructor(scene: THREE.Scene, overlay?: HTMLElement) {
     // The mask: opaque and writing depth, drawn after the sky's layers
@@ -80,7 +205,7 @@ export class GroundView {
     this.grid.mesh.visible = false;
     this.group.add(this.disc, this.edge.mesh, this.grid.mesh);
     this.group.visible = false;
-    scene.add(this.group);
+    scene.add(this.group, this.dome.mesh);
     // The cardinal points, labelled as the constellations' names are.
     if (overlay) {
       this.marks = CARDINALS.map(([text, name], i) => {
@@ -95,6 +220,9 @@ export class GroundView {
     }
     this.setPlace(this.place);
   }
+
+  // The local up in render axes, as of the last pose.
+  get zenith(): THREE.Vector3 { return this.up; }
 
   // The eye's place on the Earth (site.js): its ITRF position (km) and
   // local axes.
@@ -194,7 +322,17 @@ export class GroundView {
 
   setVisible(on: boolean): void {
     this.group.visible = on;
-    if (!on) for (const el of this.marks) el.hidden = true;
+    if (!on) { this.dome.mesh.visible = false; for (const el of this.marks) el.hidden = true; }
+  }
+
+  // The Sun's true (geometric) direction from the eye this frame (render
+  // axes), after pose: the twilight stage. Returns how much the sky's
+  // light leaves of the stars, 10^(-0.4 skyDimMag), for the visibility
+  // the sky's layers take.
+  setSun(dir: THREE.Vector3): number {
+    this.sunDir.copy(dir).normalize();
+    this.sunAltDeg = Math.asin(Math.max(-1, Math.min(1, this.sunDir.dot(this.up)))) / DEG;
+    return 10 ** (-0.4 * skyDimMag(this.sunAltDeg));
   }
 
   setGrid(on: boolean): void { this.grid.mesh.visible = on; }
@@ -202,6 +340,7 @@ export class GroundView {
   // Each frame in ground mode, after pose: the marks at the display level
   // (1 / the exposure the output pass applies), as the sky's lines are.
   draw(cssWidth: number, level: number): void {
+    this.dome.update(this.up, this.sunDir, this.sunAltDeg, level, this.group.visible);
     this.discMaterial.color.copy(MASK_COLOUR).multiplyScalar(level);
     for (const l of [this.edge, this.grid]) {
       l.setViewWidth(cssWidth);
@@ -230,6 +369,7 @@ export class GroundView {
     this.discMaterial.dispose();
     this.edge.dispose();
     this.grid.dispose();
+    this.dome.dispose();
     for (const el of this.marks) el.remove();
   }
 

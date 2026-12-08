@@ -23,7 +23,7 @@ import { helioStateEqj } from './ephemeris.js';
 import { siteOf, lookAngles } from './site.js';
 import { earthFixedAxes } from './orientation.js';
 import { matVec } from './vec.js';
-import { refractionDeg, apparentAltDeg, trueAltDeg, airmass, topocentric, riseTransitSet, tonight } from './observer.js';
+import { refractionDeg, apparentAltDeg, trueAltDeg, airmass, extinctionMag, topocentric, riseTransitSet, tonight } from './observer.js';
 
 let failed = 0;
 function check(ok, what) {
@@ -99,6 +99,15 @@ console.log('Airmass (Kasten and Young 1989)');
   const off = TABLE.filter(([h, x]) => !(Math.abs(airmass(h) - x) < 1e-4));
   check(off.length === 0, `${TABLE.map(([h, x]) => `${h}°: ${x}`).join(', ')} to 1e-4 (${TABLE.map(([h]) => airmass(h).toFixed(5)).join(', ')})`);
   check(airmass(-1.01) === Infinity && Number.isFinite(airmass(-1)), 'Infinity below -1°, finite at -1°');
+}
+
+// ----- Extinction -----
+console.log('Extinction: k = 0.2 mag per airmass (V) times the airmass');
+{
+  const SEEN = [[90, 0.2 * 0.9997], [0, 0.2 * 37.9196]];
+  const off = SEEN.filter(([a, m]) => !(Math.abs(extinctionMag(a) - m) <= 1e-3));
+  check(off.length === 0, `90° and 0° give ${SEEN.map(([, m]) => m.toFixed(4)).join(' and ')} mag to 1e-3 (${SEEN.map(([a]) => extinctionMag(a).toFixed(4)).join(', ')})`);
+  check(Math.abs(extinctionMag(30, 0.3) - 0.3 * airmass(30)) < 1e-12 && extinctionMag(-1.01) === Infinity, 'another k scales it; Infinity below -1°');
 }
 
 // ----- Topocentric directions -----

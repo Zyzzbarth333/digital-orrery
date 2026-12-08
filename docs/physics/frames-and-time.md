@@ -163,7 +163,10 @@ true altitude takes an iteration, to $10^{-12}$°.
 Airmass is Kasten and Young's formula [7],
 $X = 1 / \left(\cos z + 0.50572\,(96.07995° - z)^{-1.6364}\right)$, with
 $z$ the apparent zenith distance in degrees. It is 1.000 at the zenith and
-37.9 at the horizon, and infinite below −1°.
+37.9 at the horizon, and infinite below −1°. Extinction is $kX$ magnitudes,
+with $k = 0.2$ mag per airmass in V by default (`extinctionMag`; the ground
+view's [air](../frontend/ground-view.md#the-air) has its source): 0.2 mag at
+the zenith and 7.6 at the horizon.
 
 A body rises or sets when the true altitude of its centre is −0.5667° (34′
 of refraction at the horizon) less its semi-diameter, so its upper limb is

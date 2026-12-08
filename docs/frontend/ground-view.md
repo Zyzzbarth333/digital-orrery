@@ -1,6 +1,6 @@
 # The ground view (design)
 
-**Status:** Approved by Isaac (3 Dec 2026); the plan follows. Slices 0 to 2 are built: the camera stands on the Earth as [camera.md](camera.md#on-the-ground) describes.
+**Status:** Approved by Isaac (3 Dec 2026); the plan follows. Slices 0 to 3 are built: the camera stands on the Earth as [camera.md](camera.md#on-the-ground) describes, and the sky it sees is refracted, dimmed and lit as [the air](#the-air) describes.
 **Builds on:** the interactive sky ([interactive-sky.md](interactive-sky.md), whose section 3 names this step), the camera near the ground ([camera.md](camera.md#close-to-the-ground)), and ADR-0002, whose terrain later gives this view its ground ([ADR-0002](../adr/0002-streamed-terrain-and-assembly-bay.md)).
 
 ## Intent
@@ -134,10 +134,41 @@ The observer's numbers, testable on their own:
 - **In ground mode:**
   - the atmosphere shell is off;
   - the horizon mask is drawn;
-  - the twilight dome sits behind the stars;
+  - the twilight dome lights the sky (built as light added over it, which for the stars is the same as behind them: [the air](#the-air));
   - the stars' and bodies' drawn directions are lifted by the observer module's refraction, a uniform for the sky layer's shader and a nudge toward the zenith for each body.
 - **The sky's brightness:** set from the Sun's altitude, it fades the stars through the visibility the sky layer already takes.
 - **Labels:** the cardinal points on the horizon, and the objects as they are labelled today.
+
+### The air
+
+Slice 3, as built: `src/scene/air.ts`, the dome and the sky's dimming in `groundView.ts`.
+
+- **Refraction in the picture:** each drawn direction is turned toward the zenith by `observer.js` `refractionDeg` of its true altitude, its azimuth kept, so the picture shows the readouts' apparent altitude. The lift is 0.48° at the true horizon, 0.09° at 10° up and none at the zenith.
+  - The stars, the Milky Way and the constellation lines are lifted in their shaders. `air.ts` `AIR_GLSL` holds the same expressions as `observer.js`, and `air.test.mjs` checks that they agree. The points and lines are lifted, and the Milky Way shows the true direction under each drawn one.
+  - The Sun, the Moon, the planets and the barycentres are lifted on the CPU (`airLift`) before they are drawn and labelled. So are the picked star's ring and tag and the constellations' names. A pick lowers the pointer's ray to the true sky first.
+  - The light stays where it truly is. The bodies are lit by the Sun's true place, and the Moon takes the Earth's shadow where its lift puts it.
+  - Satellites and spacecraft markers are not lifted yet.
+- **Extinction:** `observer.js` `extinctionMag` is k times the Kasten–Young airmass [2] at the apparent altitude, with k = 0.2 mag per airmass in V [4]. That is 0.2 mag at the zenith, 1.1 mag at 10° up and 7.6 mag at the horizon.
+  - Each star's magnitude takes it in the point shader, and the Milky Way is dimmed by the same factor, so faint stars thin out toward the horizon.
+  - The bodies' discs are not dimmed; extinction only decides which planets show by day.
+  - The 0.2 is Green's typical visual value, after Schaefer: an average night on a mountain, or a good night at a dry sea-level site. A humid site runs 0.25 to 0.4 [4], so on an average night Brisbane's low stars are drawn a little bright.
+- **The twilight dome:** a sphere about the eye, coloured by the Sun's true altitude in DESIGN.md's colours, mixed linearly between the stages:
+
+  | Sun's altitude | Colour |
+  |---|---|
+  | −18° and below | `black` `#000000` |
+  | −12° | the chart tints' indigo `#24204a` |
+  | −6° | their blue `#2c4a7c` |
+  | 0° and all day | the sky's names' blue-grey `#8fa9bf` |
+
+  - Low in the sky toward the Sun's azimuth, it shows the stage 6° further on, fading out over the first 15° or so of altitude.
+  - Its light is added over the sky after the opaque pass and depth-tested against the mask. For the stars and the Milky Way, which are added light too, that is the same as lying behind them. By day it also gives a crescent Moon's dark side the sky's colour, where it would otherwise stand black.
+  - It is not drawn while the Sun is below −24°, where it would add nothing.
+- **The stars fade with the sky:** the sky's light dims the stars by 0 mag at −18°, 2 at −12°, 5 at −6° and 12 from sunset on, linear between. It acts through the visibility the stars, the Milky Way, the sky layer and the satellites already take. By day no star is left.
+- **By day** (the Sun's true altitude 0° or more), only the Sun, the Moon and the planets brighter than magnitude −1 after extinction show (`DAY_MAG`, with astronomy-engine's `Illumination` magnitudes). The other planets' and the barycentres' markers and names are hidden; their discs, under a pixel, are still drawn.
+- The stars' twinkle (`scintillation.js`) is unchanged.
+
+The stages' colours, the fade and the day limit are a stylised model, not a model of the sky's brightness; the daylight sky is a later slice.
 
 ### The interface (`src/app`)
 
@@ -156,8 +187,12 @@ The observer's numbers, testable on their own:
   - apparent altitude and azimuth against astronomy-engine's `Horizon` with its normal refraction, for the planets, the Moon and bright stars, at several sites and times;
   - rise and set against astronomy-engine's `SearchRiseSet`;
   - refraction against Saemundsson's values [1];
-  - airmass against Kasten and Young's table [2].
+  - airmass against Kasten and Young's table [2], and extinction as k times it.
 - **Picture against numbers:** the drawn place of Jupiter and of the Moon in a ground view against the observer module's apparent direction, within a pixel at a 45° field.
+  - `scripts/ground-check.mjs` does this in headless Chromium on this machine's GPU. It stands at Brisbane (−27.4698°, 153.0251°) on 10 Nov 2026, at 1920 × 1080 CSS px (150″ a pixel). Run it with `npm run build && node scripts/ground-check.mjs`, or with `--url` for a running dev server. If it says memory is short, set `ORRERY_BROWSER_MEMORY=4G`.
+  - At the plan's 11:00 UTC, Jupiter is 50.5° below the horizon: placed, but under the mask and off the canvas. So the script also checks Jupiter risen at 16:00 UTC (14.7° up), and the Moon at 08:15 UTC (10.5° up; it sets at 09:13).
+  - On 9 Dec 2026 all three were drawn 0.000 px from the numbers' pixel, where refraction moves them 12.6, 1.9 and 1.4 px. With the bodies' lift turned off, the check fails by those amounts.
+- **The air in the shaders:** `src/scene/air.test.mjs` checks that the shaders' refraction and airmass are `observer.js`'s, that the CPU lift gives `apparentAltDeg`, and that the dome's colours and the stars' fade are as [the air](#the-air) gives them.
 - **Golden:** every API number is unchanged, apart from the satellite passes' refraction, re-recorded in a reviewed diff; the new tests' lines are added.
 - **Screenshots:** new gate views at a fixed place and UTC time, for example Brisbane at 11:00 UTC on 10 Nov 2026 (21:00 there), and Kennedy at astronomical dusk.
 - **Phones:** `npm run bench:frames` at 390 × 844 and DPR 2 for a ground view, within ADR-0002's 2 ms of today's Earth close-up.
@@ -179,8 +214,8 @@ Later:
 
 ## Left to the builder
 
-- The twilight dome's colours, from DESIGN.md's tokens.
-- The default extinction coefficient and its source.
+- The twilight dome's colours, from DESIGN.md's tokens. Slice 3: black, indigo `#24204a`, blue `#2c4a7c` and blue-grey `#8fa9bf` at −18°, −12°, −6° and 0° ([the air](#the-air)).
+- The default extinction coefficient and its source. Slice 3: 0.2 mag per airmass in V [4].
 - The list's altitude and brightness limits.
 - The grid's look. Slice 2: thin label-dim lines, circles every 10° up to 80° and meridians every 15° from the horizon's edge to the 80° circle, off by default.
 - The label tiers.
@@ -194,3 +229,5 @@ Later:
 [2] F. Kasten and A. T. Young, "Revised optical air mass tables and approximation formula," *Applied Optics*, vol. 28, no. 22, p. 4735, 1989, doi: 10.1364/AO.28.004735. Title, authors, volume, issue and first page checked on Crossref, 3 Dec 2026.
 
 [3] D. Cross, "astronomy-engine," the `Horizon` and `SearchRiseSet` functions. [Online]. Available: https://github.com/cosinekitty/astronomy
+
+[4] D. W. E. Green, "Magnitude corrections for atmospheric extinction," *International Comet Quarterly*, vol. 14, pp. 55–59, Jul. 1992. [Online]. Available: http://www.icq.eps.harvard.edu/ICQExtinct.html. Opened 9 Dec 2026, over HTTP (the HTTPS address fails). It gives roughly 0.2 mag per airmass at visual wavelengths, after B. E. Schaefer (1985, not opened), and 0.25 to 0.4 for a humid site.

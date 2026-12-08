@@ -20,9 +20,19 @@
 //   as they cover the stars; and they fade with the stars when the eye is
 //   dazzled (the adaptation, OrreryScene.updateAdaptation).
 // - The names, the ring and the tag are HTML in the sky's overlay.
+// - On the ground (setAir) the air is in the picture (air.ts,
+//   docs/frontend/ground-view.md#the-air): the point layer's shader lifts
+//   each star toward the zenith by refraction at its altitude and dims it
+//   by k times the airmass (the uniforms refractOn and zenithRender), the
+//   lines' shader lifts their ends the same way, and what is placed here
+//   (the names, the ring, the tag, a pick) is lifted by the same numbers.
+//   dir() stays the catalogue's direction, which the observer's numbers
+//   take.
 
 import * as THREE from 'three';
 import { ScreenLines } from './screenLines';
+import { AIR_GLSL, airLift, airLower, airUniforms, setAir } from './air';
+import { extinctionMag } from '@digital-orrery/physics/observer.js';
 import { queued, readCounting } from '../browser/loadQueue.js';
 import { choose, decodeInfo, drawn, nameOf, searchNames, starTitle, type Candidate, type Constellation, type NameRow, type StarInfo, type StarNames } from './skyCatalogue';
 
@@ -64,6 +74,8 @@ export class SkyLayer {
   private trimmedFor = -1;
   private v = new THREE.Vector3();
   private w = new THREE.Vector3();
+  // The place's zenith (render axes) on the ground, else null.
+  private up: THREE.Vector3 | null = null;
 
   constructor(scene: THREE.Scene, private overlay: HTMLElement, private base: string,
     private occluded: (dir: THREE.Vector3) => boolean) {
@@ -72,6 +84,16 @@ export class SkyLayer {
     m.transparent = false;                 // the opaque pass, after the stars (renderOrder)
     m.depthTest = false;
     this.lines.mesh.renderOrder = -998;
+    // The lines' ends lifted as the stars are (air.ts).
+    Object.assign(m.uniforms, airUniforms());
+    const lifted = m.vertexShader.replace('void main() {', `${AIR_GLSL}
+void main() {
+  vec3 airA = segA, airB = segB;
+  float airAltA, airAltB;
+  if (refractOn > 0.5) { airA = airLift(segA, airAltA); airB = airLift(segB, airAltB); }`)
+      .replace('vec4(segA, 1.0)', 'vec4(airA, 1.0)').replace('vec4(segB, 1.0)', 'vec4(airB, 1.0)');
+    if (lifted.split('airA, 1.0').length !== 2 || lifted.split('airB, 1.0').length !== 2) throw new Error('skyLayer: the lines\' shader has changed');
+    m.vertexShader = lifted;
     this.lines.mesh.visible = false;
     scene.add(this.lines.mesh);
     this.ring = document.createElement('div');
@@ -149,6 +171,21 @@ export class SkyLayer {
   }
   magOf(index: number): number { return this.mag?.[index] ?? NaN; }
 
+  // The air on (on the ground: the zenith, render axes, unit, this frame)
+  // or off (null), for the point layer, the lines and what is placed here.
+  setAir(up: THREE.Vector3 | null): void {
+    this.up = up ? (this.up ?? new THREE.Vector3()).copy(up) : null;
+    if (this.points) setAir(this.points.material as THREE.ShaderMaterial, this.up);
+    setAir(this.lines.material, this.up);
+  }
+
+  // Where a direction (render axes, unit) is drawn: lifted by the air on
+  // the ground, as is. Returns its apparent altitude on the ground, else NaN.
+  private drawnAt(d: THREE.Vector3, out: THREE.Vector3): number {
+    if (!this.up) { out.copy(d); return NaN; }
+    return airLift(d, this.up, out);
+  }
+
   setLines(on: boolean): void {
     this.linesOn = on;
     this.lines.mesh.visible = on && this.segs.length > 0;
@@ -208,16 +245,23 @@ export class SkyLayer {
     const u = (pts.material as THREE.ShaderMaterial).uniforms;
     const radius = touch ? TOUCH_PX : PICK_PX;
     // The pointer's direction, and the cone a pick circle spans about it.
+    // On the ground the pointer is lowered to the true direction it shows,
+    // and the cone widened by a fifth: refraction squeezes the sky near the
+    // horizon by up to a tenth.
     const ray = this.v.set((x / width) * 2 - 1, 1 - (y / height) * 2, 0.5).unproject(camera).normalize();
+    if (this.up) airLower(ray, this.up, ray);
     const radPerPx = ((camera.fov * Math.PI) / 180) / height;
-    const cosCone = Math.cos(Math.min(0.5, (radius + 2) * radPerPx * 1.5));
+    const cosCone = Math.cos(Math.min(0.5, (radius + 2) * radPerPx * 1.5 * (this.up ? 1.2 : 1)));
     const cands: Candidate[] = [];
     const s = this.w;
     for (let i = 0, n = mag.length; i < n; i++) {
       const d = pos[3 * i] * ray.x + pos[3 * i + 1] * ray.y + pos[3 * i + 2] * ray.z;
       if (d < cosCone) continue;
-      if (!drawn(mag[i], u.peak0.value, u.peakScale.value, u.visibility.value)) continue;
-      s.set(pos[3 * i], pos[3 * i + 1], pos[3 * i + 2]).project(camera);
+      // Where it is drawn, and as bright as it is drawn there.
+      const alt = this.drawnAt(s.set(pos[3 * i], pos[3 * i + 1], pos[3 * i + 2]), s);
+      const m = Number.isNaN(alt) ? mag[i] : mag[i] + extinctionMag(alt);
+      if (!drawn(m, u.peak0.value, u.peakScale.value, u.visibility.value)) continue;
+      s.project(camera);
       const sx = ((s.x + 1) / 2) * width, sy = ((1 - s.y) / 2) * height;
       cands.push({ index: i, mag: mag[i], dPx: Math.hypot(sx - x, sy - y) });
     }
@@ -225,7 +269,8 @@ export class SkyLayer {
     for (;;) {
       const best = choose(cands, radius);
       if (best === null) return null;
-      if (!this.occluded(this.dir(best, s))) return best;
+      this.drawnAt(this.dir(best, s), s);
+      if (!this.occluded(s)) return best;
       cands.splice(cands.findIndex((c) => c.index === best), 1);   // behind a disc: the next one
     }
   }
@@ -254,6 +299,7 @@ export class SkyLayer {
       this.cons.forEach((c, k) => {
         const el = this.nameEls[k];
         const d = this.labelDir(c, this.v);
+        this.drawnAt(d, d);
         const at = visible ? toScreen(d) : null;
         el.hidden = !at || this.occluded(d);
         if (at) el.style.transform = `translate(${Math.round(at[0])}px, ${Math.round(at[1])}px)`;
@@ -263,6 +309,7 @@ export class SkyLayer {
     // The ring round the chosen star.
     if (this.selected !== null && this.pos) {
       const d = this.dir(this.selected, this.v);
+      this.drawnAt(d, d);
       const at = toScreen(d);
       this.ring.hidden = !at || this.occluded(d);
       if (at) this.ring.style.transform = `translate(${Math.round(at[0])}px, ${Math.round(at[1])}px)`;
@@ -273,7 +320,8 @@ export class SkyLayer {
       const again = this.hoverMoved || ++this.hoverFrames >= 6;
       if (again) { this.hovered = this.pickAt(this.hoverAt.x, this.hoverAt.y, camera, width, height); this.hoverMoved = false; this.hoverFrames = 0; }
       const i = this.hovered;
-      const at = i === null ? null : toScreen(this.dir(i, this.v));
+      if (i !== null) this.drawnAt(this.dir(i, this.v), this.v);
+      const at = i === null ? null : toScreen(this.v);
       this.tag.hidden = !at;
       if (at && i !== null) {
         const names = this.loaded?.names.get(i), hip = this.loaded?.info.hip[i];
