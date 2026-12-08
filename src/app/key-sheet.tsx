@@ -23,10 +23,11 @@ const SHORTCUTS: [string[], string][] = [
   [['Shift', '←', '→'], 'Turn the view (or the sky\'s VIEW keys)'],
   [['Shift', '↑', '↓'], 'Tilt the view'],
   [['[', ']'], 'Zoom the view out or in'],
+  [['←', '→', '↑', '↓'], 'On the ground: turn the view 2° (the rate and the bodies wait)'],
   [['/'], 'Find any body, satellite or spacecraft'],
   [['+', '−'], 'Larger or smaller type (the rail foot\'s TYPE keys)'],
   [['↑', '↓', 'Enter'], 'In FIND: move through the matches, fly to the marked one'],
-  [['Esc'], 'Stop a flight, close a list, then the console'],
+  [['Esc'], 'Stop a flight, close a list, then the console, then leave the ground'],
   [['?'], 'Show or hide these keys'],
 ];
 

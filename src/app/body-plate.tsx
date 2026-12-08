@@ -19,7 +19,8 @@ import { baryGm } from '@digital-orrery/physics/barycentres.js';
 import { MU_SUN } from '@digital-orrery/physics/bodies.js';
 import { ROTATION } from '@digital-orrery/physics/pck.data.js';
 import { helioStateEcl, fromDe442 } from '@digital-orrery/physics/ephemeris.js';
-import { PlateBody, fmtGroup, sig10, type Row } from './readout';
+import { PlateBody, Readout, fmtGroup, sig10, type Row } from './readout';
+import { loadPlace, placeLabel } from './place';
 import { SmallBodyPlate } from './small-body-plate';
 import type { Named } from '../scene/smallBodies';
 import { IrregularMoonPlate } from './irregular-moon-plate';
@@ -43,7 +44,8 @@ function moonRow(key: MoonKey, date: Date, fallback: string): Row {
 // covered: the flight console lies over the plate (up to 1680 px wide), so
 // it leaves the tab order and stops re-rendering.
 // sat: the satellite plate (satellite-plate.tsx), when one is in view.
-export function Plate({ clock, focus, frame = 'sun', covered = false, small = null, sat = null, irregular = null }: { clock: SimClock; focus: FocusKey; frame?: Frame; covered?: boolean; small?: Named | null; sat?: ReactNode ; irregular?: IrregularMoon | null}) {
+// onStand: the Earth's STAND HERE key (OrreryScene.standAt).
+export function Plate({ clock, focus, frame = 'sun', covered = false, small = null, sat = null, irregular = null, onStand }: { clock: SimClock; focus: FocusKey; frame?: Frame; covered?: boolean; small?: Named | null; sat?: ReactNode ; irregular?: IrregularMoon | null; onStand?: () => void }) {
   const [collapsed, setCollapsed] = useState(true);
   return (
     <aside className="plate screw" aria-label="Target readouts" data-collapsed={collapsed} inert={covered || undefined}>
@@ -51,7 +53,7 @@ export function Plate({ clock, focus, frame = 'sun', covered = false, small = nu
       <button className="key plate-toggle" onClick={() => setCollapsed(!collapsed)} aria-expanded={!collapsed}>{collapsed ? 'Show data' : 'Hide data'}</button>
       <div className="tab-panel">
         {!covered && (irregular ? <IrregularMoonPlate clock={clock} moon={irregular} /> : sat ? sat : small ? <SmallBodyPlate clock={clock} body={small} />
-          : isBary(focus) ? <BaryPlate clock={clock} bary={focus} frame={frame} /> : <DataPlate clock={clock} focus={focus} frame={frame} />)}
+          : isBary(focus) ? <BaryPlate clock={clock} bary={focus} frame={frame} /> : <DataPlate clock={clock} focus={focus} frame={frame} onStand={onStand} />)}
       </div>
     </aside>
   );
@@ -62,7 +64,7 @@ function period(days: number): { value: string; unit: string } {
   return days < 2 ? { value: (days * 24).toFixed(3), unit: 'h' } : { value: fmtGroup(days, 2), unit: 'd' };
 }
 
-function DataPlate({ clock, focus, frame = 'sun' }: { clock: SimClock; focus: BodyKey; frame?: Frame }) {
+function DataPlate({ clock, focus, frame = 'sun', onStand }: { clock: SimClock; focus: BodyKey; frame?: Frame; onStand?: () => void }) {
   const s = useClock(clock);
   const b = BODY_BY_KEY[focus];
   const date = new Date(s.timeMs);
@@ -238,7 +240,18 @@ function DataPlate({ clock, focus, frame = 'sun' }: { clock: SimClock; focus: Bo
       : focus === 'earth' ? byLabel(rows, ssb ? 'From the SSB' : 'From the Sun', 'Speed')
         : byLabel(rows, 'From Earth', 'Light time');
   const kind = focus === 'sun' ? (ssb ? 'Star, swinging about the barycentre' : 'Star, at the centre of the frame') : b.parent && b.parent !== 'sun' ? `Moon of ${BODY_BY_KEY[b.parent].name}` : focus === 'pluto' ? 'Dwarf planet' : 'Planet';
-  return <PlateBody title={b.name} kind={kind} rows={rows} peek={peek} />;
+  // The Earth's plate offers the ground view, at the place kept on this
+  // device (place.ts; a satellite's passes set it).
+  const stand = focus === 'earth' && onStand ? (
+    <>
+      <Readout rows={rows} />
+      <div className="keys-row wrap">
+        <button type="button" className="key small" onClick={onStand} title="Stand on the Earth at the place kept on this device, and see its sky (a satellite's passes set the place)">Stand here</button>
+        <span className="hint">{placeLabel(loadPlace())}</span>
+      </div>
+    </>
+  ) : undefined;
+  return <PlateBody title={b.name} kind={kind} rows={rows} peek={peek} readout={stand} />;
 }
 
 // The plate for a barycentre: where it is, what it is the centre of, and

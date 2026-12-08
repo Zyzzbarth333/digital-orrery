@@ -1,6 +1,6 @@
 # The ground view (design)
 
-**Status:** Approved by Isaac (3 Dec 2026); the plan follows.
+**Status:** Approved by Isaac (3 Dec 2026); the plan follows. Slices 0 to 2 are built: the camera stands on the Earth as [camera.md](camera.md#on-the-ground) describes.
 **Builds on:** the interactive sky ([interactive-sky.md](interactive-sky.md), whose section 3 names this step), the camera near the ground ([camera.md](camera.md#close-to-the-ground)), and ADR-0002, whose terrain later gives this view its ground ([ADR-0002](../adr/0002-streamed-terrain-and-assembly-bay.md)).
 
 ## Intent
@@ -182,9 +182,9 @@ Later:
 - The twilight dome's colours, from DESIGN.md's tokens.
 - The default extinction coefficient and its source.
 - The list's altitude and brightness limits.
-- The grid's look.
+- The grid's look. Slice 2: thin label-dim lines, circles every 10° up to 80° and meridians every 15° from the horizon's edge to the 80° circle, off by default.
 - The label tiers.
-- How the atmosphere shell is switched off.
+- How the atmosphere shell is switched off. Slice 2: hidden with the Earth's mesh at the fade's black, and its view table not drawn while hidden.
 - File and function names beyond those above.
 
 ## References

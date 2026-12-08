@@ -180,6 +180,9 @@ html, body, #root { margin: 0; height: 100%; background: var(--bezel); color: va
   box-shadow: inset 0 0 0 1px var(--seam-strong), inset 0 12px 24px rgba(0, 0, 0, 0.9);
 }
 .scene-overlay { position: absolute; inset: 0; pointer-events: none; overflow: hidden; z-index: 1; }
+/* Black over the sky and its labels for a moment, between the flight down
+   and the ground view, and back (OrreryScene.standAt, leaveGround). */
+.scene-fade { position: absolute; inset: 0; background: #000; pointer-events: none; z-index: 10; }
 .scene-error {
   position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); max-width: 46ch;
   background: var(--window); color: var(--phosphor-dim); text-align: center; display: grid; gap: var(--u);
@@ -840,6 +843,10 @@ details.section > summary > span:first-child { flex: none; white-space: nowrap; 
   /* The lowest-ranked body labels' halo (DESIGN.md, Labels in the sky): read over the Milky Way too. */
   text-shadow: 0 0 2px var(--window), 0 0 2px var(--window), 0 0 4px var(--window);
 }
+/* The cardinal points on the ground view's horizon (groundView.ts): the
+   rest of the sky's labels' colour and size, on the same halo, hung just
+   under the horizon's line so they never cover it. */
+.sky-name.cardinal { font-size: var(--t-sky); color: var(--label-dim); translate: -50% 30%; }
 /* The star chosen: a thin ring, open at four points so the star itself is not covered. */
 .sky-ring {
   position: absolute; left: 0; top: 0; width: 22px; height: 22px; translate: -50% -50%; pointer-events: none;

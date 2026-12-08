@@ -58,6 +58,39 @@ A chord's sag stays under 0.4 % of the camera's height:
 The patch is rebuilt when the height changes by a tenth. Otherwise it is
 only turned to follow the point below.
 
+### On the ground
+
+The Earth's plate's STAND HERE key, or a `?ground=lat,lon` link, stands
+the camera on the Earth at a place, as a planetarium app would
+([design](ground-view.md); `src/scene/groundView.ts`, `src/app/place.ts`):
+- **Getting there:** a flight to 1 km over the place, then a 0.3 s fade
+  through black into the view (a cut with reduced motion). Esc fades back
+  and flies out to the Earth's framing, and so does any other flight (the
+  rail, FIND, HOME), from over the place.
+- **The eye:** 1.7 m above the WGS-84 ellipsoid along the local up,
+  carried round by the Earth's body-fixed frame, and aimed by azimuth and
+  altitude in the place's east–north–up frame. The altitude is held
+  between −5° and 90°; the field of view, 10° to 100°, is the zoom. The
+  near plane is 5 cm, which the depth in metres resolves.
+- **Controls:** a drag turns the view so the sky follows the pointer; the
+  wheel and a pinch widen or narrow the field; the arrows alone turn it 2°
+  a press (the rate and the bodies wait), Shift and the arrows 15°.
+- **The ground:** a dark disc on the tangent plane, its edge at the
+  horizon's dip (2.5′ for a 1.7 m eye, from the meridian's radius of
+  curvature), outlined, with N, E, S and W hung under the line. It's
+  drawn after the stars and writes depth, so it hides the sky, bodies and
+  satellites below the horizon, and their labels are hidden with them.
+  The camera and the disc take the same frame each frame, so the horizon
+  holds still while the sky turns: at 1 h/s it moved under 0.01 px in 2 s.
+- **What's drawn:** the sky, the Sun, the Moon, the planets and the
+  satellites. The orbit lines, guides, fields, belts, small bodies,
+  trails, the Earth's mesh (its clouds and night lights with it) and its
+  atmosphere shell are hidden without touching their switches. The rail's
+  Sky group gains an altitude–azimuth grid switch.
+- **The place:** a link's place is for that visit only; the place kept on
+  this device (the satellite plate's, `orrery.passes.place`) is left as
+  it was. A refresh on the ground comes back framing the Earth.
+
 ### Close to a craft
 
 The camera follows a craft from as close as 50 m, and an Earth satellite

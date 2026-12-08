@@ -217,6 +217,19 @@ keepDesignation: one line for a designation
 
 9 passed, 0 failed
 
+>>> node src/app/place.test.mjs
+  PASS  ?ground=-27.47,153.03 is Brisbane, at the ellipsoid
+  PASS  ?ground=51.48,-0.0005,46 carries its height in metres
+  PASS  a latitude beyond 90 is no place
+  PASS  text, one number or nothing is no place
+  PASS  an empty field is no place, not 0
+  PASS  loadPlace falls back to Greenwich when storage throws
+  PASS  savePlace keeps quiet when storage throws
+  PASS  a saved place reads back, under orrery.passes.place
+  PASS  a kept place out of range reads as Greenwich
+
+9 passed, 0 failed
+
 >>> node src/scene/sky.test.mjs
   PASS  a good parallax gives one distance, with its error
   PASS  plx/err just under 5 gives a range, not a value
@@ -272,6 +285,20 @@ keepDesignation: one line for a designation
   PASS  a 100 km view resolves better than a metre
 
 5 passed, 0 failed
+
+>>> node src/scene/groundView.test.mjs
+  PASS  at lat 0, lon 0 the eye is 1.7 m above the WGS-84 surface along +x
+  PASS  the eye is 1.7 m up whatever height the place keeps (46 m here)
+  PASS  at az 0, alt 0 it looks north (+z) with the local up (+x) up
+  PASS  at az 90, alt 30 it looks east (+y) and 30 deg up
+  PASS  the eye and its view turn and move with the Earth's frame
+  PASS  turn holds the altitude between -5 and 90 deg
+  PASS  turn wraps the azimuth to 0 to 360 deg
+  PASS  zoom holds the field of view between 10 and 100 deg
+  PASS  the horizon's dip for a 1.7 m eye is 0.0419 deg
+  PASS  the mask's edge is at the dip: hidden just under it, clear just over it
+
+10 passed, 0 failed
 
 >>> node src/scene/renderScale.test.mjs
   PASS  slow frames step the ratio down by 0.2 at the second slow window

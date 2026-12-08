@@ -233,10 +233,11 @@ export class SkyLayer {
   // Each frame, after the camera is placed.
   update(camera: THREE.PerspectiveCamera, width: number, height: number, level: number, adapt: number): void {
     const visible = adapt > 0.02;
-    // The lines: trimmed by the angle GAP_PX spans (the field of view is fixed,
-    // so this is redone only when the sky's height changes).
+    // The lines: trimmed by the angle GAP_PX spans, redone when the sky's
+    // height or the field of view (the ground view's zoom) changes it.
     if (this.linesOn && this.segs.length && this.pos) {
-      if (this.trimmedFor !== height) this.trimLines(((camera.fov * Math.PI) / 180) / height, height);
+      const radPerPx = ((camera.fov * Math.PI) / 180) / height;
+      if (this.trimmedFor !== radPerPx) this.trimLines(radPerPx);
       this.lines.setViewWidth(width);
       this.lines.material.uniforms.level.value = level * adapt;
       this.lines.mesh.visible = visible;
@@ -298,7 +299,7 @@ export class SkyLayer {
   // back from a star (set by OrreryScene).
   eqjToRender: (v: THREE.Vector3) => THREE.Vector3 = (v) => v;
 
-  private trimLines(radPerPx: number, height: number): void {
+  private trimLines(radPerPx: number): void {
     const gap = GAP_PX * radPerPx;
     const a = new THREE.Vector3(), b = new THREE.Vector3(), p = new THREE.Vector3(), q = new THREE.Vector3();
     this.segs.forEach(([i, j], k) => {
@@ -317,6 +318,6 @@ export class SkyLayer {
     });
     for (let k = this.segs.length; k < this.lines.capacity; k++) this.lines.clear(k);
     this.lines.commit();
-    this.trimmedFor = height;
+    this.trimmedFor = radPerPx;
   }
 }

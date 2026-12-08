@@ -1,7 +1,8 @@
 // src/app/satellite-passes.tsx
 //
 // The satellite plate's passes over a place: the place (latitude,
-// longitude and height, kept in this browser's localStorage), then the
+// longitude and height, kept in this browser's localStorage by place.ts,
+// where the ground view stands too), then the
 // satellite's next passes over it in the coming three days, each with its
 // rise, culmination and set, where in the sky, and whether it can be seen.
 // The search runs in a worker (passes.worker.ts, packages/physics/src/passes.js);
@@ -15,28 +16,17 @@ import { siteOf } from '@digital-orrery/physics/site.js';
 import type { PassRequest } from './passes.worker';
 import type { GroundTrack } from '../scene/groundTrack';
 import type { PlateSat } from './satellite-plate';
+import { loadPlace, placeLabel, savePlace, validPlace } from './place';
 
-export interface Place { lat: number; lon: number; heightM: number }
 interface SkyPoint { t: number; azDeg: number; elDeg: number; rangeKm: number }
 interface Pass {
   rise: SkyPoint | null; peak: SkyPoint; set: SkyPoint | null;
   visible: { from: SkyPoint; to: SkyPoint } | null; sunlit: boolean[]; sunElDeg: number; kind: 'visible' | 'daylight' | 'unlit';
 }
 
-const PLACE_KEY = 'orrery.passes.place', TRACK_KEY = 'orrery.passes.track';
-// The Royal Observatory, Greenwich, until a place is given.
-const DEFAULT_PLACE: Place = { lat: 51.4769, lon: -0.0005, heightM: 46 };
+const TRACK_KEY = 'orrery.passes.track';
 const DAYS = 3, BUCKET_MS = 6 * 3600e3, SHOWN = 6;
 
-const valid = (p: Place) => Number.isFinite(p.lat) && Math.abs(p.lat) <= 90 && Number.isFinite(p.lon) && p.lon >= -180 && p.lon <= 360
-  && Number.isFinite(p.heightM) && p.heightM >= -500 && p.heightM <= 9000;
-function loadPlace(): Place {
-  try {
-    const p = JSON.parse(localStorage.getItem(PLACE_KEY) ?? 'null');
-    if (p && valid(p)) return { lat: p.lat, lon: p.lon, heightM: p.heightM };
-  } catch { /* storage off or unreadable: the default */ }
-  return DEFAULT_PLACE;
-}
 const store = (key: string, v: string) => { try { localStorage.setItem(key, v); } catch { /* storage off: not remembered */ } };
 const loadTrack = () => { try { return localStorage.getItem(TRACK_KEY) !== 'off'; } catch { return true; } };
 
@@ -45,7 +35,6 @@ const compass = (az: number) => COMPASS[Math.round(az / 22.5) % 16];
 const hms = (t: number) => new Date(t).toISOString().slice(11, 19);
 const day = (t: number) => { const s = new Date(t).toUTCString(); return `${s.slice(0, 3)} ${s.slice(5, 11)}`; };
 const dir = (p: SkyPoint) => `${p.azDeg.toFixed(0)}° ${compass(p.azDeg)}`;
-const latLon = (p: Place) => `${Math.abs(p.lat).toFixed(4)}° ${p.lat < 0 ? 'S' : 'N'}, ${Math.abs(((p.lon + 540) % 360) - 180).toFixed(4)}° ${((p.lon + 540) % 360) - 180 < 0 ? 'W' : 'E'}`;
 
 let worker: Worker | null = null;
 let nextId = 1;
@@ -98,7 +87,7 @@ export function SatellitePasses({ clock, sat, track }: { clock: SimClock; sat: P
     const d = { ...draft, [k]: v };
     setDraft(d);
     const p = { lat: Number(d.lat), lon: Number(d.lon), heightM: Number(d.h) };
-    if (d.lat.trim() && d.lon.trim() && d.h.trim() && valid(p)) { setPlace(p); store(PLACE_KEY, JSON.stringify(p)); }
+    if (d.lat.trim() && d.lon.trim() && d.h.trim() && validPlace(p)) { setPlace(p); savePlace(p); }
   };
   const locate = () => {
     if (!('geolocation' in navigator)) { setLocating('This browser has no location'); return; }
@@ -107,7 +96,7 @@ export function SatellitePasses({ clock, sat, track }: { clock: SimClock; sat: P
       const c = pos.coords, h = c.altitude ?? place.heightM;
       const p = { lat: Number(c.latitude.toFixed(4)), lon: Number(c.longitude.toFixed(4)), heightM: Math.round(h) };
       setDraft({ lat: String(p.lat), lon: String(p.lon), h: String(p.heightM) });
-      setPlace(p); store(PLACE_KEY, JSON.stringify(p));
+      setPlace(p); savePlace(p);
       setLocating(c.altitude == null ? 'Placed; the browser gave no height' : 'Placed');
     }, (err) => setLocating(`Not placed: ${err.message || 'refused'}`), { enableHighAccuracy: false, timeout: 15000, maximumAge: 600e3 });
   };
@@ -139,7 +128,7 @@ export function SatellitePasses({ clock, sat, track }: { clock: SimClock; sat: P
           title="Draw the ground under the satellite on the Earth, its next pass brighter, and the place">Ground track</button>
         <button className="key small att-toggle" aria-pressed={visibleOnly} onClick={() => setVisibleOnly(!visibleOnly)}
           title="Only the passes it can be seen on: lit by the Sun, with the sky dark">Visible only</button>
-        <span className="hint" role="status">{locating || latLon(place)}</span>
+        <span className="hint" role="status">{locating || placeLabel(place)}</span>
       </div>
       {!passes && <p className={`status${failed ? ' bad' : ''}`}>{failed ? `Not searched: ${failed}` : 'Searching three days…'}</p>}
       {passes && !ahead.length && (

@@ -70,19 +70,23 @@ function IrregularMoonsRail({ on, onToggle }: IrregularRail) {
 }
 
 // The sky (src/scene/skyLayer.ts): the constellations' lines and their
-// names, two layers, off by default. Stars are picked in the sky itself,
-// or found with FIND.
-export interface SkyRail { lines: boolean; names: boolean; onToggle: (k: 'lines' | 'names', on: boolean) => void }
-function SkyRailGroup({ lines, names, onToggle }: SkyRail) {
-  const shown = [lines && 'lines', names && 'names'].filter(Boolean) as string[];
-  const row = (k: 'lines' | 'names', on: boolean, label: string, title: string) => (
-    <li><SwitchRow on={on} onToggle={(v) => onToggle(k, v)} label={label} colour="var(--sky-line)" title={title} /></li>
+// names, two layers, off by default, and on the ground (grid given) the
+// altitude-azimuth grid (groundView.ts). Stars are picked in the sky
+// itself, or found with FIND.
+type SkyKey = 'lines' | 'names' | 'grid';
+export interface SkyRail { lines: boolean; names: boolean; grid?: boolean; onToggle: (k: SkyKey, on: boolean) => void }
+function SkyRailGroup({ lines, names, grid, onToggle }: SkyRail) {
+  const figures = [lines && 'lines', names && 'names'].filter(Boolean) as string[];
+  const shown = [figures.length ? `constellation ${figures.join(' and ')}` : '', grid ? 'the grid' : ''].filter(Boolean);
+  const row = (k: SkyKey, on: boolean, label: string, title: string, colour = 'var(--sky-line)') => (
+    <li><SwitchRow on={on} onToggle={(v) => onToggle(k, v)} label={label} colour={colour} title={title} /></li>
   );
   return (
-    <RailGroup title="Sky" note={shown.length ? `constellation ${shown.join(' and ')}` : 'none shown'}>
+    <RailGroup title="Sky" note={shown.length ? shown.join(', ') : 'none shown'}>
       <ul className="body-list small-bodies">
         {row('lines', lines, 'Constellation lines', 'The 88 constellations\' figures, as the IAU\'s charts draw them (Sky & Telescope, after H. A. Rey): an aid, not the sky')}
         {row('names', names, 'Constellation names', 'Each constellation\'s Latin name, at its middle')}
+        {grid !== undefined && row('grid', grid, 'Altitude–azimuth grid', 'On the ground: circles every 10° of altitude and lines every 15° of azimuth, from the horizon', 'var(--label-dim)')}
       </ul>
     </RailGroup>
   );
