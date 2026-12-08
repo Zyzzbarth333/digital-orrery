@@ -291,7 +291,9 @@ export class SpacecraftLayer {
   // body's umbra or penumbra has its marker marked (app.css).
   shade: ((r: V3) => { nu: number; state: string; by: string | null }) | null = null;
 
-  label(camera: THREE.Camera, w: number, h: number): void {
+  // hide: a place (render axes, from the camera) out of sight besides, as
+  // under the ground view's horizon (labels.ts).
+  label(camera: THREE.Camera, w: number, h: number, hide?: (p: THREE.Vector3) => boolean): void {
     const ix = this.index;
     if (!ix) return;
     const px = window.devicePixelRatio || 1, cam = this.cam, placed: [number, number][] = [];
@@ -308,7 +310,9 @@ export class SpacecraftLayer {
       const dCentre = Math.hypot(o[0] - cam[0], o[1] - cam[1], o[2] - cam[2]);
       if (!focused && dCentre > GROUP[c.group].showKm) { el.style.display = 'none'; continue; }
       if (behind(rel, [o[0] - cam[0], o[1] - cam[1], o[2] - cam[2]], s.centre === 'sun' ? SUN_RADIUS_KM : BODY_BY_KEY[s.centre as BodyKey]?.radiusKm ?? 0)) { el.style.display = 'none'; continue; }
-      const ndc = this.tmp.set(rel[0] / UNIT_KM, rel[2] / UNIT_KM, -rel[1] / UNIT_KM).project(camera);
+      this.tmp.set(rel[0] / UNIT_KM, rel[2] / UNIT_KM, -rel[1] / UNIT_KM);
+      if (hide?.(this.tmp)) { el.style.display = 'none'; continue; }
+      const ndc = this.tmp.project(camera);
       if (ndc.z > 1 || ndc.z < -1) { el.style.display = 'none'; continue; }
       const x = Math.round(((ndc.x + 1) / 2) * w * px) / px, y = Math.round(((1 - ndc.y) / 2) * h * px) / px;
       const quiet = !focused && placed.some(([qx, qy]) => Math.abs(qx - x) < 70 && Math.abs(qy - y) < 12);

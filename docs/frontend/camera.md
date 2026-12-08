@@ -65,8 +65,14 @@ the camera on the Earth at a place, as a planetarium app would
 ([design](ground-view.md); `src/scene/groundView.ts`, `src/app/place.ts`):
 - **Getting there:** a flight to 1 km over the place, then a 0.3 s fade
   through black into the view (a cut with reduced motion). Esc fades back
-  and flies out to the Earth's framing, and so does any other flight (the
-  rail, FIND, HOME), from over the place.
+  and flies out to the Earth's framing, and so does HOME or a flight to
+  anything but a body, from over the place.
+- **Choosing a body:** from the rail, FIND or a sky marker, it turns the
+  view to the body's apparent azimuth and altitude (geometric +
+  refraction) and opens its plate, which says "Below the horizon" while
+  it is under it (the view then rests at the −5° floor). The Earth, under
+  the feet, leaves instead. The plate's FLY THERE key leaves the ground
+  and flies to the body as it would from orbit.
 - **The eye:** 1.7 m above the WGS-84 ellipsoid along the local up,
   carried round by the Earth's body-fixed frame, and aimed by azimuth and
   altitude in the place's east–north–up frame. The altitude is held

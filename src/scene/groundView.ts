@@ -164,6 +164,14 @@ export class GroundView {
     this.look.fovDeg = Math.max(FOV_MIN, Math.min(FOV_MAX, this.look.fovDeg * factor));
   }
 
+  // Turn the look to an azimuth and altitude (deg), the altitude held as
+  // turn holds it. below: the asked altitude is under the horizon.
+  aimAt(azDeg: number, altDeg: number): { below: boolean } {
+    this.look.azDeg = ((azDeg % 360) + 360) % 360;
+    this.look.altDeg = Math.max(ALT_MIN, Math.min(ALT_MAX, altDeg));
+    return { below: altDeg < 0 };
+  }
+
   // Look toward a direction in render axes (its altitude held as turn holds it).
   lookToward(d: THREE.Vector3): void {
     const l = this.v.copy(d).normalize().applyQuaternion(this.toLocal.copy(this.frame).invert());

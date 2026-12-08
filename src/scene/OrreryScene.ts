@@ -29,6 +29,7 @@
 import * as THREE from 'three';
 import { applyMetreDepth } from './depth';
 import { eqjToEcl, eclToEqj, ttSeconds } from '@digital-orrery/physics/ephemeris.js';
+import { topocentric } from '@digital-orrery/physics/observer.js';
 import { bodyAxesEqj } from '@digital-orrery/physics/orientation.js';
 import { MOONS_OF } from '@digital-orrery/physics/moons.js';
 import { wantMoonTables } from '@digital-orrery/physics/moonTables.js';
@@ -383,6 +384,8 @@ export class OrreryScene {
   //   on: standing on the Earth;
   //   out: fading to black, back to the orbit camera.
   private groundView: GroundView | null = null;
+  // The body last chosen on the ground, labelled as the focus until it is left.
+  private groundFocus: FocusKey | null = null;
   private groundPhase: 'off' | 'descend' | 'in' | 'on' | 'out' = 'off';
   private groundGrid = false;
   private fade = 0;
@@ -830,6 +833,22 @@ export class OrreryScene {
   // default distance; choosing the body a flight is already heading for
   // changes nothing.
   focusOn(key: FocusKey): void {
+    // On the ground a choice turns the view to the body (the Earth, under
+    // the feet, leaves instead); "Fly there" (flyThere) is the way off.
+    if (this.groundPhase === 'on') {
+      if (key === 'earth') this.leaveGround(); else this.aimGround(key);
+      return;
+    }
+    this.flyToBody(key);
+  }
+
+  // Leave the ground, if on it, and fly to a body.
+  flyThere(key: FocusKey): void {
+    this.leaveGround();
+    this.flyToBody(key);
+  }
+
+  private flyToBody(key: FocusKey): void {
     if (this.rig.flying && this.rig.destination.id === `body:${key}`) return;
     const reframe = key === this.focus && this.target === null;
     this.setFocusTarget(null);
@@ -869,6 +888,7 @@ export class OrreryScene {
   standAt(p: Place): void {
     const g = (this.groundView ??= this.makeGround());
     g.setPlace(p);
+    this.groundFocus = null;
     if (this.groundOn) {
       this.groundPhase = 'on';
       this.fadeGoal = 0;
@@ -887,6 +907,31 @@ export class OrreryScene {
     this.rig.flyTo(this.groundAnchor, GROUND_ARRIVE_KM, { az: Math.atan2(up[1], up[0]), el: Math.asin(clampUnit(up[2])) });
     this.onFlight(this.rig.flying);
     this.groundPhase = 'descend';
+  }
+
+  // Where a body or barycentre is in the ground view's sky now, from the
+  // eye's place: its azimuth and apparent altitude (geometric + refraction),
+  // deg. Null off the ground, or before the first frame.
+  groundSky(key: FocusKey): { azDeg: number; apparentAltDeg: number } | null {
+    const g = this.ground, e = this.states.earth?.r;
+    if (!g || !e) return null;
+    const r = this.states[key]?.r ?? (key === 'sun' ? [0, 0, 0] : null);
+    if (!r) return null;
+    const t = topocentric(g.eyeSite, this.clock.snapshot.timeMs, eclToEqj(sub(r as Vec3, e)));
+    return { azDeg: t.azDeg, apparentAltDeg: t.apparentAltDeg };
+  }
+
+  // Turn the ground view to a body, the way a planetarium app does: its
+  // plate opens (the app hears the focus change), the view stays on the
+  // ground, and the plate says when it is below the horizon. The label's
+  // focus tier follows the choice until the ground is left.
+  private aimGround(key: FocusKey): void {
+    const sky = this.groundSky(key);
+    if (!sky) return;
+    this.setFocusTarget(null);
+    this.groundFocus = key;
+    this.groundView!.aimAt(sky.azDeg, sky.apparentAltDeg);
+    this.onFocusChange(key);
   }
 
   // Leave the ground (Escape): a fade, then a flight from a kilometre over
@@ -951,7 +996,8 @@ export class OrreryScene {
     this.groundView!.setVisible(on);
     if (!on) {
       this.setFov(ORBIT_FOV);
-      if (this.rig.destination.id === GROUND_ID) this.flyOut();
+      this.groundFocus = null;
+      if (this.rig.destination.id === GROUND_ID) { this.flyOut(); this.onFocusChange('earth'); }   // framing the Earth, whatever was chosen on the ground
     }
     this.onGround(on);
   }
@@ -1529,12 +1575,12 @@ export class OrreryScene {
     this.sky.update(this.camera, this.viewW, this.viewH, inv, this.adapt);
     ground?.draw(this.viewW, inv);
     this.post.render(this.renderer, this.scene, this.camera);
-    this.labels.place({ meshes: this.meshes, baryPos: this.baryPos, camera: this.camera, w: this.viewW, h: this.viewH, pxPerRad: this.pxScale, focus: this.focus, onBody: this.target === null,
+    this.labels.place({ meshes: this.meshes, baryPos: this.baryPos, camera: this.camera, w: this.viewW, h: this.viewH, pxPerRad: this.pxScale, focus: this.groundFocus ?? this.focus, onBody: this.target === null,
       hide: ground ? (p) => ground.belowHorizon(p) : undefined });
     this.requestVisibleSurfaces();
     const { w, h } = this.view;
     if (!ground) this.craftLayer.label(crafts, cam, UNIT_KM, this.camera, w, h);
-    this.spacecraft.label(this.camera, w, h);
+    this.spacecraft.label(this.camera, w, h, ground ? (p) => ground.belowHorizon(p) : undefined);
     this.sites.update(cam, (b) => (this.states[b as BodyKey]?.r as Vec3 | undefined) ?? null, this.sitePlace, this.camera, w, h);
     if (!ground) this.journeyLayer.label(this.journeyCentral, cam, UNIT_KM, this.camera, w, h);
     ground?.label(this.camera, w, h);

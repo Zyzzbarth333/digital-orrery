@@ -7,7 +7,9 @@
 // - the eye and its view turning and moving with the Earth's frame;
 // - the altitude held between -5 and 90 deg, the azimuth wrapped, the
 //   field of view held between 10 and 100 deg;
-// - the horizon's dip for a 1.7 m eye, and the mask's edge at it.
+// - the horizon's dip for a 1.7 m eye, and the mask's edge at it;
+// - aimAt turning the look to a direction, the altitude held, and saying
+//   when the direction is below the horizon.
 //
 // It is TypeScript, so Vite's module runner loads it.
 //
@@ -84,6 +86,17 @@ const at = (altDeg) => { const a = (altDeg * Math.PI) / 180; return new THREE.Ve
 const dip = g.horizonDipDeg(1.7);
 check('the mask\'s edge is at the dip: hidden just under it, clear just over it', () =>
   g.belowHorizon(at(-dip - 0.002)) && !g.belowHorizon(at(-dip + 0.002)) && !g.belowHorizon(at(0)) && g.belowHorizon(at(-90)));
+
+const up = g.aimAt(120, 35);
+check('aimAt sets the azimuth and altitude, and says it is above the horizon', () =>
+  up.below === false && g.look.azDeg === 120 && g.look.altDeg === 35);
+const down = g.aimAt(120, -30);
+check('aimAt(120, -30) holds the altitude at -5 and says it is below the horizon', () =>
+  down.below === true && g.look.azDeg === 120 && g.look.altDeg === -5);
+check('aimAt wraps the azimuth, and 0 deg is not below', () => {
+  const r = g.aimAt(-30, 0);
+  return r.below === false && Math.abs(g.look.azDeg - 330) < 1e-12 && g.look.altDeg === 0;
+});
 
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

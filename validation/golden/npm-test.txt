@@ -297,8 +297,11 @@ keepDesignation: one line for a designation
   PASS  zoom holds the field of view between 10 and 100 deg
   PASS  the horizon's dip for a 1.7 m eye is 0.0419 deg
   PASS  the mask's edge is at the dip: hidden just under it, clear just over it
+  PASS  aimAt sets the azimuth and altitude, and says it is above the horizon
+  PASS  aimAt(120, -30) holds the altitude at -5 and says it is below the horizon
+  PASS  aimAt wraps the azimuth, and 0 deg is not below
 
-10 passed, 0 failed
+13 passed, 0 failed
 
 >>> node src/scene/renderScale.test.mjs
   PASS  slow frames step the ratio down by 0.2 at the second slow window
