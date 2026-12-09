@@ -4,9 +4,11 @@
 // or barycentre (BaryPlate) in view; the other plates have files of their
 // own. Every readout carries its source (the provenance column): a solid
 // tag for data, a dashed one for values derived here. Numbers are re-read
-// from the ephemeris at most ten times a second.
+// from the ephemeris at most ten times a second. On the ground the plate
+// has two tabs: "What's up tonight" (whats-up.tsx) and the data, which
+// starts with where the chosen one is in the place's sky (SkyHere).
 
-import { useState, useSyncExternalStore, type ReactNode } from 'react';
+import { useEffect, useMemo, useRef, useState, useSyncExternalStore, type ReactNode } from 'react';
 import { dailyEarthInfo } from '../scene/clouds';
 import { cloudsRow } from './clouds-row';
 import { marsDustInfo } from '../scene/marsDust';
@@ -20,7 +22,11 @@ import { MU_SUN } from '@digital-orrery/physics/bodies.js';
 import { ROTATION } from '@digital-orrery/physics/pck.data.js';
 import { helioStateEcl, fromDe442 } from '@digital-orrery/physics/ephemeris.js';
 import { PlateBody, Readout, fmtGroup, sig10, type Row } from './readout';
-import { loadPlace, placeLabel } from './place';
+import { keptPlace, onPlace, placeLabel } from './place';
+import { fmtBoth, localDay } from './ground-time';
+import { geoEqjAt } from './whats-up';
+import { airmass, riseTransitSet, topocentric } from '@digital-orrery/physics/observer.js';
+import type { siteOf } from '@digital-orrery/physics/site.js';
 import { SmallBodyPlate } from './small-body-plate';
 import type { Named } from '../scene/smallBodies';
 import { IrregularMoonPlate } from './irregular-moon-plate';
@@ -45,17 +51,42 @@ function moonRow(key: MoonKey, date: Date, fallback: string): Row {
 // it leaves the tab order and stops re-rendering.
 // sat: the satellite plate (satellite-plate.tsx), when one is in view.
 // onStand: the Earth's STAND HERE key (OrreryScene.standAt).
-// ground: on the ground, where what was chosen is in the sky
-// (OrreryScene.groundTargetSky) and the way off to it (FLY THERE; none for a star).
-export type GroundSky = { altDeg: () => number | null; onFly: (() => void) | null };
-export function Plate({ clock, focus, frame = 'sun', covered = false, small = null, sat = null, irregular = null, onStand, ground }: { clock: SimClock; focus: FocusKey; frame?: Frame; covered?: boolean; small?: Named | null; sat?: ReactNode ; irregular?: IrregularMoon | null; onStand?: () => void; ground?: GroundSky }) {
+// ground: on the ground, the eye's site (GroundView.eyeSite), where what
+// was last chosen is in its sky (OrreryScene.groundTargetSky) and the way
+// off to it (FLY THERE; none for a star).
+// tonight: on the ground, the "What's up tonight" tab (whats-up.tsx);
+// tab and onTab: which tab shows, kept by the app (a choice shows the data).
+type Site = ReturnType<typeof siteOf>;
+type SkyNow = { azDeg: number; trueAltDeg: number; apparentAltDeg: number };
+export type GroundSky = { site: Site; sky: () => SkyNow | null; onFly: (() => void) | null };
+export type PlateTab = 'tonight' | 'data';
+export function Plate({ clock, focus, frame = 'sun', covered = false, small = null, sat = null, irregular = null, onStand, ground, tonight, tab = 'data', onTab }: { clock: SimClock; focus: FocusKey; frame?: Frame; covered?: boolean; small?: Named | null; sat?: ReactNode ; irregular?: IrregularMoon | null; onStand?: () => void; ground?: GroundSky; tonight?: ReactNode; tab?: PlateTab; onTab?: (t: PlateTab) => void }) {
   const [collapsed, setCollapsed] = useState(true);
+  const shown = tonight ? tab : 'data';
+  // A tab opens at its top (the plate, or on a phone the sheet, scrolls).
+  const aside = useRef<HTMLElement>(null);
+  useEffect(() => {
+    const a = aside.current, sheet = a?.closest('.sheet-body');
+    if (a) a.scrollTop = 0;
+    if (sheet) sheet.scrollTop = 0;
+  }, [shown]);
   return (
-    <aside className="plate screw" aria-label="Target readouts" data-collapsed={collapsed} inert={covered || undefined}>
+    <aside className="plate screw" ref={aside} aria-label="Target readouts" data-collapsed={collapsed} inert={covered || undefined}>
       <span className="pnl" aria-hidden="true">R1</span>
       <button className="key plate-toggle" onClick={() => setCollapsed(!collapsed)} aria-expanded={!collapsed}>{collapsed ? 'Show data' : 'Hide data'}</button>
-      <div className="tab-panel">
-        {!covered && (irregular ? <><GroundStrip clock={clock} ground={ground} /><IrregularMoonPlate clock={clock} moon={irregular} /></>
+      {/* Only the chosen tab's panel is drawn, so only its tab names it
+          (aria-controls); the arrows move between tabs (arrow-groups.ts). */}
+      {tonight && (
+        <div className="tabs" role="tablist" aria-label="On the ground">
+          {(['tonight', 'data'] as const).map((k) => (
+            <button key={k} type="button" role="tab" id={`ptab-${k}`} aria-selected={shown === k} aria-controls={shown === k ? `ppanel-${k}` : undefined}
+              className="key tab" onClick={() => onTab?.(k)}>{k === 'tonight' ? 'Tonight' : 'Data'}</button>
+          ))}
+        </div>
+      )}
+      <div className="tab-panel" {...(tonight ? { role: 'tabpanel', id: `ppanel-${shown}`, 'aria-labelledby': `ptab-${shown}` } : {})}>
+        {!covered && (tonight && shown === 'tonight' ? tonight
+          : irregular ? <><GroundStrip clock={clock} ground={ground} /><IrregularMoonPlate clock={clock} moon={irregular} /></>
           : sat ? <><GroundStrip clock={clock} ground={ground} />{sat}</>
           : small ? <><GroundStrip clock={clock} ground={ground} /><SmallBodyPlate clock={clock} body={small} /></>
           : isBary(focus) ? <BaryPlate clock={clock} bary={focus} frame={frame} ground={ground} /> : <DataPlate clock={clock} focus={focus} frame={frame} onStand={onStand} ground={ground} />)}
@@ -69,38 +100,86 @@ function period(days: number): { value: string; unit: string } {
   return days < 2 ? { value: (days * 24).toFixed(3), unit: 'h' } : { value: fmtGroup(days, 2), unit: 'd' };
 }
 
-// On the ground, above a body's data: FLY THERE, which leaves the ground
-// for the normal flight.
-function GroundKeys({ rows, ground }: { rows: Row[]; ground: GroundSky }) {
+// ----- On the ground: where it is in the place's sky -----
+// The readout block (docs/frontend/ground-view.md, Readouts): its apparent
+// altitude (geometric + refraction, Saemundsson) and true altitude, its
+// azimuth and airmass (Kasten and Young), and, for a body, its rise,
+// transit and set in the place's day (observer.js), each in this device's
+// zone with UTC beside it. Light time and aberration are left out (under
+// 30 arcsec for the planets).
+const COMPASS = ['N', 'NNE', 'NE', 'ENE', 'E', 'ESE', 'SE', 'SSE', 'S', 'SSW', 'SW', 'WSW', 'W', 'WNW', 'NW', 'NNW'];
+const deg = (d: number, dp = 2) => (d < 0 ? `−${(-d).toFixed(dp)}` : d.toFixed(dp));
+type RiseSet = ReturnType<typeof riseTransitSet> & { day: number };
+
+function skyRows(sky: SkyNow, src: string, rs: RiseSet | null): Row[] {
+  const X = airmass(sky.apparentAltDeg);
+  const rows: Row[] = [
+    { label: 'Altitude', value: deg(sky.apparentAltDeg), unit: '°', alt: sky.apparentAltDeg < 0 ? 'apparent: below the horizon' : 'apparent: as seen, through the air', src: 'Saem.', derived: true, info: 'ground-alt' },
+    { label: 'True altitude', value: deg(sky.trueAltDeg), unit: '°', alt: 'geometric, without the air', src, derived: true, info: 'ground-alt' },
+    { label: 'Azimuth', value: sky.azDeg.toFixed(2), unit: '°', alt: `${COMPASS[Math.round(sky.azDeg / 22.5) % 16]}, clockwise from north`, src, derived: true, info: 'ground-az' },
+    { label: 'Airmass', value: Number.isFinite(X) ? X.toFixed(X < 10 ? 2 : 1) : '—', alt: Number.isFinite(X) ? 'air looked through, 1 at the zenith' : 'below the horizon', src: 'K–Y', derived: true, info: 'ground-airmass' },
+  ];
+  if (!rs) return rows;
+  const on = `on ${localDay(rs.day + 12 * 3600e3)}`;
+  const when = (label: string, t: number | null, more = ''): Row => {
+    if (t === null) return { label, value: '—', alt: `none in the day ${on}`, src, derived: true, info: 'ground-rise-set' };
+    const f = fmtBoth(t);
+    return { label, value: f.local, unit: f.zone, alt: `${localDay(t)} · ${f.utc} UTC${more}`, src, derived: true, info: 'ground-rise-set' };
+  };
+  const transit = when('Transit', rs.transit, rs.transit === null ? '' : `, ${deg(rs.maxAltDeg, 1)}° up`);
+  if (rs.always) return [...rows, { label: 'Rise and set', value: rs.always === 'up' ? 'Always up' : 'Never rises', alt: on, src, derived: true, info: 'ground-rise-set' }, transit];
+  return [...rows, when('Rise', rs.rise), transit, when('Set', rs.set)];
+}
+
+// A body's rise, transit and set in the place's day: its local mean day
+// (by longitude) that holds now, worked out once a day.
+function useRiseSet(site: Site | null, key: FocusKey, now: number): RiseSet | null {
+  const lon = site ? ((site.lonDeg + 540) % 360) - 180 : 0, off = lon * 240e3, DAY = 86400e3;
+  const day = Math.floor((now + off) / DAY) * DAY - off;
+  return useMemo(() => {
+    if (!site) return null;
+    const geo = geoEqjAt(key), r = norm(geo(day + DAY / 2));
+    // The upper limb on the horizon: a body's semi-diameter (none for a barycentre).
+    const semi = isBary(key) ? 0 : Math.asin(Math.min(1, BODY_BY_KEY[key].radiusKm / r)) * 180 / Math.PI;
+    return { ...riseTransitSet(site, day, geo, semi), day };
+  }, [site, key, day]);
+}
+
+// Where a body or barycentre is in the place's sky now, and its rows, or
+// null off the ground (or for the Earth under the feet).
+function useSkyHere(ground: GroundSky | undefined, key: FocusKey, now: number, src: string): { sky: SkyNow; rows: Row[] } | null {
+  const on = ground && key !== 'earth' ? ground.site : null;
+  const rs = useRiseSet(on, key, now);
+  if (!on) return null;
+  const sky = topocentric(on, now, geoEqjAt(key)(now));
+  return { sky, rows: skyRows(sky, src, rs) };
+}
+
+// The sky block and FLY THERE, which leaves the ground for the normal
+// flight; then the rows below it (a body's data), if any.
+function SkyHere({ rows, ground, data }: { rows: Row[]; ground: GroundSky; data?: Row[] }) {
   return (
     <>
       {ground.onFly && <div className="keys-row wrap"><button type="button" className="key small" onClick={ground.onFly} title="Leave the ground and fly to it">Fly there</button></div>}
+      <h3 className="strip split sky-here"><span>From here</span><span>geometric + refraction</span></h3>
       <Readout rows={rows} />
+      {data && <><h3 className="strip">Data</h3><Readout rows={data} /></>}
     </>
   );
 }
 
 // Above any other plate on the ground (a satellite, a probe, a small body,
-// a site, a star): FLY THERE, and "Below the horizon" while it is under it.
+// a site, a star): FLY THERE, and where it is in the sky now (no rise or
+// set: a satellite's passes are on its own plate).
 function GroundStrip({ clock, ground }: { clock: SimClock; ground?: GroundSky }) {
   useClock(clock);
-  if (!ground) return null;
-  const alt = ground.altDeg();
-  const below = alt !== null && alt < 0;
-  if (!ground.onFly && !below) return null;
-  return (
-    <div className="keys-row wrap">
-      {ground.onFly && <button type="button" className="key small" onClick={ground.onFly} title="Leave the ground and fly to it">Fly there</button>}
-      {below && <span className="hint" role="status">Below the horizon</span>}
-    </div>
-  );
+  const sky = ground?.sky() ?? null;
+  if (!ground || !sky) return null;
+  return <div className="ground-strip"><SkyHere rows={skyRows(sky, 'topo', null)} ground={ground} /></div>;
 }
 
 // The plate's kind line on the ground: it says when the body is under the horizon.
-const belowHorizon = (ground: GroundSky | undefined, kind: string) => {
-  const alt = ground?.altDeg() ?? null;
-  return alt !== null && alt < 0 ? `${kind}, below the horizon` : kind;
-};
+const belowHorizon = (alt: number | null, kind: string) => (alt !== null && alt < 0 ? `${kind}, below the horizon` : kind);
 
 function DataPlate({ clock, focus, frame = 'sun', onStand, ground }: { clock: SimClock; focus: BodyKey; frame?: Frame; onStand?: () => void; ground?: GroundSky }) {
   const s = useClock(clock);
@@ -108,6 +187,9 @@ function DataPlate({ clock, focus, frame = 'sun', onStand, ground }: { clock: Si
   const date = new Date(s.timeMs);
   const st = bodyState(focus, date);
   const earth = bodyState('earth', date);
+  // The kept place, shared with the satellite plate (place.ts).
+  const kept = useSyncExternalStore(onPlace, keptPlace);
+  const here = useSkyHere(ground, focus, s.timeMs, fromDe442(b.moon ? b.parent! : focus, date) ? 'DE442' : 'AE');
   const rSun = norm(st.r);
   const fromEarth = norm(sub(st.r, earth.r));
   const ownGm = b.planetGm ?? b.gm;
@@ -273,7 +355,8 @@ function DataPlate({ clock, focus, frame = 'sun', onStand, ground }: { clock: Si
     const src = moonSource(focus as MoonKey, date);
     fromParent = { label: `From ${parent.name}`, value: fmtGroup(norm(sub(st.r, bodyState(parent.key, date).r))), unit: 'km', src: src === 'table' ? 'JPL' : src === 'theory' ? 'AE' : 'JPL', info: 'moon-orbit' };
   }
-  const peek = fromParent ? [fromParent, row('Orbital period')]
+  const peek = here ? byLabel(here.rows, 'Altitude', 'Azimuth')
+    : fromParent ? [fromParent, row('Orbital period')]
     : focus === 'moon' ? byLabel(rows, 'From Earth', 'Orbital period')
       : focus === 'earth' ? byLabel(rows, ssb ? 'From the SSB' : 'From the Sun', 'Speed')
         : byLabel(rows, 'From Earth', 'Light time');
@@ -284,12 +367,12 @@ function DataPlate({ clock, focus, frame = 'sun', onStand, ground }: { clock: Si
     <>
       <Readout rows={rows} />
       <div className="keys-row wrap">
-        <button type="button" className="key small" onClick={onStand} title="Stand on the Earth at the place kept on this device, and see its sky (a satellite's passes set the place)">Stand here</button>
-        <span className="hint">{placeLabel(loadPlace())}</span>
+        <button type="button" className="key small" onClick={onStand} title="Stand on the Earth at the place kept on this device, and see its sky (your location, a typed place, the chart or a satellite's passes set it)">Stand here</button>
+        <span className="hint">{placeLabel(kept)}</span>
       </div>
     </>
-  ) : ground && focus !== 'earth' ? <GroundKeys rows={rows} ground={ground} /> : undefined;
-  return <PlateBody title={b.name} kind={focus === 'earth' ? kind : belowHorizon(ground, kind)} rows={rows} peek={peek} readout={stand} />;
+  ) : ground && here ? <SkyHere rows={here.rows} ground={ground} data={rows} /> : undefined;
+  return <PlateBody title={b.name} kind={belowHorizon(here?.sky.apparentAltDeg ?? null, kind)} rows={rows} peek={peek} readout={stand} />;
 }
 
 // The plate for a barycentre: where it is, what it is the centre of, and
@@ -299,6 +382,7 @@ function BaryPlate({ clock, bary, frame = 'sun', ground }: { clock: SimClock; ba
   const b = BARY_BY_KEY[bary];
   const date = new Date(s.timeMs);
   const st = baryState(bary, date);
+  const here = useSkyHere(ground, bary, s.timeMs, fromDe442(bary === 'ssb' ? 'ssb' : bary === 'emb' ? 'earth' : BARY_BY_KEY[bary].of, date) ? 'DE442' : 'AE');
   const earth = bodyState('earth', date);
   const rows: Row[] = [];
   // DE442's table inside 2000-2050 (the SSB its own, each system's
@@ -322,5 +406,7 @@ function BaryPlate({ clock, bary, frame = 'sun', ground }: { clock: SimClock; ba
   });
   const kind = bary === 'ssb' ? 'Centre of mass of the solar system' : bary === 'emb' ? 'Centre of mass of Earth and the Moon' : `Centre of mass of the ${body.name} system`;
   // The phone's peek: how far from Earth, and from the frame's centre.
-  return <PlateBody title={b.name} kind={belowHorizon(ground, kind)} rows={rows} peek={byLabel(rows, 'From Earth', ssb ? 'From the SSB' : 'From the Sun')} readout={ground ? <GroundKeys rows={rows} ground={ground} /> : undefined} />;
+  return <PlateBody title={b.name} kind={belowHorizon(here?.sky.apparentAltDeg ?? null, kind)} rows={rows}
+    peek={here ? byLabel(here.rows, 'Altitude', 'Azimuth') : byLabel(rows, 'From Earth', ssb ? 'From the SSB' : 'From the Sun')}
+    readout={ground && here ? <SkyHere rows={here.rows} ground={ground} data={rows} /> : undefined} />;
 }

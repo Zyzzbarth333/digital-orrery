@@ -1,6 +1,7 @@
 // src/app/place.test.mjs: the place kept on this device (place.ts): a
-// ?ground= link's place read from its text, and the kept place read back,
-// or Greenwich when there is none or storage refuses.
+// ?ground= link's place read from its text, the kept place read back, or
+// Greenwich when there is none or storage refuses, and the browser's
+// location, which a refusal or an error leaves as it was.
 //
 // It is TypeScript, so Vite's module runner loads it.
 //
@@ -11,7 +12,7 @@ import { runnerImport } from 'vite';
 
 const root = fileURLToPath(new URL('../..', import.meta.url));
 const load = async (id) => (await runnerImport(id, { root, configFile: false, logLevel: 'error' })).module;
-const { parseGroundParam, loadPlace, savePlace, GREENWICH } = await load('/src/app/place.ts');
+const { parseGroundParam, loadPlace, savePlace, requestPlace, GREENWICH } = await load('/src/app/place.ts');
 
 let passed = 0, failed = 0;
 function check(name, fn) {
@@ -44,6 +45,25 @@ check('a kept place out of range reads as Greenwich', () => {
   kept.set('orrery.passes.place', JSON.stringify({ lat: 120, lon: 0, heightM: 0 }));
   return same(loadPlace(), GREENWICH);
 });
+
+// The browser's location, asked for on the visitor's click: a stand-in for
+// navigator.geolocation that answers at once, as the browser would.
+const geo = (answer) => ({ getCurrentPosition: (ok, err) => answer(ok, err) });
+console.log('The browser\'s location (requestPlace)');
+{
+  const before = { lat: -27.4698, lon: 153.0251, heightM: 30 };
+  savePlace(before);
+  const refused = await requestPlace(geo((_, err) => err({ code: 1, message: 'User denied Geolocation' })));
+  check(`refused (code 1): an error that says so ("${refused.error}"), no place`, () => typeof refused.error === 'string' && /refused/i.test(refused.error) && !('place' in refused));
+  check('and the kept place is left as it was', () => same(loadPlace(), before));
+  const lost = await requestPlace(geo((_, err) => err({ code: 2, message: '' })));
+  check(`unavailable (code 2): an error that says why ("${lost.error}"), the place kept`, () => /find|unavailable/i.test(lost.error ?? '') && same(loadPlace(), before));
+  const none = await requestPlace(undefined);
+  check(`a browser without location: an error ("${none.error}"), the place kept`, () => typeof none.error === 'string' && same(loadPlace(), before));
+  const found = await requestPlace(geo((ok) => ok({ coords: { latitude: 28.573255, longitude: -80.646895, altitude: null } })));
+  check('a fix becomes the kept place, to 4 decimals (11 m), with the height kept when the browser gives none',
+    () => same(found.place, { lat: 28.5733, lon: -80.6469, heightM: 30 }) && same(loadPlace(), found.place));
+}
 
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

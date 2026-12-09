@@ -1,6 +1,6 @@
 # The ground view (design)
 
-**Status:** Approved by Isaac (3 Dec 2026); the plan follows. Slices 0 to 3 are built: the camera stands on the Earth as [camera.md](camera.md#on-the-ground) describes, and the sky it sees is refracted, dimmed and lit as [the air](#the-air) describes.
+**Status:** Approved by Isaac (3 Dec 2026); the plan follows. Slices 0 to 4 are built: the camera stands on the Earth as [camera.md](camera.md#on-the-ground) describes, the sky it sees is refracted, dimmed and lit as [the air](#the-air) describes, and the band, readouts and "What's up tonight" are as [the interface](#the-interface-srcapp) describes.
 **Builds on:** the interactive sky ([interactive-sky.md](interactive-sky.md), whose section 3 names this step), the camera near the ground ([camera.md](camera.md#close-to-the-ground)), and ADR-0002, whose terrain later gives this view its ground ([ADR-0002](../adr/0002-streamed-terrain-and-assembly-bay.md)).
 
 ## Intent
@@ -181,6 +181,27 @@ The stages' colours, the fade and the day limit are a stylised model, not a mode
   - Esc back.
 - **Phones:** the sky full screen; the list and readouts in the sheet.
 
+Slice 4, as built:
+
+- **The place** (`place.ts`) is kept in this browser's storage, under the satellite plate's key, and every plate that shows it reads one copy (`keptPlace`, `onPlace`), so a place set in one shows in the others. It is set three ways:
+  - "Use my location" asks the browser only on that click (`requestPlace`), and keeps the fix to 4 decimal places (11 m). A refusal or an error leaves the kept place as it was and says why.
+  - Typed latitude and longitude, checked by `validPlace`.
+  - A click on the Earth in the chart view, then its "Stand here".
+
+  A `?ground=` link stands at its own place for that visit and leaves the kept one alone.
+- **The band** (`ground-band.tsx`), across the top of the sky: the place, the date and time in the device's zone, UTC, and the Sun's true altitude with its twilight stage, to the minute. The zone is the browser's (`ground-time.ts` `fmtBoth`, by `Intl.DateTimeFormat`). It is hidden while the chart view is open.
+- **The plate's two tabs:** on the ground the plate has "What's up" and the chosen object's data. Standing opens What's up; choosing anything opens its data.
+- **What's up tonight** (`whats-up.tsx`):
+  - The night is astronomical dusk to dawn (the Sun 18° down), or, where the Sun never sinks that far, the deepest of nautical, civil, or sunset to sunrise, and the plate says which. Where the Sun doesn't set, it says that instead.
+  - The list holds the Moon, the planets, and stars brighter than magnitude 1.5 that stand above 10° at some time in the night (`observer.js` `tonight`), in the order they are highest. Each row gives the magnitude (astronomy-engine's `Illumination` for the Moon and planets), when it rises or "up at dusk", its highest altitude and when, and when it sets or "up at dawn", in the device's zone with UTC under it. Choosing a row turns the view to it and opens its readouts.
+  - The ISS's visible passes in the night (`passes.js` `findPasses`), each with a Go that sets the clock a minute before it rises and follows it. With the satellites off, a key switches them on. With no visible pass, it says how many it makes by day or in the Earth's shadow.
+- **The readouts:** a body chosen on the ground shows, under "From here" and "geometric + refraction":
+  - the apparent and true altitude, the azimuth with its compass point, and the airmass (Kasten–Young; a dash below the horizon);
+  - rise, transit and set in the place's local mean day, each in the device's zone with the date and UTC under it. A day without one shows a dash; a body that never sets or never rises says "Always up" or "Never rises".
+
+  The body's usual data follows. A star, satellite, spacecraft or craft shows its altitude, azimuth and airmass. Every readout and row is text, with its source.
+- **Phones:** the sky full screen under the band, and the tabs and readouts in the sheet, whose peek gives the night's edges.
+
 ## Checks
 
 - **The numbers:** `observer.test.mjs`:
@@ -196,8 +217,15 @@ The stages' colours, the fade and the day limit are a stylised model, not a mode
   - In that check's screenshot, with the marker hidden, the point the shader drew was 0.01 px from the numbers' pixel. With the shader's lift off, it was drawn at the true-altitude pixel, 5.3 px lower. This was measured from the PNG by hand, not by the script.
 - **The air in the shaders:** `src/scene/air.test.mjs` checks that the shaders' refraction and airmass are `observer.js`'s, that the CPU lift gives `apparentAltDeg`, that `setAir` adds `GROUND_AIR` only on the ground, and that the dome's colours and the stars' fade are as [the air](#the-air) gives them.
 - **Golden:** every API number is unchanged, apart from the satellite passes' refraction, re-recorded in a reviewed diff; the new tests' lines are added.
-- **Screenshots:** new gate views at a fixed place and UTC time, for example Brisbane at 11:00 UTC on 10 Nov 2026 (21:00 there), and Kennedy at astronomical dusk.
-- **Phones:** `npm run bench:frames` at 390 × 844 and DPR 2 for a ground view, within ADR-0002's 2 ms of today's Earth close-up.
+- **The times and the place:**
+  - `src/app/ground-time.test.mjs` checks the device's zone against UTC and the twilight stages. It also checks the night's edges, to a second, against a Sun whose altitude is a sine with known crossings: an astronomical night, one that only reaches nautical twilight, a Sun that never sets and one that never rises above −18°.
+  - `src/app/place.test.mjs` checks that a refusal, a browser that can't find you, or one without location leaves the kept place as it was, and that a fix is kept to 4 decimals.
+  - The night's edge against astronomy-engine was checked once, by hand: Kennedy's astronomical dusk on 10 Nov 2026 (below).
+- **What's up, in the browser:** at Brisbane on 10 Nov 2026 the list names Jupiter and leaves out the Moon, which sets at 09:13 UTC, before dusk at 09:38. The ISS passes there only by day or in shadow that night (four passes), and the plate says so.
+- **Screenshots:** two gate views, recorded on 9 Dec 2026 at 1440 × 900 with the clock held. The PNGs and their URLs are kept in `~/.cache/digital-orrery/ground/gate-views/` (`URLS.txt`), not in the repo:
+  - `ground-brisbane.png`: `?ground=-27.4698,153.0251&t=2026-11-10T11:00Z`, 21:00 in Brisbane.
+  - `ground-kennedy-dusk.png`: `?ground=28.6084,-80.6043&t=2026-11-10T23:52:08Z`, astronomical dusk at Kennedy by `observer.js`. astronomy-engine gives 23:52:07, and the band reads the Sun at −18.0°.
+- **Phones:** `npm run bench:frames` at 390 × 844 and DPR 2 for a ground view, within ADR-0002's 2 ms of today's Earth close-up. Its scenario is `ground`: Brisbane at 01:00 local on the bench's date, What's up open.
 - **Access:** the view can be turned from the keyboard, and every readout is text.
 
 ## Slices
@@ -218,7 +246,7 @@ Later:
 
 - The twilight dome's colours, from DESIGN.md's tokens. Slice 3: black, indigo `#24204a`, blue `#2c4a7c` and blue-grey `#8fa9bf` at −18°, −12°, −6° and 0° ([the air](#the-air)).
 - The default extinction coefficient and its source. Slice 3: 0.2 mag per airmass in V [4].
-- The list's altitude and brightness limits.
+- The list's altitude and brightness limits. Slice 4: 10° up at some time in the night, and stars brighter than magnitude 1.5; the Moon and every planet are listed whatever their brightness.
 - The grid's look. Slice 2: thin label-dim lines, circles every 10° up to 80° and meridians every 15° from the horizon's edge to the 80° circle, off by default.
 - The label tiers.
 - How the atmosphere shell is switched off. Slice 2: hidden with the Earth's mesh at the fade's black, and its view table not drawn while hidden.

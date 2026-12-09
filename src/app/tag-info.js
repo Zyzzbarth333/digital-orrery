@@ -1006,9 +1006,9 @@ export const TAG_INFO = {
 
   // passes.js findPasses, site.js lookAngles
   'sat-pass': {
-    what: 'Where the satellite is in the sky from the place: SGP4\'s position turned from TEME into the Earth\'s own frame, then seen from the place on the WGS-84 ellipsoid. Azimuth is clockwise from north, elevation above the horizon, without refraction.',
+    what: 'Where the satellite is in the sky from the place: SGP4\'s position turned from TEME into the Earth\'s own frame, then seen from the place on the WGS-84 ellipsoid. Azimuth is clockwise from north, elevation above the horizon as it is seen: refracted (observer.js, Saemundsson), so a pass rises when it shows, 0.6° sooner than the geometric horizon gives.',
     tex: ['\\mathbf r_\\text{ITRF} = W\\,R_3(\\theta_\\text{GMST})\\,\\mathbf r_\\text{TEME}', '\\sin h = \\hat{\\mathbf u}\\cdot\\frac{\\mathbf r_\\text{ITRF} - \\mathbf r_\\text{site}}{|\\mathbf r_\\text{ITRF} - \\mathbf r_\\text{site}|}'],
-    where: 'θ_GMST: IAU 1982, from UT1; W: polar motion; û: the ellipsoid\'s normal at the place. Rise and set at 0°, the peak by golden-section search, each to a millisecond. Within a second and their whole degree of Heavens-Above\'s 90 ISS passes for the same element set',
+    where: 'θ_GMST: IAU 1982, from UT1; W: polar motion; û: the ellipsoid\'s normal at the place. Rise and set at 0° apparent, the peak by golden-section search, each to a millisecond. Within a second and their whole degree of Heavens-Above\'s 90 ISS passes for the same element set',
     source: 'Vallado et al., AIAA 2006-6753, eq. (1); Heavens-Above (check) · docs/frontend/satellites.md',
   },
   // passes.js visibleWindow
@@ -1030,6 +1030,37 @@ export const TAG_INFO = {
     tex: ['h = |\\mathbf r| - \\frac{ab}{\\sqrt{b^2\\cos^2\\phi + a^2\\sin^2\\phi}}'],
     where: 'a = 6,378.137 km, b = 6,356.752 km; φ: geocentric latitude, from the equator of J2000 (the pole of date is 0.3° from it: under a kilometre of height)',
     source: 'WGS-84 (NIMA TR8350.2)',
+  },
+  // body-plate.tsx SkyHere (observer.js topocentric, apparentAltDeg)
+  'ground-alt': {
+    what: 'How high it is from the place on the ground: the true (geometric) altitude above the plane square to the WGS-84 ellipsoid at the eye, 1.7 m up, and the apparent one, lifted by the air\'s refraction, which is where it is seen and drawn. Light time and aberration are left out: under 30″ for the planets and 20.5″ for the stars.',
+    tex: ['\\sin h = \\hat{\\mathbf u}\\cdot\\frac{\\mathbf r - \\mathbf r_\\text{eye}}{|\\mathbf r - \\mathbf r_\\text{eye}|}', 'h_\\text{app} = h + R(h),\\quad R = \\frac{1.02}{\\tan\\left(h + \\frac{10.3}{h + 5.11}\\right)}\\ \\text{arcmin}'],
+    where: 'û: the ellipsoid\'s normal at the place; r: the body\'s place (DE442 inside 2000 to 2050, else astronomy-engine) or a star\'s direction, turned into the Earth\'s frame; R: Saemundsson\'s refraction for 1010 hPa and 10 °C, 0.48° at the horizon',
+    source: 'G. Saemundsson, Sky & Telescope 72, 70 (1986); astronomy-engine Refraction (check) · docs/frontend/ground-view.md',
+  },
+  'ground-az': {
+    what: 'Which way to face: the direction of it along the horizon, clockwise from true north, in the place\'s east-north-up frame. Refraction lifts it but leaves its azimuth as it is.',
+    tex: ['A = \\mathrm{atan2}(\\hat{\\mathbf e}\\cdot\\hat{\\mathbf d},\\ \\hat{\\mathbf n}\\cdot\\hat{\\mathbf d})'],
+    where: 'ê, n̂: east and north at the place on the WGS-84 ellipsoid; d̂: the direction to it from the eye',
+    source: 'docs/frontend/ground-view.md',
+  },
+  'ground-airmass': {
+    what: 'How much air the light comes through, against straight up: 1 at the zenith, about 2 at 30° up and 38 on the horizon. The ground view dims what is low by it, 0.2 magnitudes per airmass.',
+    tex: ['X = \\frac{1}{\\cos z + 0.50572\\,(96.07995 - z)^{-1.6364}}'],
+    where: 'z = 90° − the apparent altitude, in degrees; none below −1°',
+    source: 'F. Kasten and A. T. Young, Applied Optics 28, 4735 (1989) · docs/frontend/ground-view.md',
+  },
+  'ground-rise-set': {
+    what: 'When it rises, crosses the meridian highest and sets, in the place\'s day (its local mean day by longitude): rise and set when its upper limb is on the refracted horizon, its centre 34′ under the true one less its semi-diameter. A dash: none that day; "always up" or "never rises" near the poles.',
+    tex: ['h_\\text{rise} = -0.5667° - s'],
+    where: 's: the semi-diameter from its radius and distance (the Sun\'s 16′, the Moon\'s 15.5′); sampled every 10 minutes and bisected to a second. Within a minute of astronomy-engine\'s SearchRiseSet',
+    source: 'observer.js riseTransitSet; astronomy-engine (check) · docs/frontend/ground-view.md',
+  },
+  'ground-night': {
+    what: 'The night "What\'s up tonight" covers: from the Sun\'s centre going 18° under the horizon (astronomical dusk) to its coming back up through it (dawn), when the sky is as dark as it gets. Where the Sun never sinks that far (summer at high latitudes), nautical (12°) or civil (6°) dusk to dawn, or sunset to sunrise.',
+    tex: ['h_\\odot(t) = -18°'],
+    where: 'h⊙: the Sun\'s true altitude from the place, sampled every 10 minutes a day either side and bisected to a second',
+    source: 'ground-time.ts nightOf · docs/frontend/ground-view.md',
   },
   // spacecraft.js stateIn
   'probe-position': {

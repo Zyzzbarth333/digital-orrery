@@ -227,8 +227,31 @@ keepDesignation: one line for a designation
   PASS  savePlace keeps quiet when storage throws
   PASS  a saved place reads back, under orrery.passes.place
   PASS  a kept place out of range reads as Greenwich
+The browser's location (requestPlace)
+  PASS  refused (code 1): an error that says so ("Not placed: location was refused (the browser or its settings)"), no place
+  PASS  and the kept place is left as it was
+  PASS  unavailable (code 2): an error that says why ("Not placed: the browser could not find where you are"), the place kept
+  PASS  a browser without location: an error ("Not placed: this browser has no location"), the place kept
+  PASS  a fix becomes the kept place, to 4 decimals (11 m), with the height kept when the browser gives none
 
-9 passed, 0 failed
+14 passed, 0 failed
+
+>>> node src/app/ground-time.test.mjs
+A time in this device's zone and in UTC
+  PASS  10 Nov 2026 11:00 UTC reads 11:00 in UTC, with a zone named
+  PASS  and in this device's zone, the hour and minute its own clock gives
+  PASS  minutes are kept, seconds dropped: 09:38:20 UTC reads 09:38
+The twilight stage of the Sun's altitude (-18, -12, -6 and 0 deg)
+  PASS  -20°: Night; -15°: Astronomical twilight; -9°: Nautical twilight; -3°: Civil twilight; 10°: Day
+  PASS  each stage starts at its altitude: -18° is astronomical twilight, 0° is day
+The night about a time, from the Sun's altitude
+  PASS  from noon, the coming night: dusk 18:46:08 to dawn 05:13:51 next day, to 1 s, at -18°
+  PASS  from 02:00, the night it is in: the dusk before, the dawn after
+  PASS  a Sun lowest at -15° has no astronomical night: nautical dusk to dawn (-12°)
+  PASS  a Sun that never sets has no night
+  PASS  a Sun that never rises above -18°: dark for the next 24 hours
+
+10 passed, 0 failed
 
 >>> node src/scene/sky.test.mjs
   PASS  a good parallax gives one distance, with its error

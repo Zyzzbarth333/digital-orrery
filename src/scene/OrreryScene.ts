@@ -963,9 +963,10 @@ export class OrreryScene {
     return r && e ? sub(r as Vec3, e) : null;
   }
 
-  // Where what was last chosen on the ground is in its sky now: azimuth and
-  // apparent altitude (geometric + refraction), deg. Null off the ground.
-  groundTargetSky(): { azDeg: number; apparentAltDeg: number } | null {
+  // Where what was last chosen on the ground is in its sky now: azimuth,
+  // true altitude and apparent altitude (geometric + refraction), deg.
+  // Null off the ground.
+  groundTargetSky(): { azDeg: number; trueAltDeg: number; apparentAltDeg: number } | null {
     const g = this.ground, geo = this.groundGoal?.geo();
     return g && geo ? skyOf(g.eyeSite, this.clock.snapshot.timeMs, geo) : null;
   }

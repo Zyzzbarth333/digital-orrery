@@ -39,6 +39,9 @@ interface Props {
   chartOn?: boolean;
   chartName?: string | null;
   onChart?: () => void;
+  // On the ground, the band across the top of the sky (src/app/ground-band.tsx),
+  // with the load readout under it.
+  band?: ReactNode;
 }
 
 // The view plate names what the camera is on, with two cues for the mode
@@ -113,7 +116,7 @@ function ViewPlate({ view, flying, grounded, panned, onCentre, onHome, onView, o
   );
 }
 
-export function SceneView({ clock, focus, onFocusChange, onReady, onFrame, insetRight = 0, insetBottom = 0, view, flying = false, grounded = false, frame = 'sun', panned = false, onCentre, onHome, onView, plateHost = null, hintHost = null, chart = null, chartOn = false, chartName = null, onChart }: Props) {
+export function SceneView({ clock, focus, onFocusChange, onReady, onFrame, insetRight = 0, insetBottom = 0, view, flying = false, grounded = false, frame = 'sun', panned = false, onCentre, onHome, onView, plateHost = null, hintHost = null, chart = null, chartOn = false, chartName = null, onChart, band = null }: Props) {
   const hostRef = useRef<HTMLElement>(null);
   const overlayRef = useRef<HTMLDivElement>(null);
   const sceneRef = useRef<OrreryScene | null>(null);
@@ -172,7 +175,7 @@ export function SceneView({ clock, focus, onFocusChange, onReady, onFrame, inset
     <main className="scene-host" ref={hostRef} onPointerDown={seen} aria-label={chartOn ? 'Chart' : 'Sky'} data-chart={chartOn || undefined}>
       <div className="scene-overlay" ref={overlayRef} />
       {chart}
-      {!failed && <LoadReadout />}
+      {band ? <div className="sky-top">{band}{!failed && <LoadReadout />}</div> : !failed && <LoadReadout />}
       {hint && !failed && hintHost && createPortal(<p className="touch-hint">Tap a name to fly there · drag to turn · two fingers to pan and zoom</p>, hintHost)}
       {!failed && !chartOn && (plateHost
         ? createPortal(<ViewPlate view={view} flying={flying} grounded={grounded} panned={panned} onCentre={onCentre} onHome={onHome} onView={onView} onChart={onChart} chartName={chartName} />, plateHost)
