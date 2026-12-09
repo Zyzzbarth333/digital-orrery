@@ -117,6 +117,11 @@ const SCENARIOS = {
   // without them times the Earth alone).
   'sky': { label: 'Earth, constellation lines and names on', query: `?focus=earth&${DATE}`, km: 20000, setup: SKY_ON },
   'site-near': { label: 'Apollo 11\'s site framed', query: `?focus=moon&${DATE}`, km: 140, setup: SITE_NEAR, ready: '!!orrery.focusSmall' },
+  // Standing in Brisbane at 21:00 local, the gate view's instant: the dome,
+  // the refracted stars and the What's up list (docs/frontend/ground-view.md).
+  // The rig waits 1 km over the eye (OrreryScene's GROUND_ARRIVE_KM); the
+  // wheel there is the field of view, so zoomTo has nothing to do.
+  'ground': { label: 'Brisbane\'s night sky from the ground, 21:00 local', query: '?ground=-27.4698,153.0251&t=2026-11-10T11:00Z', km: 1, ready: '!!orrery.ground' },
 };
 const DEFAULTS = ['earth', 'belt', 'craft-near', 'craft-far', 'point-near', 'point-far'];
 

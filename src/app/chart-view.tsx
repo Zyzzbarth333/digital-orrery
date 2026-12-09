@@ -27,7 +27,8 @@ import { BODY_BY_KEY, type BodyKey } from '../scene/catalogue';
 import { eclToEqj } from '@digital-orrery/physics/ephemeris.js';
 import { bodyAxesEqj } from '@digital-orrery/physics/orientation.js';
 import { stateTeme } from '@digital-orrery/physics/satellites.js';
-import { temeToItrf, subPoint } from '@digital-orrery/physics/passes.js';
+import { temeToItrf } from '@digital-orrery/physics/passes.js';
+import { subPoint } from '@digital-orrery/physics/site.js';
 import { LANDING_SITES, siteBody } from '@digital-orrery/physics/landingSites.js';
 import { dot, norm } from '@digital-orrery/physics/vec.js';
 import { ChartRenderer, RAMPS, LAND_TOP_M, SEA_DEEP_M, type Viewport } from '../chart/ChartRenderer';
@@ -42,6 +43,7 @@ import { SourceTag } from './source-tag';
 import { getJson } from '../browser/fetchData.js';
 import type { SimClock } from './clock';
 import type { CraftOrbit } from './mission';
+import { placeLabel, type Place } from './place';
 
 const DEBUG = new URLSearchParams(window.location.search).has('debug');
 const PIXEL = new Uint8Array(4);
@@ -142,11 +144,14 @@ const fmtM = (m: number) => `${m < 0 ? '−' : ''}${Math.abs(Math.round(m)).toLo
 
 interface Readout { lat: number; lon: number; elev: number | null; fine: boolean; sheet: string | null; hit: Hit | null }
 
-export default function ChartView({ scene, body, clock, phone, insetRight, insetBottom, craft, onClose, onSite }: {
+export default function ChartView({ scene, body, clock, phone, insetRight, insetBottom, craft, onClose, onSite, onStand }: {
   scene: OrreryScene; body: BodyKey; clock: SimClock; phone: boolean; insetRight: number; insetBottom: number;
   // The console's craft about its primary (Mission.craftOrbit), read each frame.
   craft?: () => CraftOrbit | null;
   onClose: () => void; onSite: (key: string) => void;
+  // On the Earth: stand on the ground at a place picked on the chart
+  // (a click, or Enter for the view's centre), STAND HERE in the foot.
+  onStand?: (p: Place) => void;
 }) {
   const root = useRef<HTMLDivElement>(null);
   const mapCell = useRef<HTMLDivElement>(null);
@@ -167,6 +172,8 @@ export default function ChartView({ scene, body, clock, phone, insetRight, inset
   const [exag, setExag] = useState(1);
   const [trackName, setTrackName] = useState<string | null>(null);
   const [craftName, setCraftName] = useState<string | null>(null);
+  // The place picked on the Earth's chart (deg), drawn as the track's place is.
+  const [picked, setPicked] = useState<{ lat: number; lon: number } | null>(null);
   const name = BODY_BY_KEY[body]?.name ?? body;
 
   // Everything the frame loop reads, without re-rendering React.
@@ -330,14 +337,14 @@ export default function ChartView({ scene, body, clock, phone, insetRight, inset
 
   // What the draw reads that React holds, refreshed each render, so the
   // scene's hook is set once and the canvas never blanks between draws.
-  const live = useRef({ index, sheets, siteMarks, padMarks, regionalCodes, radiusKm, has, trackName, craftName, craft, body, earth });
-  live.current = { index, sheets, siteMarks, padMarks, regionalCodes, radiusKm, has, trackName, craftName, craft, body, earth };
+  const live = useRef({ index, sheets, siteMarks, padMarks, regionalCodes, radiusKm, has, trackName, craftName, craft, body, earth, picked });
+  live.current = { index, sheets, siteMarks, padMarks, regionalCodes, radiusKm, has, trackName, craftName, craft, body, earth, picked };
   useEffect(() => {
     let last = 0;
     const draw = () => {
       const c = ink.current, v = st.view;
       if (!c || !v) return;
-      const { index, sheets, siteMarks, padMarks, regionalCodes, radiusKm, has, trackName, craftName, craft, body, earth } = live.current;
+      const { index, sheets, siteMarks, padMarks, regionalCodes, radiusKm, has, trackName, craftName, craft, body, earth, picked } = live.current;
       const L = st.layers, t = clock.snapshot.timeMs, wall = performance.now();
       // The console's craft, while it orbits this body (its TRACK key shows on any body then).
       const co0 = craft?.() ?? null, co = co0 && co0.primary === body ? co0 : null;
@@ -404,6 +411,8 @@ export default function ChartView({ scene, body, clock, phone, insetRight, inset
         const ct = st.craftTrack;
         tracks.push({ kind: 'craft', line: ct.line, nowIndex: 0, pass: null, place: null, name: co.name, impact: ct.impact });
       }
+      // The picked place: the amber square a track's place has, with no line.
+      if (earth && picked) tracks.push({ kind: 'sat', line: [], nowIndex: 0, pass: null, place: [picked.lat * D, picked.lon * D], name: '', impact: null });
       const ctx = c.getContext('2d')!;
       ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
       ctx.clearRect(0, 0, st.cssW, st.cssH);
@@ -439,7 +448,7 @@ export default function ChartView({ scene, body, clock, phone, insetRight, inset
     // oxlint-disable-next-line react-hooks/exhaustive-deps -- the draw reads React's values through live and the frame's through st, so the scene's hook is set once (ports and clock read nothing else)
   }, [scene, renderer]);
   // oxlint-disable-next-line react-hooks/exhaustive-deps -- st is the frame loop's state, the same object every render: marked, not read
-  useEffect(() => { st.dirty = true; }, [index, sheets, siteMarks, padMarks, regionalCodes, radiusKm, colourIn]);
+  useEffect(() => { st.dirty = true; }, [index, sheets, siteMarks, padMarks, regionalCodes, radiusKm, colourIn, picked]);
 
   // ---- the pointer
   const portAt = (x: number, y: number) => {
@@ -497,7 +506,15 @@ export default function ChartView({ scene, body, clock, phone, insetRight, inset
     const at = portAt(x, y);
     if (at?.p.inset) { setProj(at.p.inset); return; }
     const hit = [...st.hits].reverse().find((h) => (h.kind === 'site') && x >= h.x && y >= h.y && x <= h.x + h.w && y <= h.y + h.h);
-    if (hit) onSite(hit.key.slice(5));
+    if (hit) { onSite(hit.key.slice(5)); return; }
+    if (earth && onStand) pickAt(x, y);
+  };
+  // A place on the Earth picked at a point of the chart, to 4 decimals (11 m).
+  const pickAt = (x: number, y: number) => {
+    const at = portAt(x, y), ll = at && !at.p.inset ? inverse(at.p.view, at.lx, at.ly) : null;
+    if (!ll) return;
+    const lon = ((ll[1] / D + 540) % 360) - 180;
+    setPicked({ lat: Number((ll[0] / D).toFixed(4)), lon: Number(lon.toFixed(4)) });
   };
   useEffect(() => {
     const el = ink.current;
@@ -518,7 +535,9 @@ export default function ChartView({ scene, body, clock, phone, insetRight, inset
       return;
     }
     if (e.key === ']' || e.key === '[') { const f = st.frame; zoomAt(e.key === ']' ? 1.5 : 1 / 1.5, f.x + f.w / 2, f.y + f.h / 2); e.preventDefault(); return; }
-    if (e.key === '0') { reset(); e.preventDefault(); }
+    if (e.key === '0') { reset(); e.preventDefault(); return; }
+    // Enter picks the place at the view's centre (the Earth's chart).
+    if (e.key === 'Enter' && earth && onStand) { const f = st.frame; pickAt(f.x + f.w / 2, f.y + f.h / 2); e.preventDefault(); }
   };
   // Escape anywhere in the chart (a key focused) goes back to the sky.
   useEffect(() => {
@@ -566,7 +585,7 @@ export default function ChartView({ scene, body, clock, phone, insetRight, inset
       </header>
       <div className="chart-map" ref={mapCell} />
       <canvas className="chart-ink" ref={ink} tabIndex={0} role="img" onKeyDown={onKeyDown}
-        aria-label={`A chart of ${name}, ${projName.toLowerCase()}. Drag to pan, scroll or pinch to zoom; the arrow keys pan and [ and ] zoom; 0 resets. The readout below names the point under the pointer.`}
+        aria-label={`A chart of ${name}, ${projName.toLowerCase()}. Drag to pan, scroll or pinch to zoom; the arrow keys pan and [ and ] zoom; 0 resets.${earth && onStand ? ' Click a place, or press Enter for the centre, to pick it and stand there.' : ''} The readout below names the point under the pointer.`}
         onPointerDown={(ev) => { down.current = { ...local(ev), t: performance.now() }; onPointerDown(ev); }} onPointerMove={onPointerMove} onPointerUp={onPointerUp} onPointerCancel={onPointerUp}
         onPointerLeave={() => { if (!st.pointers.size) { setReadout(null); if (st.hover) { st.hover = null; st.dirty = true; } } }}
         onDoubleClick={(ev) => { const p = local(ev); zoomAt(2, p.x, p.y); }} />
@@ -592,6 +611,11 @@ export default function ChartView({ scene, body, clock, phone, insetRight, inset
           {earth && layers.track && <span className="note">{trackName ? <>Track: {trackName}<SourceTag src="SGP4" info="chart-track" derived /></> : 'Track: choose a satellite (rail, Satellites)'}</span>}
           {layers.track && craftName && <span className="note">Craft: {craftName}, two-body<SourceTag src="2-body" info="chart-craft-track" derived /></span>}
           {!e && <span className="note">No global elevation model for {name}: colour, grid and names only</span>}
+          {earth && onStand && (picked ? (
+            <span className="note chart-stand">Picked {placeLabel({ ...picked, heightM: 0 })}
+              <button type="button" className="key small" onClick={() => onStand({ ...picked, heightM: 0 })} title="Stand on the ground there, on the ellipsoid, and keep it as your place">Stand here</button>
+            </span>
+          ) : <span className="note">Click a place to stand there</span>)}
           {layers.colour && CLOUDS.has(body) && <span className="note">Colour: the cloud tops, not the ground</span>}
         </div>
       </footer>

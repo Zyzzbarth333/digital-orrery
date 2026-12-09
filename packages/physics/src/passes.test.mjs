@@ -17,7 +17,9 @@
 import './deNode.js';
 import { readFileSync } from 'node:fs';
 import { ommFromTle, satrecOf, stateTeme, temeToEqj } from './satellites.js';
-import { siteOf, subPoint, temeToItrf, lookAt, findPasses, sunElevation } from './passes.js';
+import { temeToItrf, lookAt, findPasses, sunElevation } from './passes.js';
+import { siteOf, subPoint, lookAngles } from './site.js';
+import { trueAltDeg } from './observer.js';
 import { earthFixedAxes } from './orientation.js';
 import { matVec } from './vec.js';
 
@@ -44,6 +46,16 @@ const outside = (az, point) => {
   return Math.max(0, d - 11.25);
 };
 const deg = (s) => Number(s.replace(/[°\s].*$/, ''));
+// Heavens-Above's elevations are geometric, ours are apparent (refracted):
+// the instant the true elevation crosses `level` within 40 s of one of our
+// events, by bisection on trueElDeg (it is monotone across a crossing).
+const geometricAt = (site, t, level) => {
+  const f = (x) => lookAt(sat, site, x).trueElDeg - level;
+  let lo = t - 40e3, hi = t + 40e3;
+  const up = f(hi) > f(lo);
+  while (hi - lo > 1) { const m = (lo + hi) / 2; if ((f(m) > 0) === up) hi = m; else lo = m; }
+  return (lo + hi) / 2;
+};
 
 // ----- Frames -----
 console.log('TEME -> ITRF (W R3(GMST)) against the app\'s Earth orientation (J2000 -> ITRF93)');
@@ -98,19 +110,22 @@ for (const site of fx.sites) {
   for (const [row, p] of pairs) {
     const tPeak = mjdMs(row[0]);
     dPeak = Math.max(dPeak, Math.abs(p.peak.t - tPeak) / 1000);
-    dElPeak = Math.max(dElPeak, Math.abs(p.peak.elDeg - row[6]));
+    dElPeak = Math.max(dElPeak, Math.abs(lookAt(sat, s, p.peak.t).trueElDeg - row[6]));
     // A pass that peaks within a degree of 10 crosses it at times a
     // hundredth of a degree moves by seconds (theirs move by 4 s between
     // their summary and their details): left out here.
     if (p.above && p.peak.elDeg >= 11) {
       nCross++;
-      const c = Math.max(Math.abs(p.above.up.t - near(row[2], tPeak)), Math.abs(p.above.down.t - near(row[8], tPeak))) / 1000;
+      const c = Math.max(Math.abs(geometricAt(s, p.above.up.t, 10) - near(row[2], tPeak)), Math.abs(geometricAt(s, p.above.down.t, 10) - near(row[8], tPeak))) / 1000;
       if (c > dCross) { dCross = c; crossAt = `${row[1]} ${row[5]}, peak ${p.peak.elDeg.toFixed(2)}°`; }
       const o = Math.max(outside(p.above.up.azDeg, row[4]), p.peak.elDeg > 85 ? 0 : outside(p.peak.azDeg, row[7]), outside(p.above.down.azDeg, row[10]));
       if (o > dCompass) { dCompass = o; compassAt = `${row[1]} ${row[5]}, peak ${p.peak.elDeg.toFixed(2)}° at ${p.peak.azDeg.toFixed(1)}°, ${p.above.up.azDeg.toFixed(1)}° to ${p.above.down.azDeg.toFixed(1)}°, theirs ${row[4]} ${row[7]} ${row[10]}`; }
     }
     const kind = { visible: 'visible', daylight: 'daylight', 'night (unlit)': 'unlit' }[row[11]];
-    if (kind !== p.kind) kindOff.push(`${row[1]} ${row[5]}: theirs ${row[11]}, ours ${p.kind} (Sun ${p.sunElDeg.toFixed(2)}°)`);
+    // Refraction can hold the satellite in view for a few seconds more than
+    // the geometric horizon does: a sliver of sunlight at the very end.
+    const sliver = p.visible && p.visible.to.t - p.visible.from.t < 15e3;
+    if (kind !== p.kind && !(sliver && p.kind === 'visible')) kindOff.push(`${row[1]} ${row[5]}: theirs ${row[11]}, ours ${p.kind} (Sun ${p.sunElDeg.toFixed(2)}°)`);
   }
   check(dPeak < 1, `culmination times within 1 s of theirs (worst ${dPeak.toFixed(3)} s)`);
   check(dElPeak <= 0.55, `peak elevations within their whole degree (worst ${dElPeak.toFixed(2)}° from it)`);
@@ -139,22 +154,40 @@ for (const site of fx.sites) {
         // Our visible span starts or ends at the shadow's edge.
         'Enters shadow': p.visible?.to, 'Exits shadow': p.visible?.from,
       }[event];
-      const dt = ev ? Math.abs(ev.t - t) / 1000 : Infinity;
+      const level = { 'Rises': 0, 'Sets': 0, 'Reaches altitude 10°': 10, 'Drops below altitude 10°': 10 }[event];
+      const evT = ev && level !== undefined ? geometricAt(s, ev.t, level) : ev?.t;
+      const dt = ev ? Math.abs(evT - t) / 1000 : Infinity;
       if (event === 'Rises' || event === 'Sets') dRise = Math.max(dRise, dt);
       else if (!(grazing && event.includes('10°')) && dt > dT) { dT = dt; worstAt = `${event} ${hms}`; }
       const here = lookAt(sat, s, t), next = lookAt(sat, s, t + 1000);
-      const rate = sep(here.azDeg, here.elDeg, next.azDeg, next.elDeg);
-      dDir = Math.max(dDir, sep(here.azDeg, here.elDeg, deg(az), deg(alt)) - rate - 0.71);
+      const rate = sep(here.azDeg, here.trueElDeg, next.azDeg, next.trueElDeg);
+      dDir = Math.max(dDir, sep(here.azDeg, here.trueElDeg, deg(az), deg(alt)) - rate - 0.71);
       dRange = Math.max(dRange, Math.abs(here.rangeKm - Number(range.replace(/,/g, ''))) - Math.abs(next.rangeKm - here.rangeKm));
       dSun = Math.max(dSun, Math.abs(sunElevation(s, t) - deg(sunAlt)));
       n++;
     }
   }
   check(dT <= 1.5, `${site.details.length} passes in detail, ${n} events: culminations, 10° crossings and shadow edges within 1.5 s (worst ${dT.toFixed(2)} s, ${worstAt})`);
-  check(dRise <= 1.5, `rises and sets at 0°, geometric, within 1.5 s (worst ${dRise.toFixed(2)} s)`);
+  check(dRise <= 1.5, `rises and sets at a true 0° within 1.5 s (worst ${dRise.toFixed(2)} s)`);
   check(dDir <= 0, `directions at their times within their rounding (worst ${dDir.toFixed(2)}° beyond it)`);
   check(dRange <= 0.5, `ranges at their times within 0.5 km past a second's change (worst ${dRange.toFixed(2)} km)`);
   check(dSun < 0.06, `the Sun's altitude within 0.06° (worst ${dSun.toFixed(3)}°)`);
+}
+
+// ----- Refraction -----
+console.log('Rises are apparent: the ISS seen over Greenwich rises before its geometric rise');
+{
+  const s = siteOf(51.4769, -0.0005, 0.046);
+  const p = findPasses(sat, s, FROM, { days: 3 }).find((q) => q.rise);
+  // The geometric rise: the instant the true elevation crosses 0, by
+  // bisection from the rise we report (the apparent one) to its peak.
+  const geo = (t) => lookAngles(s, lookAt(sat, s, t).r).elDeg;
+  let lo = p.rise.t, hi = p.peak.t;
+  while (hi - lo > 1) { const m = (lo + hi) / 2; if (geo(m) < 0) lo = m; else hi = m; }
+  const shift = (lo + hi) / 2 / 1000 - p.rise.t / 1000;
+  const trueAtRise = lookAt(sat, s, p.rise.t).trueElDeg;
+  check(shift >= 1 && shift <= 15, `the rise is ${shift.toFixed(1)} s before the geometric rise (1 to 15 s)`);
+  check(Math.abs(trueAtRise - trueAltDeg(0)) < 0.01, `its true elevation at the rise is ${trueAtRise?.toFixed(3)}°, within 0.01° of trueAltDeg(0) = ${trueAltDeg(0).toFixed(3)}°`);
 }
 
 if (failed) { console.log(`\n${failed} check(s) FAILED`); process.exit(1); }

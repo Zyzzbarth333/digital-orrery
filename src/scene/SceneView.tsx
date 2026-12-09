@@ -23,6 +23,7 @@ interface Props {
   insetBottom?: number;                                 // px covered from the bottom (a phone's sheet)
   view: { kind: 'focus' | 'follow'; name: string };    // what the camera is on, for the view plate
   flying?: boolean;
+  grounded?: boolean;                                    // standing on the Earth (OrreryScene.standAt)
   panned?: boolean;                                      // the camera panned off what it is on
   onCentre?: () => void;                                 // back onto it (C)
   onHome?: () => void;                                   // the opening view (H)
@@ -38,11 +39,15 @@ interface Props {
   chartOn?: boolean;
   chartName?: string | null;
   onChart?: () => void;
+  // On the ground, the band across the top of the sky (src/app/ground-band.tsx),
+  // with the load readout under it.
+  band?: ReactNode;
 }
 
 // The view plate names what the camera is on, with two cues for the mode
 // (word and glyph: a circle for a body, a diamond for a craft, as in the
-// sky), and says when a flight is under way and how to stop it. Its keys:
+// sky), and says when a flight is under way and how to stop it, or that
+// the camera stands on the ground and how to leave. Its keys:
 // CENTRE while the camera is panned off what it is on, and HOME.
 // The view plate's pad: a step each way and closer or farther, as word keys
 // (the drag, wheel and pinch without a gesture; Shift and the arrows, and
@@ -81,7 +86,7 @@ function LoadReadout() {
   );
 }
 
-function ViewPlate({ view, flying, panned, onCentre, onHome, onView, onChart, chartName }: { view: Props['view']; flying: boolean; panned: boolean; onCentre?: () => void; onHome?: () => void; onView?: (s: ViewStep) => void; onChart?: () => void; chartName?: string | null }) {
+function ViewPlate({ view, flying, grounded, panned, onCentre, onHome, onView, onChart, chartName }: { view: Props['view']; flying: boolean; grounded: boolean; panned: boolean; onCentre?: () => void; onHome?: () => void; onView?: (s: ViewStep) => void; onChart?: () => void; chartName?: string | null }) {
   const [pad, setPad] = useState(false);
   const padId = useId();
   return (
@@ -96,7 +101,8 @@ function ViewPlate({ view, flying, panned, onCentre, onHome, onView, onChart, ch
         <span className="engraved">{view.kind === 'focus' ? 'Focus' : 'Follow'}</span>
         <span className="name">{view.name}</span>
         {flying && <span className="enroute">En route · <kbd>Esc</kbd> stop</span>}
-        {panned && !flying && <span className="enroute">Panned</span>}
+        {grounded && !flying && <span className="enroute">On the ground · <kbd>Esc</kbd> leave</span>}
+        {panned && !flying && !grounded && <span className="enroute">Panned</span>}
       </span>
       {panned && !flying && onCentre && (
         <button type="button" className="key small" onClick={onCentre} aria-keyshortcuts="C" title={`Put the view back on ${view.name} (C, or double-click the sky)`}>Centre</button>
@@ -110,7 +116,7 @@ function ViewPlate({ view, flying, panned, onCentre, onHome, onView, onChart, ch
   );
 }
 
-export function SceneView({ clock, focus, onFocusChange, onReady, onFrame, insetRight = 0, insetBottom = 0, view, flying = false, frame = 'sun', panned = false, onCentre, onHome, onView, plateHost = null, hintHost = null, chart = null, chartOn = false, chartName = null, onChart }: Props) {
+export function SceneView({ clock, focus, onFocusChange, onReady, onFrame, insetRight = 0, insetBottom = 0, view, flying = false, grounded = false, frame = 'sun', panned = false, onCentre, onHome, onView, plateHost = null, hintHost = null, chart = null, chartOn = false, chartName = null, onChart, band = null }: Props) {
   const hostRef = useRef<HTMLElement>(null);
   const overlayRef = useRef<HTMLDivElement>(null);
   const sceneRef = useRef<OrreryScene | null>(null);
@@ -169,11 +175,11 @@ export function SceneView({ clock, focus, onFocusChange, onReady, onFrame, inset
     <main className="scene-host" ref={hostRef} onPointerDown={seen} aria-label={chartOn ? 'Chart' : 'Sky'} data-chart={chartOn || undefined}>
       <div className="scene-overlay" ref={overlayRef} />
       {chart}
-      {!failed && <LoadReadout />}
+      {band ? <div className="sky-top">{band}{!failed && <LoadReadout />}</div> : !failed && <LoadReadout />}
       {hint && !failed && hintHost && createPortal(<p className="touch-hint">Tap a name to fly there · drag to turn · two fingers to pan and zoom</p>, hintHost)}
       {!failed && !chartOn && (plateHost
-        ? createPortal(<ViewPlate view={view} flying={flying} panned={panned} onCentre={onCentre} onHome={onHome} onView={onView} onChart={onChart} chartName={chartName} />, plateHost)
-        : <ViewPlate view={view} flying={flying} panned={panned} onCentre={onCentre} onHome={onHome} onView={onView} onChart={onChart} chartName={chartName} />)}
+        ? createPortal(<ViewPlate view={view} flying={flying} grounded={grounded} panned={panned} onCentre={onCentre} onHome={onHome} onView={onView} onChart={onChart} chartName={chartName} />, plateHost)
+        : <ViewPlate view={view} flying={flying} grounded={grounded} panned={panned} onCentre={onCentre} onHome={onHome} onView={onView} onChart={onChart} chartName={chartName} />)}
       {missing.length > 0 && (
         <div className="scene-error caution" role="alert">
           The app's data is missing here ({missing.join(', ')}). In a clone, run “npm run data” to fetch it, then reload.

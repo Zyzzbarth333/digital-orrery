@@ -20,9 +20,19 @@
 //   as they cover the stars; and they fade with the stars when the eye is
 //   dazzled (the adaptation, OrreryScene.updateAdaptation).
 // - The names, the ring and the tag are HTML in the sky's overlay.
+// - On the ground (setAir) the air is in the picture (air.ts,
+//   docs/frontend/ground-view.md#the-air): the point layer's shader lifts
+//   each star toward the zenith by refraction at its altitude and dims it
+//   by k times the airmass (the define GROUND_AIR and the uniform
+//   zenithRender), the lines' shader lifts their ends the same way, and
+//   what is placed here (the names, the ring, the tag, a pick) is lifted
+//   by the same numbers. dir() stays the catalogue's direction, which the
+//   observer's numbers take.
 
 import * as THREE from 'three';
 import { ScreenLines } from './screenLines';
+import { AIR_GLSL, airLift, airLower, airUniforms, setAir } from './air';
+import { extinctionMag } from '@digital-orrery/physics/observer.js';
 import { queued, readCounting } from '../browser/loadQueue.js';
 import { choose, decodeInfo, drawn, nameOf, searchNames, starTitle, type Candidate, type Constellation, type NameRow, type StarInfo, type StarNames } from './skyCatalogue';
 
@@ -45,6 +55,9 @@ export class SkyLayer {
   readonly lines: ScreenLines;
   private pos: Float32Array | null = null;
   private mag: Float32Array | null = null;
+  // Resolved once the point layer, and with it the stars' magnitudes, is in (setStars).
+  private starsIn: () => void = () => {};
+  readonly starsReady = new Promise<void>((done) => { this.starsIn = done; });
   private points: THREE.Points | null = null;
   private raw: Int16Array | null = null;
   private cons: Constellation[] = [];
@@ -64,6 +77,8 @@ export class SkyLayer {
   private trimmedFor = -1;
   private v = new THREE.Vector3();
   private w = new THREE.Vector3();
+  // The place's zenith (render axes) on the ground, else null.
+  private up: THREE.Vector3 | null = null;
 
   constructor(scene: THREE.Scene, private overlay: HTMLElement, private base: string,
     private occluded: (dir: THREE.Vector3) => boolean) {
@@ -72,6 +87,23 @@ export class SkyLayer {
     m.transparent = false;                 // the opaque pass, after the stars (renderOrder)
     m.depthTest = false;
     this.lines.mesh.renderOrder = -998;
+    // The lines' ends lifted as the stars are (air.ts), compiled only on
+    // the ground (GROUND_AIR, setAir): off it the shader is ScreenLines' own.
+    Object.assign(m.uniforms, airUniforms());
+    const ends = `  vec4 a = modelViewMatrix * vec4(segA, 1.0);
+  vec4 b = modelViewMatrix * vec4(segB, 1.0);
+`;
+    if (m.vertexShader.split(ends).length !== 2) throw new Error('skyLayer: the lines\' shader has changed');
+    m.vertexShader = m.vertexShader.replace('void main() {', `#ifdef GROUND_AIR
+${AIR_GLSL}
+#endif
+void main() {`).replace(ends, `#ifdef GROUND_AIR
+  float airAltA, airAltB;
+  vec4 a = modelViewMatrix * vec4(airLift(segA, airAltA), 1.0);
+  vec4 b = modelViewMatrix * vec4(airLift(segB, airAltB), 1.0);
+#else
+${ends}#endif
+`);
     this.lines.mesh.visible = false;
     scene.add(this.lines.mesh);
     this.ring = document.createElement('div');
@@ -97,6 +129,7 @@ export class SkyLayer {
     this.raw = data;
     this.pos = (points.geometry.getAttribute('position') as THREE.BufferAttribute).array as Float32Array;
     this.mag = (points.geometry.getAttribute('mag') as THREE.BufferAttribute).array as Float32Array;
+    this.starsIn();
     if (this.cons.length) this.buildLines();
   }
 
@@ -148,6 +181,21 @@ export class SkyLayer {
     return this.index;
   }
   magOf(index: number): number { return this.mag?.[index] ?? NaN; }
+
+  // The air on (on the ground: the zenith, render axes, unit, this frame)
+  // or off (null), for the point layer, the lines and what is placed here.
+  setAir(up: THREE.Vector3 | null): void {
+    this.up = up ? (this.up ?? new THREE.Vector3()).copy(up) : null;
+    if (this.points) setAir(this.points.material as THREE.ShaderMaterial, this.up);
+    setAir(this.lines.material, this.up);
+  }
+
+  // Where a direction (render axes, unit) is drawn: lifted by the air on
+  // the ground, as is. Returns its apparent altitude on the ground, else NaN.
+  private drawnAt(d: THREE.Vector3, out: THREE.Vector3): number {
+    if (!this.up) { out.copy(d); return NaN; }
+    return airLift(d, this.up, out);
+  }
 
   setLines(on: boolean): void {
     this.linesOn = on;
@@ -208,16 +256,23 @@ export class SkyLayer {
     const u = (pts.material as THREE.ShaderMaterial).uniforms;
     const radius = touch ? TOUCH_PX : PICK_PX;
     // The pointer's direction, and the cone a pick circle spans about it.
+    // On the ground the pointer is lowered to the true direction it shows,
+    // and the cone widened by a fifth: refraction squeezes the sky near the
+    // horizon by up to a tenth.
     const ray = this.v.set((x / width) * 2 - 1, 1 - (y / height) * 2, 0.5).unproject(camera).normalize();
+    if (this.up) airLower(ray, this.up, ray);
     const radPerPx = ((camera.fov * Math.PI) / 180) / height;
-    const cosCone = Math.cos(Math.min(0.5, (radius + 2) * radPerPx * 1.5));
+    const cosCone = Math.cos(Math.min(0.5, (radius + 2) * radPerPx * 1.5 * (this.up ? 1.2 : 1)));
     const cands: Candidate[] = [];
     const s = this.w;
     for (let i = 0, n = mag.length; i < n; i++) {
       const d = pos[3 * i] * ray.x + pos[3 * i + 1] * ray.y + pos[3 * i + 2] * ray.z;
       if (d < cosCone) continue;
-      if (!drawn(mag[i], u.peak0.value, u.peakScale.value, u.visibility.value)) continue;
-      s.set(pos[3 * i], pos[3 * i + 1], pos[3 * i + 2]).project(camera);
+      // Where it is drawn, and as bright as it is drawn there.
+      const alt = this.drawnAt(s.set(pos[3 * i], pos[3 * i + 1], pos[3 * i + 2]), s);
+      const m = Number.isNaN(alt) ? mag[i] : mag[i] + extinctionMag(alt);
+      if (!drawn(m, u.peak0.value, u.peakScale.value, u.visibility.value)) continue;
+      s.project(camera);
       const sx = ((s.x + 1) / 2) * width, sy = ((1 - s.y) / 2) * height;
       cands.push({ index: i, mag: mag[i], dPx: Math.hypot(sx - x, sy - y) });
     }
@@ -225,7 +280,8 @@ export class SkyLayer {
     for (;;) {
       const best = choose(cands, radius);
       if (best === null) return null;
-      if (!this.occluded(this.dir(best, s))) return best;
+      this.drawnAt(this.dir(best, s), s);
+      if (!this.occluded(s)) return best;
       cands.splice(cands.findIndex((c) => c.index === best), 1);   // behind a disc: the next one
     }
   }
@@ -233,10 +289,11 @@ export class SkyLayer {
   // Each frame, after the camera is placed.
   update(camera: THREE.PerspectiveCamera, width: number, height: number, level: number, adapt: number): void {
     const visible = adapt > 0.02;
-    // The lines: trimmed by the angle GAP_PX spans (the field of view is fixed,
-    // so this is redone only when the sky's height changes).
+    // The lines: trimmed by the angle GAP_PX spans, redone when the sky's
+    // height or the field of view (the ground view's zoom) changes it.
     if (this.linesOn && this.segs.length && this.pos) {
-      if (this.trimmedFor !== height) this.trimLines(((camera.fov * Math.PI) / 180) / height, height);
+      const radPerPx = ((camera.fov * Math.PI) / 180) / height;
+      if (this.trimmedFor !== radPerPx) this.trimLines(radPerPx);
       this.lines.setViewWidth(width);
       this.lines.material.uniforms.level.value = level * adapt;
       this.lines.mesh.visible = visible;
@@ -253,6 +310,7 @@ export class SkyLayer {
       this.cons.forEach((c, k) => {
         const el = this.nameEls[k];
         const d = this.labelDir(c, this.v);
+        this.drawnAt(d, d);
         const at = visible ? toScreen(d) : null;
         el.hidden = !at || this.occluded(d);
         if (at) el.style.transform = `translate(${Math.round(at[0])}px, ${Math.round(at[1])}px)`;
@@ -262,6 +320,7 @@ export class SkyLayer {
     // The ring round the chosen star.
     if (this.selected !== null && this.pos) {
       const d = this.dir(this.selected, this.v);
+      this.drawnAt(d, d);
       const at = toScreen(d);
       this.ring.hidden = !at || this.occluded(d);
       if (at) this.ring.style.transform = `translate(${Math.round(at[0])}px, ${Math.round(at[1])}px)`;
@@ -272,7 +331,8 @@ export class SkyLayer {
       const again = this.hoverMoved || ++this.hoverFrames >= 6;
       if (again) { this.hovered = this.pickAt(this.hoverAt.x, this.hoverAt.y, camera, width, height); this.hoverMoved = false; this.hoverFrames = 0; }
       const i = this.hovered;
-      const at = i === null ? null : toScreen(this.dir(i, this.v));
+      if (i !== null) this.drawnAt(this.dir(i, this.v), this.v);
+      const at = i === null ? null : toScreen(this.v);
       this.tag.hidden = !at;
       if (at && i !== null) {
         const names = this.loaded?.names.get(i), hip = this.loaded?.info.hip[i];
@@ -298,7 +358,7 @@ export class SkyLayer {
   // back from a star (set by OrreryScene).
   eqjToRender: (v: THREE.Vector3) => THREE.Vector3 = (v) => v;
 
-  private trimLines(radPerPx: number, height: number): void {
+  private trimLines(radPerPx: number): void {
     const gap = GAP_PX * radPerPx;
     const a = new THREE.Vector3(), b = new THREE.Vector3(), p = new THREE.Vector3(), q = new THREE.Vector3();
     this.segs.forEach(([i, j], k) => {
@@ -317,6 +377,6 @@ export class SkyLayer {
     });
     for (let k = this.segs.length; k < this.lines.capacity; k++) this.lines.clear(k);
     this.lines.commit();
-    this.trimmedFor = height;
+    this.trimmedFor = radPerPx;
   }
 }

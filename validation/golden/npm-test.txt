@@ -217,6 +217,54 @@ keepDesignation: one line for a designation
 
 9 passed, 0 failed
 
+>>> node src/app/place.test.mjs
+  PASS  ?ground=-27.47,153.03 is Brisbane, at the ellipsoid
+  PASS  ?ground=51.48,-0.0005,46 carries its height in metres
+  PASS  a latitude beyond 90 is no place
+  PASS  text, one number or nothing is no place
+  PASS  an empty field is no place, not 0
+  PASS  loadPlace falls back to Greenwich when storage throws
+  PASS  savePlace keeps quiet when storage throws
+  PASS  a saved place reads back, under orrery.passes.place
+  PASS  a kept place out of range reads as Greenwich
+The browser's location (requestPlace)
+  PASS  refused (code 1): an error that says so ("Not placed: location was refused (the browser or its settings)"), no place
+  PASS  and the kept place is left as it was
+  PASS  unavailable (code 2): an error that says why ("Not placed: the browser could not find where you are"), the place kept
+  PASS  a browser without location: an error ("Not placed: this browser has no location"), the place kept
+  PASS  a fix becomes the kept place, to 4 decimals (11 m), with the height kept when the browser gives none
+
+14 passed, 0 failed
+
+>>> node src/app/ground-time.test.mjs
+A time in this device's zone and in UTC
+  PASS  10 Nov 2026 11:00 UTC reads 11:00 in UTC, with a zone named
+  PASS  and in this device's zone, the hour and minute its own clock gives
+  PASS  minutes are kept, seconds dropped: 09:38:20 UTC reads 09:38
+The twilight stage of the Sun's altitude (-18, -12, -6 and 0 deg)
+  PASS  -20°: Night; -15°: Astronomical twilight; -9°: Nautical twilight; -3°: Civil twilight; 10°: Day
+  PASS  each stage starts at its altitude: -18° is astronomical twilight, 0° is day
+The night about a time, from the Sun's altitude
+  PASS  from noon, the coming night: dusk 18:46:08 to dawn 05:13:51 next day, to 1 s, at -18°
+  PASS  from 02:00, the night it is in: the dusk before, the dawn after
+  PASS  a Sun lowest at -15° has no astronomical night: nautical dusk to dawn (-12°)
+  PASS  a Sun that never sets has no night
+  PASS  a Sun that never rises above -18°: dark for the next 24 hours
+The night held as the clock moves, forward and back (nightKeeper)
+  PASS  22:00 on 10 Nov: the night of 10/11, 18:46:08 to 05:13:51
+  PASS  a day back, 22:00 on 9 Nov: the night of 9/10 (dawn 05:13:51 on 10 Nov), not the one held
+  PASS  from the night of 10/11 back to 04:00 on 10 Nov, before that dawn: the night of 9/10
+  PASS  on to noon on 10 Nov: the coming night, and on to 22:00 the same one, held
+  PASS  dawns coming earlier each day: 5 minutes after this dawn's time a day back is still the night before
+A time's date in this device's zone, and in UTC where that is another day
+  PASS  the UTC date of 14:50 UTC on 9 Nov is Mon 9 Nov, and of 00:00 UTC on 10 Nov Tue 10 Nov, in Brisbane, New York and UTC alike
+  PASS  in Brisbane, 14:50 UTC on 9 Nov is 00:50 on 10 Nov: "Tue 10 Nov · Mon 9 Nov 14:50 UTC"
+  PASS  in Brisbane, 02:00 UTC on 10 Nov is noon the same day: "Tue 10 Nov · 02:00 UTC", one date
+  PASS  in New York, 02:00 UTC on 10 Nov is 21:00 on 9 Nov: "Mon 9 Nov · Tue 10 Nov 02:00 UTC"
+  PASS  in UTC the dates are the same: one date
+
+20 passed, 0 failed
+
 >>> node src/scene/sky.test.mjs
   PASS  a good parallax gives one distance, with its error
   PASS  plx/err just under 5 gives a range, not a value
@@ -263,6 +311,80 @@ keepDesignation: one line for a designation
   PASS  a craft at the Earth (eqjToEclFast) is drawn where the Earth is (helioStateEcl), within 1 mm
 
 20 passed, 0 failed
+
+>>> node src/scene/depth.test.mjs
+  PASS  the vertex chunk scales w by K, in metres
+  PASS  the fragment chunk divides by the far term plus log2 K
+  PASS  applying it twice leaves the chunks the same
+  PASS  a 2 m view resolves better than a millimetre
+  PASS  a 100 km view resolves better than a metre
+
+5 passed, 0 failed
+
+>>> node src/scene/groundView.test.mjs
+  PASS  at lat 0, lon 0 the eye is 1.7 m above the WGS-84 surface along +x
+  PASS  the eye is 1.7 m up whatever height the place keeps (46 m here)
+  PASS  at az 0, alt 0 it looks north (+z) with the local up (+x) up
+  PASS  at az 90, alt 30 it looks east (+y) and 30 deg up
+  PASS  the eye and its view turn and move with the Earth's frame
+  PASS  turn holds the altitude between -5 and 90 deg
+  PASS  turn wraps the azimuth to 0 to 360 deg
+  PASS  zoom holds the field of view between 10 and 100 deg
+  PASS  the horizon's dip for a 1.7 m eye is 0.0419 deg
+  PASS  the mask's edge is at the dip: hidden just under it, clear just over it
+  PASS  aimAt sets the azimuth and altitude, and says it is above the horizon
+  PASS  aimAt(120, -30) holds the altitude at -5 and says it is below the horizon
+  PASS  aimAt wraps the azimuth, and 0 deg is not below
+
+13 passed, 0 failed
+
+>>> node src/scene/groundAim.test.mjs
+  PASS  starGeo puts a star 1e12 km out along its direction
+  PASS  a star's sky place is the same however far out it is put (within 1e-3 deg)
+  PASS  a direction and its opposite have opposite true altitudes and azimuths 180 deg apart
+  PASS  exactly one of a direction and its opposite is above the horizon
+  PASS  refraction only lifts: the apparent altitude is at or over the true one
+
+5 passed, 0 failed
+
+>>> node src/scene/groundPick.test.mjs
+Each kind chosen on the ground: the view turns to it, its plate opens, FLY THERE flies to it
+  PASS  a body (Jupiter): no flight, the view turned to its apparent altitude, its plate open, its place in the readouts; FLY THERE leaves and flies to it
+  PASS  a satellite (the ISS): no flight, the view turned to its apparent altitude, its plate open, its place in the readouts; FLY THERE leaves and flies to it
+  PASS  a spacecraft (Juno): no flight, the view turned to its apparent altitude, its plate open, its place in the readouts; FLY THERE leaves and flies to it
+  PASS  a small body (Eros): no flight, the view turned to its apparent altitude, its plate open, its place in the readouts; FLY THERE leaves and flies to it
+  PASS  an irregular moon (Himalia): no flight, the view turned to its apparent altitude, its plate open, its place in the readouts; FLY THERE leaves and flies to it
+  PASS  a landing site (Luna 9): no flight, the view turned to its apparent altitude, its plate open, its place in the readouts; FLY THERE leaves and flies to it
+  PASS  a craft: no flight, the view turned to its apparent altitude, its plate open, its place in the readouts; FLY THERE leaves and flies to it
+  PASS  a debris cloud: the view stays, no place in the sky, its plate open, FLY THERE flies to the cloud
+A star clicked over a choice, then empty sky
+  PASS  the ISS, then a star clicked: the readouts are the star's, there is no FLY THERE, and the view stays where it was
+  PASS  then empty sky: the ISS's place in the sky, not the star's, and its FLY THERE, which flies to the ISS
+  PASS  the same over Jupiter: after a star and empty sky, Jupiter's place and FLY THERE are back
+  PASS  a star with nothing chosen before it, then empty sky: no place and no FLY THERE
+  PASS  a star from FIND or the list over the ISS: the view turns to the star, and the readouts are the star's
+  PASS  the ISS chosen again: the star's plate is closed, and the readouts and FLY THERE are the ISS's
+
+14 passed, 0 failed
+
+>>> node src/scene/air.test.mjs
+Refraction in the picture (air.ts airLift, airLower)
+  PASS  airLift lifts -5° to 89.9° to observer.js apparentAltDeg, and returns it (worst 7.1e-12°)
+  PASS  keeping the azimuth (worst 1.8e-12°) and the length (worst 3.0e-16)
+  PASS  airLower undoes it (worst 1.9e-13°)
+  PASS  the zenith stays where it is
+The shaders' refraction and airmass are observer.js's
+  PASS  airRefractionDeg is refractionDeg from -91° to 91°, the taper below -1° included (worst 0.0e+0°)
+  PASS  airmassAt is airmass from -1° to 90° (worst 0.0e+0 of it), and huge below -1°
+  PASS  the shaders' k is 0.2 mag per airmass, observer.js extinctionMag's default
+The air in the sky's shaders on the ground only (air.ts setAir)
+  PASS  GROUND_AIR and the zenith on the ground, neither off it; the shader rebuilt when that changes, not every frame (versions 0, 1, 1, 2, 2)
+The sky by the Sun's altitude (groundView.ts setSun, its twilight dome)
+  PASS  the stars' light left by the sky's: dimmed 0 mag at -40°, 0 mag at -18°, 1 mag at -15°, 2 mag at -12°, 3.5 mag at -9°, 5 mag at -6°, 8.5 mag at -3°, 12 mag at 0°, 12 mag at 30°
+  PASS  the dome's colours at the twilight stages are DESIGN.md's (-18°: #000000, -12°: #24204a, -6°: #2c4a7c, 0°: #8fa9bf)
+  PASS  the dome is left out while it would add nothing (the Sun below -24°), drawn above
+
+all passed
 
 >>> node src/scene/renderScale.test.mjs
   PASS  slow frames step the ratio down by 0.2 at the second slow window
@@ -3509,11 +3631,11 @@ Heavens-Above, ISS over Greenwich (51.4769, -0.0005), 18-28 Nov 2026, passes abo
   PASS  any pass of ours they leave out peaks under 10.5°
   PASS  culmination times within 1 s of theirs (worst 0.696 s)
   PASS  peak elevations within their whole degree (worst 0.51° from it)
-  PASS  10° crossings within their whole second, 44 passes peaking at 11° or more (worst 1.30 s, 21 Nov 16:02:50, peak 46.19°)
-  PASS  directions at 10°, peak and 10° in their 16-point compass sector (worst 0.23° outside, 22 Nov 18:28:21, peak 82.45° at 191.0°, 278.2° to 103.8°, theirs W SSW ESE)
+  PASS  10° crossings within their whole second, 44 passes peaking at 11° or more (worst 1.30 s, 21 Nov 16:02:50, peak 46.21°)
+  PASS  directions at 10°, peak and 10° in their 16-point compass sector (worst 0.23° outside, 22 Nov 18:28:21, peak 82.46° at 191.0°, 278.3° to 103.8°, theirs W SSW ESE)
   PASS  visible, daylight or unlit as they have it, 47 passes
   PASS  4 passes in detail, 22 events: culminations, 10° crossings and shadow edges within 1.5 s (worst 1.18 s, Drops below altitude 10° 21:42:46)
-  PASS  rises and sets at 0°, geometric, within 1.5 s (worst 0.82 s)
+  PASS  rises and sets at a true 0° within 1.5 s (worst 0.82 s)
   PASS  directions at their times within their rounding (worst 0.00° beyond it)
   PASS  ranges at their times within 0.5 km past a second's change (worst 0.37 km)
   PASS  the Sun's altitude within 0.06° (worst 0.049°)
@@ -3522,16 +3644,75 @@ Heavens-Above, ISS over Sydney Observatory (-33.8597, 151.2048), 18-28 Nov 2026,
   PASS  any pass of ours they leave out peaks under 10.5°
   PASS  culmination times within 1 s of theirs (worst 0.461 s)
   PASS  peak elevations within their whole degree (worst 0.48° from it)
-  PASS  10° crossings within their whole second, 40 passes peaking at 11° or more (worst 1.24 s, 26 Nov 14:20:41, peak 61.06°)
+  PASS  10° crossings within their whole second, 40 passes peaking at 11° or more (worst 1.24 s, 26 Nov 14:20:41, peak 61.07°)
   PASS  directions at 10°, peak and 10° in their 16-point compass sector (worst 0.00° outside, )
   PASS  visible, daylight or unlit as they have it, 43 passes
   PASS  3 passes in detail, 16 events: culminations, 10° crossings and shadow edges within 1.5 s (worst 1.12 s, Drops below altitude 10° 00:07:18)
-  PASS  rises and sets at 0°, geometric, within 1.5 s (worst 0.85 s)
+  PASS  rises and sets at a true 0° within 1.5 s (worst 0.85 s)
   PASS  directions at their times within their rounding (worst 0.00° beyond it)
   PASS  ranges at their times within 0.5 km past a second's change (worst 0.20 km)
   PASS  the Sun's altitude within 0.06° (worst 0.051°)
+Rises are apparent: the ISS seen over Greenwich rises before its geometric rise
+  PASS  the rise is 9.6 s before the geometric rise (1 to 15 s)
+  PASS  its true elevation at the rise is -0.574°, within 0.01° of trueAltDeg(0) = -0.574°
 
 All pass checks passed.
+
+>>> node src/physics/observer.test.mjs
+Refraction (Saemundsson) against astronomy-engine's Refraction('normal', h)
+  PASS  the same at 13 altitudes from -90° to 90°, the taper below -1° included (worst 0.0e+0°)
+  PASS  -1°, 0°, 10°, 45° and 90° give 0.646581, 0.483032, 0.090128, 0.016878, -0.000032° (0.646581, 0.483032, 0.090128, 0.016878, -0.000032)
+  PASS  outside -90° to 90°: 0, as astronomy-engine gives
+The inverse: true altitude from apparent
+  PASS  trueAltDeg(apparentAltDeg(h)) returns h within 1e-9°, h from -30° to 90° every 0.01° (worst 2.0e-13° at -0.52°)
+  PASS  apparentAltDeg(h) is h + refractionDeg(h)
+Airmass (Kasten and Young 1989)
+  PASS  90°: 0.9997, 30°: 1.9943, 10°: 5.586, 0°: 37.9196 to 1e-4 (0.99971, 1.99429, 5.58604, 37.91961)
+  PASS  Infinity below -1°, finite at -1°
+Extinction: k = 0.2 mag per airmass (V) times the airmass
+  PASS  90° and 0° give 0.1999 and 7.5839 mag to 1e-3 (0.1999, 7.5839)
+  PASS  another k scales it; Infinity below -1°
+The Earth the numbers turn with is the drawn one
+  PASS  topocentric's azimuth, altitude and range are orientation.js earthFixedAxes's to the bit, 1969 to 2130
+Topocentric azimuth and apparent altitude from Brisbane, 10 Nov 2026 11:00 UTC, against astronomy-engine's Horizon (normal refraction)
+  PASS  sun: az 223.928°, alt -31.705° (true -32.125°); off by 1.1" in azimuth and 2.0" in altitude (within 0.02°)
+  PASS  moon: az 227.175°, alt -18.727° (true -19.241°); off by 1.6" in azimuth and 2.0" in altitude (within 0.005°)
+  PASS  mercury: az 216.503°, alt -42.401° (true -42.745°); off by 20.4" in azimuth and 24.5" in altitude (within 0.02°)
+  PASS  venus: az 199.449°, alt -48.989° (true -49.284°); off by 3.3" in azimuth and 6.5" in altitude (within 0.02°)
+  PASS  mars: az 98.586°, alt -49.516° (true -49.808°); off by 13.5" in azimuth and 9.9" in altitude (within 0.02°)
+  PASS  jupiter: az 102.139°, alt -50.260° (true -50.546°); off by 11.0" in azimuth and 9.4" in altitude (within 0.02°)
+  PASS  saturn: az 2.997°, alt 61.485° (true 61.476°); off by 37.1" in azimuth and 4.6" in altitude (within 0.02°)
+  PASS  uranus: az 53.478°, alt 18.393° (true 18.343°); off by 8.9" in azimuth and 2.5" in altitude (within 0.02°)
+  PASS  neptune: az 348.333°, alt 62.594° (true 62.585°); off by 10.6" in azimuth and 11.2" in altitude (within 0.02°)
+  PASS  Sirius: az 106.663°, alt 4.450° (true 4.269°); off by 0.6" in azimuth and 0.7" in altitude (within 0.01°)
+Topocentric azimuth and apparent altitude from Greenwich, 10 Nov 2026 11:00 UTC, against astronomy-engine's Horizon (normal refraction)
+  PASS  sun: az 168.785°, alt 20.685° (true 20.641°); off by 2.0" in azimuth and 1.2" in altitude (within 0.02°)
+  PASS  moon: az 158.616°, alt 9.750° (true 9.657°); off by 2.3" in azimuth and 0.8" in altitude (within 0.005°)
+  PASS  mercury: az 180.467°, alt 26.389° (true 26.355°); off by 28.9" in azimuth and 12.3" in altitude (within 0.02°)
+  PASS  venus: az 195.499°, alt 26.044° (true 26.010°); off by 5.4" in azimuth and 4.8" in altitude (within 0.02°)
+  PASS  mars: az 262.948°, alt 25.461° (true 25.426°); off by 13.4" in azimuth and 5.1" in altitude (within 0.02°)
+  PASS  jupiter: az 260.322°, alt 25.178° (true 25.142°); off by 11.3" in azimuth and 5.7" in altitude (within 0.02°)
+  PASS  saturn: az 31.023°, alt -32.813° (true -33.225°); off by 21.7" in azimuth and 2.2" in altitude (within 0.02°)
+  PASS  uranus: az 333.406°, alt -13.131° (true -13.685°); off by 8.7" in azimuth and 2.4" in altitude (within 0.02°)
+  PASS  neptune: az 39.207°, alt -31.835° (true -32.255°); off by 8.6" in azimuth and 9.9" in altitude (within 0.02°)
+  PASS  Sirius: az 277.352°, alt -26.848° (true -27.303°); off by 0.9" in azimuth and 0.4" in altitude (within 0.01°)
+Rise, transit and set from Brisbane over 10 Nov 2026 (its local day), against astronomy-engine's SearchRiseSet and SearchHourAngle
+  PASS  sun: rise 18:51:08, 0.7 s; set 08:12:48, 2.3 s (within 60 s; semi-diameter 0.2690°)
+  PASS  sun: transit 01:31:47, 1.4 s, 79.630° high (79.633° refracted, astronomy-engine's 79.632°)
+  PASS  moon: rise 18:57:43, -0.4 s; set 09:13:32, 0.9 s (within 60 s; semi-diameter 0.2490°)
+  PASS  moon: transit 02:03:15, 0.2 s, 86.743° high (86.744° refracted, astronomy-engine's 86.744°)
+Rise, transit and set from Greenwich over 10 Nov 2026 (its local day), against astronomy-engine's SearchRiseSet and SearchHourAngle
+  PASS  sun: rise 07:09:12, 1.0 s; set 16:18:02, 1.7 s (within 60 s; semi-diameter 0.2690°)
+  PASS  sun: transit 11:43:56, 1.6 s, 21.301° high (21.344° refracted, astronomy-engine's 21.345°)
+  PASS  moon: rise 08:53:44, -1.2 s; set 16:13:48, 1.4 s (within 60 s; semi-diameter 0.2483°)
+  PASS  moon: transit 12:36:40, 0.1 s, 12.203° high (12.278° refracted, astronomy-engine's 12.278°)
+Never setting, never rising: Canopus (Dec -52.7°)
+  PASS  at 70° S: always up, no rise or set, transit 03:07:21 at 72.71° (90° - 70° + 52.7°)
+  PASS  at 60° N: always down, no rise or set, highest -22.71° (90° - 60° - 52.7°)
+Tonight from Brisbane, astronomical dusk to dawn, against the altitudes every minute
+  PASS  7 of 10 up 10° or more between 09:38:35 and 17:24:45 UTC (neptune 63.1°, saturn 61.5°, uranus 41.7°, Canopus 64.8°, Sirius 79.3°, mars 30.7°, jupiter 30.8°), in order of their highest, magnitudes carried through; rise and set within 60 s, highest within 0.02°
+
+all passed
 
 >>> node src/physics/spacecraft.test.mjs
 Spacecraft from JPL Horizons: 28 craft, 24 months, tolerance 2 km

@@ -4,7 +4,7 @@
 // (docs/frontend/chart.md#the-craft), for any body it orbits.
 
 import { bodyAxesEqj } from '@digital-orrery/physics/orientation.js';
-import { subPoint } from '@digital-orrery/physics/passes.js';
+import { subPoint } from '@digital-orrery/physics/site.js';
 import { propagate } from '@digital-orrery/physics/orbital.js';
 import { cross, dot, norm } from '@digital-orrery/physics/vec.js';
 import { D } from './projection';

@@ -10,6 +10,7 @@
 import * as THREE from 'three';
 import { SKY_DETAIL_GLSL, SkyDetail, type SkyDetailEntry } from './skyDetail';
 import { twinkleAt } from '@digital-orrery/physics/scintillation.js';
+import { AIR_GLSL, airUniforms } from './air';
 
 const vertex = /* glsl */ `
 #include <common>
@@ -31,12 +32,22 @@ uniform float raAtLeft;      // RA (rad) at the map's left edge
 uniform float raDirection;   // +1 if RA increases to the right, -1 to the left
 uniform float gain;
 uniform float level;         // 1 / exposure: a display level through the HDR output
-uniform float visibility;    // the eye's adaptation (OrreryScene.updateAdaptation)
+uniform float visibility;    // the eye's adaptation and the sky's brightness (OrreryScene.updateAdaptation)
 varying vec3 vDir;
 ${SKY_DETAIL_GLSL}
+#ifdef GROUND_AIR
+${AIR_GLSL}
+#endif
 void main() {
   #include <logdepthbuf_fragment>
+#ifdef GROUND_AIR
+  // On the ground the light seen in a direction left the sky lower down
+  // (air.ts), and the air dims it by k times the airmass there.
+  float appAlt;
+  vec3 d = normalize(toEqj * airLower(normalize(vDir), appAlt));
+#else
   vec3 d = normalize(toEqj * vDir);
+#endif
   float ra = atan(d.y, d.x);
   float dec = asin(clamp(d.z, -1.0, 1.0));
   float u = fract(raDirection * (ra - raAtLeft) / (2.0 * PI));
@@ -47,6 +58,9 @@ void main() {
   vec2 gx = useB ? dxB : dxA, gy = useB ? dyB : dyA;
   vec3 c = skyDetail(textureGrad(starMap, uv, gx, gy).rgb, uv, gx, gy);
   gl_FragColor = vec4(c * gain * level * visibility, 1.0);
+#ifdef GROUND_AIR
+  gl_FragColor.rgb *= pow(10.0, -0.4 * AIR_K * airmassAt(appAlt));
+#endif
   #include <colorspace_fragment>
 }
 `;
@@ -71,6 +85,7 @@ export function makeStars(map: THREE.Texture, toEqj: THREE.Matrix3, raAtLeftDeg:
       gain: { value: gain },
       level: { value: 1 },
       visibility: { value: 1 },
+      ...airUniforms(),
       ...sky.uniforms,
     },
   });
@@ -97,6 +112,11 @@ export function resetStars(mesh: THREE.Mesh): void {
 // so the brightest saturate and bloom a little, as in a photograph. Each
 // sprite is only as wide as its star's glow above 1/512 of white, so the
 // tens of thousands of faint stars cost few fragments.
+// On the ground (docs/frontend/ground-view.md#the-air) each star is lifted
+// toward the zenith by refraction and dimmed by k times the airmass at its
+// apparent altitude (air.ts), the numbers observer.js gives. That code is
+// compiled only on the ground (GROUND_AIR, air.ts setAir), as the Milky
+// Way's is: off it both shaders are the orbit view's own text.
 // Twinkling (docs/frontend/lighting.md#twinkling, packages/physics/src/scintillation.js):
 // only while the camera looks up through the Earth's lower atmosphere.
 // Each star's light is multiplied by a log-normal factor with mean 1,
@@ -115,6 +135,12 @@ uniform float twR0;         // Rytov variance at the zenith, at the camera's hei
 uniform float twTau;        // the eye's share of the variance at the zenith
 uniform float twDisp;       // colour paths' separation over a Fresnel zone, at the zenith
 uniform float twTime;       // s
+#ifdef GROUND_AIR
+${AIR_GLSL}
+#define STAR_AT lifted
+#else
+#define STAR_AT position
+#endif
 float twHash(float n) { return fract(sin(n) * 43758.5453123); }
 // About unit variance: three uniforms summed (variance 1/4), interpolated
 // in time with a smoothstep (which keeps about 0.7 of it).
@@ -133,10 +159,16 @@ uniform float size;         // largest sprite, device px
 varying vec3 vColour;
 varying float vSize;
 void main() {
+#ifdef GROUND_AIR
+  float appAlt;
+  vec3 lifted = airLift(position, appAlt);
+  float peak = peak0 * peakScale * pow(10.0, -0.4 * (mag + AIR_K * airmassAt(appAlt))) * visibility;
+#else
   float peak = peak0 * peakScale * pow(10.0, -0.4 * mag) * visibility;
+#endif
   vec3 tw = vec3(1.0);
   if (twOn > 0.5) {
-    float cz = dot(normalize(position), twUp);
+    float cz = dot(normalize(STAR_AT), twUp);
     if (cz > 0.0) {
       // Airmass: the plane-parallel sec z, capped near the horizon's 38.
       float sec = min(1.0 / max(cz, 1e-3), 38.0), tz = sqrt(max(sec * sec - 1.0, 0.0));
@@ -153,7 +185,7 @@ void main() {
   }
   float brightest = peak * max(tw.r, max(tw.g, tw.b));
   if (brightest * 512.0 < 1.0) { gl_Position = vec4(2.0, 2.0, 2.0, 1.0); return; }   // too faint to show
-  gl_Position = projectionMatrix * viewMatrix * vec4(position, 1.0);
+  gl_Position = projectionMatrix * viewMatrix * vec4(STAR_AT, 1.0);
   vColour = tint * tw * (peak * level);
   float r = sigma * sqrt(2.0 * log(brightest * 512.0));
   vSize = min(size, 2.0 * ceil(r) + 1.0);
@@ -244,6 +276,7 @@ export function makeStarPoints(data: Int16Array, eqjToRender: THREE.Matrix3, dpr
       twTau: { value: 0 },
       twDisp: { value: 0 },
       twTime: { value: 0 },
+      ...airUniforms(),
     },
   });
   const pts = new THREE.Points(geom, mat);

@@ -27,7 +27,9 @@
 // and label in an HTML overlay.
 
 import * as THREE from 'three';
+import { applyMetreDepth } from './depth';
 import { eqjToEcl, eclToEqj, ttSeconds } from '@digital-orrery/physics/ephemeris.js';
+import { skyOf, starGeo } from './groundAim';
 import { bodyAxesEqj } from '@digital-orrery/physics/orientation.js';
 import { MOONS_OF } from '@digital-orrery/physics/moons.js';
 import { wantMoonTables } from '@digital-orrery/physics/moonTables.js';
@@ -65,12 +67,20 @@ import { RenderScale } from './renderScale';
 import { baryState, bodyState, ssbForLines, systemStates, SYSTEMS, type BodyState, type Frame } from './bodyState';
 import { OrbitLines } from './orbitLines';
 import { Lighting } from './lighting';
-import { attachPointer, wheelZoom } from './controls';
+import { attachPointer, TURN_PER_PX, wheelZoom } from './controls';
+import { DAY_MAG, GroundView } from './groundView';
+import { airLift, setAir } from './air';
+import { extinctionMag } from '@digital-orrery/physics/observer.js';
+import { Body as AeBody, Illumination } from 'astronomy-engine';
+import type { Place } from '../app/place';
 import { BodyLabels } from './labels';
 import { UNIT_KM, toRender } from './units';
 import { pxPerRad, ViewSize } from './view';
 import { add, clampUnit, cross, dot, norm, sub } from '@digital-orrery/physics/vec.js';
 import { AU_KM, SUN_RADIUS_KM } from '@digital-orrery/physics/constants.js';
+
+// The depth buffer counts in metres (depth.ts), before any material compiles.
+applyMetreDepth();
 
 // The bodies' states and the frame, which the app takes from here (bodyState.ts).
 export { baryState, bodyState, type BodyState, type Frame } from './bodyState';
@@ -82,6 +92,13 @@ const SITE_DIST_KM = 140, SITE_EL = 0.35, SITE_EL_MIN = 0.02;
 // The near plane (render units): a tenth of the camera's distance from its
 // pivot, from 1 m to 1 km (fitNear).
 const NEAR_SHARE = 0.1, NEAR_MIN = 1e-6, NEAR_MAX = 1e-3;
+// The orbit camera's field of view, deg.
+const ORBIT_FOV = 45;
+// The ground view (groundView.ts, docs/frontend/camera.md#on-the-ground):
+// flown down to this far over the place (km), then faded into, each half
+// of the fade this long (s); its near plane, 5 cm (render units), which
+// the depth in metres resolves (depth.ts); its anchor's id.
+const GROUND_ARRIVE_KM = 1, GROUND_FADE_S = 0.3, GROUND_NEAR = 5e-8, GROUND_ID = 'ground';
 // The page's query, read once: ?tone, ?exposure, ?scale=fixed and ?debug.
 const QUERY = new URLSearchParams(location.search);
 
@@ -108,6 +125,12 @@ const EXPOSURE_GAIN = Math.max(1e-3, Number(QUERY.get('exposure')) || 1);
 const AIRLESS: ReadonlySet<BodyKey> = new Set<BodyKey>(['mercury', 'moon', 'pluto',
   ...BODIES.filter((b) => isPlanetMoon(b.key) && b.key !== 'titan').map((b) => b.key)]);
 type Vec3 = [number, number, number];
+// The planets whose magnitudes decide which show by day on the ground
+// (astronomy-engine's Illumination).
+const PLANET_BODY: Partial<Record<BodyKey, AeBody>> = {
+  mercury: AeBody.Mercury, venus: AeBody.Venus, mars: AeBody.Mars, jupiter: AeBody.Jupiter,
+  saturn: AeBody.Saturn, uranus: AeBody.Uranus, neptune: AeBody.Neptune, pluto: AeBody.Pluto,
+};
 
 // The unit vector a fraction t of the way from unit a to unit b, on the
 // great circle between them.
@@ -210,6 +233,20 @@ export class OrreryScene {
   private post: HdrPipeline;
   private sunVisible = 1;
   private adapt = 1;              // the eye's adaptation: 1 dark-adapted
+  // On the ground, the share of the stars' light the sky's own leaves
+  // (groundView.ts setSun); 1 elsewhere.
+  private skyLeft = 1;
+  // On the ground this frame: the local up (render axes), the Sun where
+  // it truly is (its mesh is drawn lifted), the Moon's lift (render
+  // units), and what the day hides (updateDaySky).
+  private zenith = new THREE.Vector3();
+  private sunTrue = new THREE.Vector3();
+  private moonLift = new THREE.Vector3();
+  private dayHidden = new Set<FocusKey>();
+  private planetMags = new Map<BodyKey, number>();
+  private planetMagsAt = NaN;
+  // Whether a drawn direction is under the ground view's horizon.
+  private belowGround = (p: THREE.Vector3): boolean => this.ground?.belowHorizon(p) ?? false;
   private buffer = new THREE.Vector2();
   private scale: RenderScale;
   private states = {} as Record<FocusKey, BodyState>;
@@ -356,6 +393,44 @@ export class OrreryScene {
   private viewUp = new THREE.Vector3(0, 1, 0);
   guides!: GuideLayer;           // spin axes, gravity fields, SOI and Hill spheres, Lagrange points, pulls
   magnetic!: MagneticLayer;      // magnetic field lines and auroras
+  // The layers drawn from orbit but not from the ground: the orbit lines
+  // and their trails, the guides, the magnetic fields, the small bodies and
+  // irregular moons, and the craft's and the journey's lines. They sit in a
+  // scene and an overlay of their own, hidden as one on the ground, so each
+  // layer's own switch is left as the user set it.
+  private orbitOnly = new THREE.Scene();
+  private orbitOverlay: HTMLDivElement;
+
+  // The ground view (groundView.ts, standAt): made at the first stand.
+  //   descend: flying down to a kilometre over the place;
+  //   in: fading to black there, to the ground view;
+  //   on: standing on the Earth;
+  //   out: fading to black, back to the orbit camera.
+  private groundView: GroundView | null = null;
+  // The body last chosen on the ground, labelled as the focus until it is left.
+  private groundFocus: FocusKey | null = null;
+  // What was last chosen on the ground (aimGroundAt), and apart from it a
+  // star chosen there (aimStar), whose plate lies over the last choice's
+  // without replacing it: a click on empty sky lets the star go, and the
+  // readouts and FLY THERE are the last choice's again.
+  private groundGoal: { geo: () => Vec3 | null; fly: (() => void) | null } | null = null;
+  private groundStar: Vec3 | null = null;
+  private groundPhase: 'off' | 'descend' | 'in' | 'on' | 'out' = 'off';
+  private groundGrid = false;
+  private fade = 0;
+  private fadeGoal = 0;
+  private fadeEl: HTMLDivElement;
+  // Ground mode on (true, as it is drawn) or off; called again when the place changes.
+  onGround: (on: boolean) => void = () => {};
+  private get groundOn(): boolean { return this.groundPhase === 'on' || this.groundPhase === 'out'; }
+  // The camera standing on the Earth, while it does; else null.
+  get ground(): GroundView | null { return this.groundOn ? this.groundView : null; }
+  // The place on the Earth the rig flies to and waits over: the ground
+  // view's eye, carried round by the Earth (heliocentric ecliptic km).
+  private groundAnchor: Anchor = {
+    id: GROUND_ID, minDist: 1e-3,
+    pos: () => (this.groundView ? this.earthFixedKm(this.groundView.eyeSite.r, this.clock.snapshot.timeMs) : null),
+  };
 
   private bodyAnchor(key: FocusKey): Anchor {
     // A barycentre is a point: the camera may close to a kilometre.
@@ -383,6 +458,7 @@ export class OrreryScene {
     if (pdes.startsWith('site:')) { this.focusOnSite(pdes.slice(5)); return; }
     const irr = pdes.startsWith('irr:') ? pdes.slice(4) : null;
     if (irr ? !this.irregulars.has(irr) : !this.smallBodies.body(pdes)) return;
+    if (this.groundPhase === 'on') { this.aimGroundAt(() => this.geoOf(this.smallAnchor(pdes).pos()), () => this.focusOnSmall(pdes), () => this.onSmallPick(pdes)); return; }
     if (this.rig.flying && this.rig.destination.id === `small:${pdes}`) return;
     this.setFocusTarget({ kind: 'small', id: pdes });
     this.smallBodies.setFocus(irr ? null : pdes);
@@ -428,6 +504,7 @@ export class OrreryScene {
     const site = SITE_BY_KEY[key];
     if (!site) return;
     const id = `site:${key}`;
+    if (this.groundPhase === 'on') { this.aimGroundAt(() => this.geoOf(this.smallAnchor(id).pos()), () => this.focusOnSite(key), () => this.onSmallPick(id)); return; }
     if (this.rig.flying && this.rig.destination.id === `small:${id}`) return;
     const sb = this.siteSmallBody(key);
     if (sb && !this.smallBodies.body(sb)) return;
@@ -471,6 +548,7 @@ export class OrreryScene {
   // Fly to a named satellite: 200 km out, or the distance last zoomed to.
   focusOnSatellite(id: number): void {
     if (!this.satellites.sat(id)) return;
+    if (this.groundPhase === 'on') { this.aimGroundAt(() => this.geoOf(this.satellites.positionKm(id, this.clock.snapshot.timeMs, this.states.earth.r)), () => this.focusOnSatellite(id), () => this.onSatPick(id)); return; }
     if (this.rig.flying && this.rig.destination.id === `sat:${id}`) return;
     this.setFocusTarget({ kind: 'sat', id });
     this.satellites.setFocus(id);
@@ -483,6 +561,17 @@ export class OrreryScene {
   focusOnSatCloud(key: string): void {
     const c = this.satellites.cloudView(key);
     if (!c) return;
+    // On the ground the view stays: a cloud has no place of its own to turn
+    // to (no altitude, so no "below the horizon"), and FLY THERE flies to it.
+    if (this.groundPhase === 'on') {
+      this.setFocusTarget(null);
+      this.groundFocus = null;
+      this.groundGoal = { geo: () => null, fly: () => this.focusOnSatCloud(key) };
+      this.letStarGo();
+      this.satellites.setCloud(key);
+      this.onSatCloudPick(key);
+      return;
+    }
     this.setFocusTarget(null);
     this.focus = 'earth';
     this.loadSurfaces('earth');
@@ -522,6 +611,7 @@ export class OrreryScene {
       void this.spacecraft.placed(key, now).then(() => { if (ticket === this.probeTicket) this.focusOnProbe(key, true); });
       return;
     }
+    if (this.groundPhase === 'on') { this.aimGroundAt(() => this.geoOf(this.spacecraft.positionKm(key, now())), () => this.focusOnProbe(key), () => this.onProbePick(key)); return; }
     // Arriving from elsewhere at a sunlit craft, the camera turns to its
     // Sun side, a little off the line (as viewFromSun's), so the arrays face
     // it lit. Not in a body's shadow (the Sun's side is the planet then),
@@ -576,7 +666,7 @@ export class OrreryScene {
     this.renderer.domElement.setAttribute('aria-label', 'The 3D sky: the Sun, planets, moons and craft at their true places for the clock\'s time. The rail lists them, and the plate reads out the one in view.');
     container.appendChild(this.renderer.domElement);
 
-    this.camera = new THREE.PerspectiveCamera(45, 1, NEAR_MAX, 1e10);
+    this.camera = new THREE.PerspectiveCamera(ORBIT_FOV, 1, NEAR_MAX, 1e10);
     this.camera.position.set(0, 0, 0);
     this.rig = new CameraRig(this.bodyAnchor('sun'));
     this.rig.onArrive = () => this.onFlight(false);
@@ -620,7 +710,8 @@ export class OrreryScene {
     // The light the Earth's air bends into its shadow (lunar eclipses).
     setUmbraTable(this.materials.values(), umbraTable(EARTH_ATMOSPHERE, BODY_BY_KEY.earth.radiusKm), BODY_BY_KEY.earth.radiusKm);
 
-    this.orbitLines = new OrbitLines(this.scene);
+    this.scene.add(this.orbitOnly);
+    this.orbitLines = new OrbitLines(this.orbitOnly);
     this.uploader = new TextureUploader(this.renderer);
     this.surfaces = new SurfaceLoader(this.uploader);
     this.dailyEarth.uploader = this.uploader;
@@ -702,24 +793,28 @@ export class OrreryScene {
       }
     });
 
-    this.craftLayer = new CraftLayer(this.scene, this.overlay, (id) => this.onCraftPick(id));
+    // The orbit-only layers' labels, laid out as if in the overlay itself.
+    this.orbitOverlay = document.createElement('div');
+    this.orbitOverlay.style.display = 'contents';
+    overlay.appendChild(this.orbitOverlay);
+    this.craftLayer = new CraftLayer(this.orbitOnly, this.orbitOverlay, (id) => this.onCraftPick(id));
     this.craftLayer.shade = (r) => this.sunlightAt(r);
-    this.journeyLayer = new JourneyLayer(this.scene, this.overlay, () => this.journeyHandlers);
-    this.smallBodies = new SmallBodyLayer(this.scene, this.overlay, this.view, import.meta.env.BASE_URL);
+    this.journeyLayer = new JourneyLayer(this.orbitOnly, this.orbitOverlay, () => this.journeyHandlers);
+    this.smallBodies = new SmallBodyLayer(this.orbitOnly, this.orbitOverlay, this.view, import.meta.env.BASE_URL);
     // The Sun's pole, and its body-fixed (Carrington) axes as a render ->
     // body rotation for its field lines (each layer copies them).
     const sunAxes = [new THREE.Vector3(), new THREE.Vector3(), new THREE.Vector3()], sunToBody = new THREE.Matrix3();
-    this.guides = new GuideLayer(this.scene, this.overlay, toRender, (date) => this.lighting.bodyAxesRender('sun', date, sunAxes)[2]);
-    this.magnetic = new MagneticLayer(this.scene, this.overlay, import.meta.env.BASE_URL, (date) => {
+    this.guides = new GuideLayer(this.orbitOnly, this.orbitOverlay, toRender, (date) => this.lighting.bodyAxesRender('sun', date, sunAxes)[2]);
+    this.magnetic = new MagneticLayer(this.orbitOnly, this.orbitOverlay, import.meta.env.BASE_URL, (date) => {
       const [X, Y, Z] = this.lighting.bodyAxesRender('sun', date, sunAxes);
       return sunToBody.set(X.x, X.y, X.z, Y.x, Y.y, Y.z, Z.x, Z.y, Z.z);
     });
     this.smallBodies.onPick = (pdes) => this.focusOnSmall(pdes);
-    this.irregulars = new IrregularMoonLayer(this.scene, this.overlay, this.view);
+    this.irregulars = new IrregularMoonLayer(this.orbitOnly, this.orbitOverlay, this.view);
     const eqjToRender = renderToEqj().transpose();
     this.sky = new SkyLayer(this.scene, this.overlay, import.meta.env.BASE_URL, (d) => this.behindDisc(d));
     this.sky.eqjToRender = (v) => v.applyMatrix3(eqjToRender).normalize();
-    this.sky.onPick = (i) => this.onStarPick(i);
+    this.sky.onPick = (i) => this.pickStar(i);
     this.irregulars.onPick = (key) => this.focusOnSmall(`irr:${key}`);
     this.sites = new LandingSiteLayer(this.overlay);
     this.sites.onPick = (key) => this.focusOnSite(key);
@@ -735,6 +830,12 @@ export class OrreryScene {
     // browser restores it.
     this.renderer.domElement.addEventListener('webglcontextlost', (e) => { if (this.disposed) return; e.preventDefault(); this.onContextLost(true); });
     this.renderer.domElement.addEventListener('webglcontextrestored', () => { this.reloadMaps(); this.onContextLost(false); });
+    // Black over the sky and its labels, between the flight down and the
+    // ground view (stepGround).
+    this.fadeEl = document.createElement('div');
+    this.fadeEl.className = 'scene-fade';
+    this.fadeEl.hidden = true;
+    overlay.appendChild(this.fadeEl);
     this.attachControls();
     // ?debug exposes the scene as window.orrery, for the frame-time harness
     // (docs/performance.md#measuring) and for poking at it from the console.
@@ -765,6 +866,7 @@ export class OrreryScene {
 
   // Follow a craft: fly to it, or (immediate) start there.
   focusOnCraft(id: number, immediate = false): void {
+    if (this.groundPhase === 'on' && !immediate) { this.aimGroundAt(() => this.geoOf(this.craftAnchor(id).pos()), () => this.focusOnCraft(id), () => {}); return; }
     this.setFocusTarget({ kind: 'craft', id });
     const d = this.craftDist ?? 2.0e4;
     if (immediate) this.rig.jumpTo(this.craftAnchor(id), d);
@@ -776,6 +878,29 @@ export class OrreryScene {
   // default distance; choosing the body a flight is already heading for
   // changes nothing.
   focusOn(key: FocusKey): void {
+    // On the ground a choice turns the view to the body (the Earth, under
+    // the feet, leaves instead); "Fly there" (flyThere) is the way off.
+    if (this.groundPhase === 'on') {
+      if (key === 'earth') this.leaveGround();
+      else this.aimGroundAt(() => this.geoOf(this.states[key]?.r ?? (key === 'sun' ? [0, 0, 0] : null)), () => this.flyToBody(key),
+        () => { this.groundFocus = key; this.onFocusChange(key); });
+      return;
+    }
+    this.flyToBody(key);
+  }
+
+  // Leave the ground, if on it, and fly to what was last chosen on it, by
+  // that kind's own flight. Without a flight (a star), only leave.
+  flyThere(): void {
+    const fly = this.groundStar ? null : this.groundGoal?.fly;
+    this.leaveGround();
+    fly?.();
+  }
+  // Whether what was last chosen on the ground can be flown to: not while
+  // a star's plate lies over it.
+  get groundCanFly(): boolean { return !this.groundStar && !!this.groundGoal?.fly; }
+
+  private flyToBody(key: FocusKey): void {
     if (this.rig.flying && this.rig.destination.id === `body:${key}`) return;
     const reframe = key === this.focus && this.target === null;
     this.setFocusTarget(null);
@@ -806,6 +931,206 @@ export class OrreryScene {
     this.onFocusChange('sun');
   }
 
+  // Stand on the Earth at a place (docs/frontend/camera.md#on-the-ground):
+  // a flight down to a kilometre over it, as every move in the app is, then
+  // a fade into the ground view, which keeps clear of the atmosphere
+  // shell's fog near the ground. Before the first frame (a ?ground= link)
+  // the flight is a cut and the view starts black. Already on the ground,
+  // the view moves to the new place.
+  standAt(p: Place): void {
+    const g = (this.groundView ??= this.makeGround());
+    g.setPlace(p);
+    this.groundFocus = null;
+    this.groundGoal = null;
+    this.groundStar = null;
+    if (this.groundOn) {
+      this.groundPhase = 'on';
+      this.fadeGoal = 0;
+      this.onGround(true);
+      return;
+    }
+    // Toward the equator, where the Sun, the Moon and the planets go, a little up.
+    g.look = { azDeg: p.lat < 0 ? 0 : 180, altDeg: 10, fovDeg: 60 };
+    this.setFocusTarget(null);
+    this.focus = 'earth';
+    this.loadSurfaces('earth');
+    this.onFocusChange('earth');
+    // Before the first frame the view starts black, the black shown now:
+    // stepGround shows it only as the fade moves, so one frame would flash.
+    if (!this.states.earth) {
+      this.fade = this.fadeGoal = 1;
+      this.fadeEl.style.opacity = '1';
+      this.fadeEl.hidden = false;
+    } else this.fadeGoal = 0;
+    const up = this.earthFixedDir(g.eyeSite.U, this.clock.snapshot.timeMs);
+    this.rig.flyTo(this.groundAnchor, GROUND_ARRIVE_KM, { az: Math.atan2(up[1], up[0]), el: Math.asin(clampUnit(up[2])) });
+    this.onFlight(this.rig.flying);
+    this.groundPhase = 'descend';
+  }
+
+  // A place in the scene's frame (heliocentric ecliptic km) as the Earth's
+  // centre sees it, or null before there is one.
+  private geoOf(r: readonly number[] | null | undefined): Vec3 | null {
+    const e = this.states.earth?.r;
+    return r && e ? sub(r as Vec3, e) : null;
+  }
+
+  // Where what was last chosen on the ground is in its sky now (the star
+  // chosen over it while there is one): azimuth, true altitude and
+  // apparent altitude (geometric + refraction), deg. Null off the ground.
+  groundTargetSky(): { azDeg: number; trueAltDeg: number; apparentAltDeg: number } | null {
+    const g = this.ground, geo = this.groundStar ?? this.groundGoal?.geo();
+    return g && geo ? skyOf(g.eyeSite, this.clock.snapshot.timeMs, geo) : null;
+  }
+
+  // The one way a choice on the ground is taken, whatever its kind but a
+  // star's (aimStar): the view turns to the target's apparent azimuth and
+  // altitude, the plate opens (pick) and says when it is below the
+  // horizon, and fly is how "Fly there" gets to it. A star's plate open
+  // over the last choice is closed. geo: its place as the Earth's centre
+  // sees it, now.
+  private aimGroundAt(geo: () => Vec3 | null, fly: (() => void) | null, pick: () => void): void {
+    const g = this.groundView!, p = geo();
+    if (!p) return;
+    this.setFocusTarget(null);
+    this.groundFocus = null;
+    this.groundGoal = { geo, fly };
+    this.letStarGo();
+    const sky = skyOf(g.eyeSite, this.clock.snapshot.timeMs, p);
+    g.aimAt(sky.azDeg, sky.apparentAltDeg);
+    pick();
+  }
+
+  // A click on the sky: a star (its index in the point layer), or null for
+  // empty sky, which on the ground lets a chosen star go.
+  private pickStar(index: number | null): void {
+    if (this.groundPhase === 'on') {
+      if (index !== null) this.aimStar(index, false);
+      else this.groundStar = null;
+    }
+    this.onStarPick(index);
+  }
+
+  // A star chosen on the ground, by its direction: its plate lies over the
+  // last choice's, which is kept. The view turns to it (turn), or stays
+  // where it is (a click on it). A star has no flight.
+  private aimStar(index: number, turn: boolean): void {
+    const d = this.sky.dir(index, new THREE.Vector3()), geo = starGeo([d.x, -d.z, d.y]);
+    this.groundStar = geo;
+    if (turn) { const g = this.groundView!, sky = skyOf(g.eyeSite, this.clock.snapshot.timeMs, geo); g.aimAt(sky.azDeg, sky.apparentAltDeg); }
+  }
+  // A choice on the ground while a star is chosen: the star's plate closes.
+  private letStarGo(): void {
+    if (!this.groundStar) return;
+    this.groundStar = null;
+    this.onStarPick(null);
+  }
+
+  // Leave the ground (Escape): a fade, then a flight from a kilometre over
+  // the place out to the Earth's framing. On the way down, the flight stops
+  // where it is, as Escape stops any.
+  leaveGround(): void {
+    if (this.groundPhase === 'on') { this.groundPhase = 'out'; this.fadeGoal = 1; }
+    else if (this.groundPhase === 'descend') { this.groundPhase = 'off'; this.fadeGoal = 0; this.rig.interrupt(); }
+    else if (this.groundPhase === 'in') { this.groundPhase = 'off'; this.fadeGoal = 0; this.flyOut(); }
+  }
+
+  // The ground view's altitude-azimuth grid (the rail's Sky switch).
+  setGroundGrid(on: boolean): void {
+    this.groundGrid = on;
+    this.groundView?.setGrid(on);
+  }
+
+  private makeGround(): GroundView {
+    const g = new GroundView(this.scene, this.overlay);
+    g.setGrid(this.groundGrid);
+    return g;
+  }
+
+  private flyOut(): void {
+    this.rig.flyTo(this.bodyAnchor('earth'), this.arrivalDist('earth', false));
+    this.onFlight(this.rig.flying);
+  }
+
+  // Each frame, after the rig: the flight down arriving (or stopped, or
+  // turned elsewhere), the fade (a cut with reduced motion), and the switch
+  // at black. On the ground, a flight or a jump chosen elsewhere (the rail,
+  // FIND, HOME) leaves it the same way, and goes on from over the place.
+  private stepGround(dt: number): void {
+    const rig = this.rig, there = rig.destination.id === GROUND_ID;
+    if (this.groundPhase === 'descend') {
+      if (!there || (!rig.flying && rig.dist >= 2 * GROUND_ARRIVE_KM)) { this.groundPhase = 'off'; this.fadeGoal = 0; }   // turned elsewhere, or stopped on the way (Escape, a drag)
+      else if (!rig.flying) { this.groundPhase = 'in'; this.fadeGoal = 1; }
+    } else if (this.groundPhase === 'in' && !there) { this.groundPhase = 'off'; this.fadeGoal = 0; }
+    else if (this.groundPhase === 'on' && !there) { this.groundPhase = 'out'; this.fadeGoal = 1; }
+    if (this.fade !== this.fadeGoal) {
+      const step = this.reduceMotion.matches ? 1 : dt / GROUND_FADE_S;
+      this.fade = this.fade < this.fadeGoal ? Math.min(this.fadeGoal, this.fade + step) : Math.max(this.fadeGoal, this.fade - step);
+      this.fadeEl.style.opacity = String(this.fade);
+      this.fadeEl.hidden = this.fade === 0;
+    }
+    if (this.fade === 1 && this.groundPhase === 'in') this.groundSwitch(true);
+    else if (this.fade === 1 && this.groundPhase === 'out') this.groundSwitch(false);
+  }
+
+  // Into or out of ground mode, at black. In it, the orbit-only layers,
+  // the Earth's mesh (its clouds and night lights with it) and its
+  // atmosphere shell are hidden, each layer's switch kept; the sky, the
+  // Sun, the Moon, the planets and the satellites stay. Out of it, with no
+  // flight chosen meanwhile, the camera flies out to the Earth's framing.
+  private groundSwitch(on: boolean): void {
+    this.groundPhase = on ? 'on' : 'off';
+    this.fadeGoal = 0;
+    this.orbitOnly.visible = !on;
+    this.orbitOverlay.style.display = on ? 'none' : 'contents';
+    this.meshes.get('earth')!.visible = !on;
+    this.atmospheres.get('earth')!.visible = !on;
+    this.groundView!.setVisible(on);
+    if (!on) {
+      this.setFov(ORBIT_FOV);
+      this.groundFocus = null;
+      this.groundGoal = null;
+      this.groundStar = null;
+      if (this.rig.destination.id === GROUND_ID) { this.flyOut(); this.onFocusChange('earth'); }   // framing the Earth, whatever was chosen on the ground
+    }
+    this.onGround(on);
+  }
+
+  // The Earth's body-fixed axes in the ecliptic at a time, worked out once
+  // a frame: the frame the Earth's mesh turns with (lighting.ts orient).
+  private earthAxesAt = NaN;
+  private earthAxes: Vec3[] = [];
+  private earthAxesEcl(tMs: number): Vec3[] {
+    if (tMs !== this.earthAxesAt) {
+      this.earthAxes = (bodyAxesEqj('earth', new Date(tMs)) as Vec3[]).map((a) => eqjToEcl(a) as Vec3);
+      this.earthAxesAt = tMs;
+    }
+    return this.earthAxes;
+  }
+  // An Earth-fixed direction (ITRF) in the ecliptic, and an Earth-fixed
+  // point (ITRF km) in the scene's frame (heliocentric ecliptic km), null
+  // before the first frame.
+  private earthFixedDir(d: readonly number[], tMs: number): Vec3 {
+    const [X, Y, Z] = this.earthAxesEcl(tMs);
+    return [0, 1, 2].map((i) => d[0] * X[i] + d[1] * Y[i] + d[2] * Z[i]) as Vec3;
+  }
+  private earthFixedKm(r: readonly number[], tMs: number): Vec3 | null {
+    const e = this.states.earth?.r;
+    return e ? add(e, this.earthFixedDir(r, tMs)) : null;
+  }
+
+  // A drag on the ground, CSS px: the sky follows the pointer.
+  private groundDrag(dx: number, dy: number): void {
+    const degPerPx = 180 / Math.PI / this.pxScale;
+    this.groundView!.turn(-dx * degPerPx, dy * degPerPx);
+  }
+
+  private setFov(deg: number): void {
+    if (this.camera.fov === deg) return;
+    this.camera.fov = deg;
+    this.camera.updateProjectionMatrix();
+  }
+
   // What a refresh needs to come back here (App.tsx keeps it, remember.js):
   // the body, what the camera is on if not the body (an irregular moon, a
   // landing site, a named small body), and the camera about it. About a
@@ -814,6 +1139,7 @@ export class OrreryScene {
   // the Earth for a satellite.
   viewState(): { focus: FocusKey; on: string | null; cam: { az: number; el: number; dist: number; pan: Vec3 } | null } {
     if (this.restoreOn) return { focus: this.focus, on: this.restoreOn.on, cam: this.restoreOn.cam };   // still waiting to go back to it
+    if (this.groundPhase !== 'off') return { focus: 'earth', on: null, cam: null };   // the ground: a refresh frames the Earth
     const { az, el, goalDistance: dist, pan } = this.rig;
     const off = this.focusCraftId !== null || this.focusSat !== null || this.focusProbe !== null;
     const to = this.rig.destination.id;
@@ -873,6 +1199,7 @@ export class OrreryScene {
   // Whether a body's disc covers a direction seen from the camera (render
   // axes): a star or a constellation's name behind a planet cannot be picked.
   private behindDisc(d: THREE.Vector3): boolean {
+    if (this.ground?.belowHorizon(d)) return true;      // under the ground view's horizon
     for (const m of this.meshes.values()) {
       if (!m.visible) continue;
       const c = m.position, along = c.x * d.x + c.y * d.y + c.z * d.z;
@@ -887,12 +1214,14 @@ export class OrreryScene {
   // above the centre, clear of the body the camera is on (turnTo). Not on a
   // landing site, whose view is turned in the site's frame.
   turnToStar(index: number): void {
+    if (this.groundPhase === 'on') { this.aimStar(index, true); return; }
     if (this.siteFrom || this.drawnSiteKey()) return;
     const d = this.sky.dir(index, new THREE.Vector3());
     this.turnTo(d);
   }
   // Turn the view to a direction in render axes, offset as turnToStar's.
   turnTo(dRender: THREE.Vector3): void {
+    if (this.ground) { this.ground.lookToward(dRender); return; }   // on the ground: straight at it
     const s: Vec3 = [dRender.x, -dRender.z, dRender.y];          // render to ecliptic axes
     // Tilt the view direction away from the star, towards the ecliptic's
     // south, so the star sits above the centre: by a sixth of the field of
@@ -916,9 +1245,10 @@ export class OrreryScene {
 
   private attachControls(): void {
     this.overlay.addEventListener('click', this.onOverlayClick);
+    // On the ground any drag turns the view, the sky following the pointer.
     attachPointer(this.renderer.domElement, {
-      turn: (dAz, dEl) => this.rig.rotate(dAz, dEl),
-      pan: (dx, dy) => this.panPixels(dx, dy),
+      turn: (dAz, dEl) => (this.ground ? this.groundDrag(-dAz / TURN_PER_PX, dEl / TURN_PER_PX) : this.rig.rotate(dAz, dEl)),
+      pan: (dx, dy) => (this.ground ? this.groundDrag(dx, dy) : this.panPixels(dx, dy)),
       zoom: (factor) => this.zoomBy(factor),
       click: (x, y, touch) => this.pickAt(x, y, touch),
       hover: (at) => this.sky.hover(at),
@@ -930,10 +1260,11 @@ export class OrreryScene {
 
   // A click on the sky (client px): a journey's burn node under it (or the
   // journey's selection cleared), else an orbit line, else a star or none.
+  // On the ground, where neither is drawn, a star or none.
   private pickAt(clientX: number, clientY: number, touch: boolean): void {
-    if (this.journeyLayer.click(clientX, clientY)) return;
+    if (!this.ground && this.journeyLayer.click(clientX, clientY)) return;
     const box = this.renderer.domElement.getBoundingClientRect();
-    const key = this.orbitLines.pick(clientX - box.left, clientY - box.top, box.width, box.height, this.camera);
+    const key = this.ground ? null : this.orbitLines.pick(clientX - box.left, clientY - box.top, box.width, box.height, this.camera);
     if (key) this.onOrbitPick(key);
     else this.sky.onPick(this.sky.pickAt(clientX - box.left, clientY - box.top, this.camera, box.width, box.height, touch));
   }
@@ -959,7 +1290,11 @@ export class OrreryScene {
   // A step of the view from a key or the view plate's pad, so turning and
   // zooming need no drag, wheel or pinch (WCAG 2.1.1, 2.5.1, 2.5.7):
   // turn by radians (as a drag would), or zoom by a factor (as the wheel).
-  turn(dAz: number, dEl: number): void { this.rig.rotate(dAz, dEl); }
+  // On the ground, LEFT and UP turn the view left and up.
+  turn(dAz: number, dEl: number): void {
+    if (this.ground) this.ground.turn((-dAz * 180) / Math.PI, (-dEl * 180) / Math.PI);
+    else this.rig.rotate(dAz, dEl);
+  }
   zoomStep(factor: number): void { this.zoomBy(factor); }
 
   // Back onto the focus after a pan (a double-click, C, or the view plate's key).
@@ -994,6 +1329,7 @@ export class OrreryScene {
   // Zoom by a factor (the wheel, a pinch), within the target's limits, and
   // remember the distance for the next body (arrivalDist).
   private zoomBy(factor: number): void {
+    if (this.ground) { this.ground.zoom(factor); return; }   // the field of view
     this.rig.zoom(factor, this.minZoom(), 2.0e10);
     this.rememberZoom(this.rig.goalDistance);
   }
@@ -1054,7 +1390,9 @@ export class OrreryScene {
   // does not depend on the near plane, so moving it costs no depth
   // precision anywhere: it only decides what is clipped.
   private fitNear(distKm: number): void {
-    const near = Math.min(NEAR_MAX, Math.max(NEAR_MIN, (NEAR_SHARE * distKm) / UNIT_KM));
+    this.setNear(Math.min(NEAR_MAX, Math.max(NEAR_MIN, (NEAR_SHARE * distKm) / UNIT_KM)));
+  }
+  private setNear(near: number): void {
     if (near === this.camera.near) return;
     this.camera.near = near;
     this.camera.updateProjectionMatrix();
@@ -1111,7 +1449,7 @@ export class OrreryScene {
     const crafts = this.craftSource();
     this.lastCrafts = crafts;
     this.updateStates(tMs, date);
-    this.orbitLines.update(tMs, now, this.focusCraftId === null && !isBary(this.focus) ? this.focus as BodyKey : null);
+    if (!this.ground) this.orbitLines.update(tMs, now, this.focusCraftId === null && !isBary(this.focus) ? this.focus as BodyKey : null);
     const pose = this.cameraPose(dtReal, tMs, date);
     const sunPos = this.positionBodies(pose.cam, tMs, date);
     this.updateLayers({
@@ -1156,8 +1494,8 @@ export class OrreryScene {
 
   // The camera now (heliocentric ecliptic km): its pivot (cameraRig.ts),
   // its offset from it (in a landing site's own frame there) and the up it
-  // eases to, kept above the ground; the near plane, and the moons' tables
-  // for the systems in view.
+  // eases to, kept above the ground, or on the ground the ground view's
+  // eye; the near plane, and the moons' tables for the systems in view.
   private cameraPose(dtReal: number, tMs: number, date: Date): { cam: Vec3; offset: Vec3; upGoal: Vec3; pivot: Vec3; dist: number } {
     // A kept view on a named small body, once the named ones have loaded
     // (restoreView); given up after 30 s, or when the user has chosen
@@ -1183,7 +1521,22 @@ export class OrreryScene {
       this.rig.update(0);
     }
     this.notifyPan();                   // a flight clears a pan
+    this.stepGround(dtReal);
     const f = this.rig.pivot;
+    const ground = this.ground;
+    if (ground) {
+      // On the ground the eye stands at the place, carried round by the
+      // Earth (groundView.ts), and updateLayers aims it. The rig waits a
+      // kilometre over the place looking down, so a flight chosen from
+      // here starts there.
+      const cam = this.earthFixedKm(ground.eyeSite.r, tMs)!;
+      const up = this.earthFixedDir(ground.eyeSite.U, tMs);
+      this.rig.az = Math.atan2(up[1], up[0]);
+      this.rig.el = Math.asin(clampUnit(up[2]));
+      this.setNear(GROUND_NEAR);
+      this.wantTables(cam, tMs);
+      return { cam, offset: [0, 0, 0], upGoal: up, pivot: f, dist: this.rig.dist };
+    }
     // About a landing site the camera turns in the site's own frame (east,
     // north, up), so it stays over the ground as the Moon turns; flying
     // there, its direction turns onto that framing as the flight goes.
@@ -1217,6 +1570,12 @@ export class OrreryScene {
     if (lifted) { cam = lifted; offset = sub(cam, f); }
     this.camDist = norm(offset);
     this.fitNear(this.camDist);
+    this.wantTables(cam, tMs);
+    return { cam, offset, upGoal, pivot: f, dist: this.rig.dist };
+  }
+
+  // The moons' tables for the focused system and those near the camera.
+  private wantTables(cam: Vec3, tMs: number): void {
     const sys = this.focusCraftId === null ? systemOf(this.focus) : null;
     for (const p of SYSTEMS) {
       const r = this.states[p].r;
@@ -1224,7 +1583,6 @@ export class OrreryScene {
         wantMoonTables(p, ttSeconds(tMs), MOON_LINE_DAYS[p]);
       }
     }
-    return { cam, offset, upGoal, pivot: f, dist: this.rig.dist };
   }
 
   // Every body, barycentre and orbit line at its render position about the
@@ -1236,26 +1594,94 @@ export class OrreryScene {
     for (const b of BARYS) toRender(sub(this.states[b.key].r, cam), this.baryPos.get(b.key)!);
     if (this.orbitLines.frame === 'ssb') toRender(sub(ssbForLines(date), cam), this.ssbLinePos);
     const sunPos = this.meshes.get('sun')!.position;
-    this.updateLighting(sunPos, cam, date);
-    this.orbitLines.place(tMs, this.meshes, this.ssbLinePos);
+    const ground = this.ground;
+    if (!ground) {
+      this.updateLighting(sunPos, cam, date);
+      this.orbitLines.place(tMs, this.meshes, this.ssbLinePos);
+      return sunPos;
+    }
+    // On the ground each body and barycentre is drawn where the air puts
+    // it (air.ts): turned toward the zenith by refraction at its true
+    // altitude, the observer's numbers. The light stays where it truly is:
+    // the bodies are lit by the Sun's true place, and the Earth (hidden,
+    // and the one body not lifted) stands for the lighting where the
+    // Moon's lift puts it, so its shadow falls on the drawn Moon as on the
+    // true one (a lunar eclipse low in the sky).
+    const up = toRender(this.earthFixedDir(ground.eyeSite.U, tMs), this.zenith).normalize();
+    this.sunTrue.copy(sunPos);
+    const moon = this.meshes.get('moon')!.position, earth = this.meshes.get('earth')!.position;
+    this.moonLift.copy(moon).negate();
+    for (const [key, m] of this.meshes) if (key !== 'earth') airLift(m.position, up, m.position);
+    for (const p of this.baryPos.values()) airLift(p, up, p);
+    this.moonLift.add(moon);
+    earth.add(this.moonLift);
+    this.updateLighting(this.sunTrue, cam, date);
+    earth.sub(this.moonLift);
     return sunPos;
+  }
+
+  // On the ground with the Sun up (its true altitude 0 or more), only the
+  // Sun, the Moon and the planets brighter than DAY_MAG after extinction
+  // at their apparent altitude show: the rest's markers and names are
+  // hidden. Planets' magnitudes are astronomy-engine's, worked out again
+  // after an hour of sim time.
+  private updateDaySky(ground: GroundView, tMs: number): void {
+    this.dayHidden.clear();
+    if (ground.sunAltDeg < 0) return;
+    if (!(Math.abs(tMs - this.planetMagsAt) < 3600e3)) {
+      const date = new Date(tMs);
+      for (const [key, body] of Object.entries(PLANET_BODY) as [BodyKey, AeBody][]) this.planetMags.set(key, Illumination(body, date).mag);
+      this.planetMagsAt = tMs;
+    }
+    for (const b of BODIES) {
+      if (b.key === 'sun' || b.key === 'moon') continue;
+      const mag = this.planetMags.get(b.key), p = this.meshes.get(b.key)!.position;
+      const alt = Math.asin(clampUnit(p.dot(this.zenith) / p.length())) * 180 / Math.PI;
+      if (mag === undefined || !(mag + extinctionMag(alt) < DAY_MAG)) this.dayHidden.add(b.key);
+    }
+    for (const b of BARYS) this.dayHidden.add(b.key);
   }
 
   // The camera turned, and every layer drawn and labelled for the frame.
   private updateLayers(f: FrameContext): void {
     const { tMs, date, now, dtReal, cam, crafts, sunPos, inv } = f;
+    // On the ground the camera takes the ground view's look and field of
+    // view, and the orbit-only layers, hidden, are not worked out.
+    const ground = this.ground;
+    if (ground) {
+      this.camera.quaternion.copy(ground.pose(this.meshes.get('earth')!).quaternion);
+      this.setFov(ground.look.fovDeg);
+    }
     this.pxScale = pxPerRad(this.camera.fov, this.viewH);
-    this.craftLayer.setView(this.pxScale);
-    const probe = this.focusProbe !== null ? this.spacecraft.modelPose(tMs) : null;
-    this.craftLayer.place(crafts, cam, UNIT_KM, { sunEcl: this.states.sun.r as Vec3, earthEcl: this.states.earth.r as Vec3 }, probe ? [probe] : []);
-    this.spacecraft.modelled = probe !== null && this.craftLayer.shownKey(probe.key);
-    const journey = this.journeySource();
-    this.journeyLayer.place(journey, this.journeyCentral, cam, UNIT_KM, f.dist);
+    if (ground) {
+      this.spacecraft.modelled = false;
+      this.camera.updateMatrixWorld();
+      // The sky's light by the Sun's true altitude, the stars it leaves,
+      // and the air in the sky's layers, the satellites and the craft.
+      this.skyLeft = ground.setSun(this.sunTrue);
+      this.updateDaySky(ground, tMs);
+      this.sky.setAir(this.zenith);
+      if (this.stars) setAir(this.stars.material as THREE.ShaderMaterial, this.zenith);
+      this.satellites.setAir(this.zenith, this.belowGround);
+      this.spacecraft.setAir(this.zenith);
+    } else {
+      this.skyLeft = 1;
+      this.sky.setAir(null);
+      if (this.stars) setAir(this.stars.material as THREE.ShaderMaterial, null);
+      this.satellites.setAir(null);
+      this.spacecraft.setAir(null);
+      this.craftLayer.setView(this.pxScale);
+      const probe = this.focusProbe !== null ? this.spacecraft.modelPose(tMs) : null;
+      this.craftLayer.place(crafts, cam, UNIT_KM, { sunEcl: this.states.sun.r as Vec3, earthEcl: this.states.earth.r as Vec3 }, probe ? [probe] : []);
+      this.spacecraft.modelled = probe !== null && this.craftLayer.shownKey(probe.key);
+      const journey = this.journeySource();
+      this.journeyLayer.place(journey, this.journeyCentral, cam, UNIT_KM, f.dist);
 
-    this.easeUp(f.upGoal, f.offset, dtReal);
-    this.camera.up.copy(this.viewUp);
-    this.camera.lookAt(toRender([-f.offset[0], -f.offset[1], -f.offset[2]], this.tmp));
-    this.camera.updateMatrixWorld();
+      this.easeUp(f.upGoal, f.offset, dtReal);
+      this.camera.up.copy(this.viewUp);
+      this.camera.lookAt(toRender([-f.offset[0], -f.offset[1], -f.offset[2]], this.tmp));
+      this.camera.updateMatrixWorld();
+    }
     this.updateGlare(sunPos, cam, now);
     this.updateAdaptation(dtReal, sunPos);
     // Stars twinkle only seen through the Earth's lower atmosphere.
@@ -1271,36 +1697,44 @@ export class OrreryScene {
       setStarTwinkle(this.starPoints, hKm < 30 ? hKm : null, hKm < 30 ? up : null,
         now / 1000, this.reduceMotion.matches);
     }
-    this.smallBodies.update(tMs, cam, inv, this.adapt);
-    this.irregulars.update(tMs, cam, (p: IrregularPlanet) => this.states[p].r, inv, f.system);
-    // A focused asteroid, comet or irregular moon in a body's shadow.
-    for (const fm of [this.smallBodies.focusSphere, this.irregulars.focusSphere]) {
-      if (fm) this.lighting.shadowOn(fm.material as THREE.ShaderMaterial, fm.position, Math.max(fm.scale.x, fm.scale.y, fm.scale.z), this.meshes.get('sun')!.position);
+    if (!ground) {
+      this.smallBodies.update(tMs, cam, inv, this.adapt);
+      this.irregulars.update(tMs, cam, (p: IrregularPlanet) => this.states[p].r, inv, f.system);
+      // A focused asteroid, comet or irregular moon in a body's shadow.
+      for (const fm of [this.smallBodies.focusSphere, this.irregulars.focusSphere]) {
+        if (fm) this.lighting.shadowOn(fm.material as THREE.ShaderMaterial, fm.position, Math.max(fm.scale.x, fm.scale.y, fm.scale.z), this.meshes.get('sun')!.position);
+      }
     }
     this.satellites.setView(this.pxScale);
     this.satellites.craftLit = this.craftLayer.modelsLit;
-    this.satellites.update(tMs, cam, this.states.earth.r, inv, this.adapt, this.states.moon.r);
+    this.satellites.update(tMs, cam, this.states.earth.r, inv, this.adapt * this.skyLeft, this.states.moon.r);
     this.groundTrack.update(tMs, this.meshes.get('earth'), inv);
     this.spacecraft.update(tMs, cam, inv);
-    this.guides.update({ camera: this.camera, states: this.states, cam, meshes: this.meshes, materials: this.materials,
-      focus: f.focus, width: this.viewW, height: this.viewH, level: inv, date, pivot: f.pivot });
-    this.guides.render(this.renderer);
-    this.magnetic.update({ camera: this.camera, meshes: this.meshes, materials: this.materials,
-      focus: f.focus, width: this.viewW, height: this.viewH, level: inv, date, running: this.clock.snapshot.playing });
-
-    this.smallBodies.renderHaze(this.renderer, this.camera);
+    if (!ground) {
+      this.guides.update({ camera: this.camera, states: this.states, cam, meshes: this.meshes, materials: this.materials,
+        focus: f.focus, width: this.viewW, height: this.viewH, level: inv, date, pivot: f.pivot });
+      this.guides.render(this.renderer);
+      this.magnetic.update({ camera: this.camera, meshes: this.meshes, materials: this.materials,
+        focus: f.focus, width: this.viewW, height: this.viewH, level: inv, date, running: this.clock.snapshot.playing });
+      this.smallBodies.renderHaze(this.renderer, this.camera);
+    }
     // Each atmosphere's view table, from where the camera is now.
-    for (const shell of this.atmospheres.values()) renderViewTable(this.renderer, shell, this.camera, shell.position, shell.userData.sunDir, UNIT_KM);
-    this.surfacePatch.update(SurfacePatch.nearest(this.meshes, (k) => k === 'sun'));
-    this.sky.update(this.camera, this.viewW, this.viewH, inv, this.adapt);
+    for (const shell of this.atmospheres.values()) {
+      if (shell.visible) renderViewTable(this.renderer, shell, this.camera, shell.position, shell.userData.sunDir, UNIT_KM);
+    }
+    this.surfacePatch.update(ground ? null : SurfacePatch.nearest(this.meshes, (k) => k === 'sun'));
+    this.sky.update(this.camera, this.viewW, this.viewH, inv, this.adapt * this.skyLeft);
+    ground?.draw(this.viewW, inv);
     this.post.render(this.renderer, this.scene, this.camera);
-    this.labels.place({ meshes: this.meshes, baryPos: this.baryPos, camera: this.camera, w: this.viewW, h: this.viewH, pxPerRad: this.pxScale, focus: this.focus, onBody: this.target === null });
+    this.labels.place({ meshes: this.meshes, baryPos: this.baryPos, camera: this.camera, w: this.viewW, h: this.viewH, pxPerRad: this.pxScale, focus: this.groundFocus ?? this.focus, onBody: this.target === null,
+      hide: ground ? (p, key) => ground.belowHorizon(p) || this.dayHidden.has(key) : undefined });
     this.requestVisibleSurfaces();
     const { w, h } = this.view;
-    this.craftLayer.label(crafts, cam, UNIT_KM, this.camera, w, h);
-    this.spacecraft.label(this.camera, w, h);
+    if (!ground) this.craftLayer.label(crafts, cam, UNIT_KM, this.camera, w, h);
+    this.spacecraft.label(this.camera, w, h, ground ? (p) => ground.belowHorizon(p) : undefined);
     this.sites.update(cam, (b) => (this.states[b as BodyKey]?.r as Vec3 | undefined) ?? null, this.sitePlace, this.camera, w, h);
-    this.journeyLayer.label(this.journeyCentral, cam, UNIT_KM, this.camera, w, h);
+    if (!ground) this.journeyLayer.label(this.journeyCentral, cam, UNIT_KM, this.camera, w, h);
+    ground?.label(this.camera, w, h);
   }
 
   // Turn the camera's up towards `goal` (ecliptic): at once with reduced
@@ -1327,13 +1761,17 @@ export class OrreryScene {
     let visible = 1;
     for (const b of BODIES) {
       if (b.key === 'sun' || visible === 0) continue;
-      const p = this.meshes.get(b.key)!.position;
+      const m = this.meshes.get(b.key)!;
+      if (!m.visible) continue;                        // the Earth, under the ground view
+      const p = m.position;
       const d = p.length();
       if (d >= dSun || p.dot(sunPos) <= 0) continue;
       const beta = Math.asin(Math.min(1, b.radiusKm / UNIT_KM / d));
       const c = Math.acos(clampUnit(p.dot(sunPos) / (d * dSun)));
       visible *= visibleFraction(a, beta, c);
     }
+    // On the ground the horizon hides the Sun's disc as it sets.
+    if (this.ground) visible *= this.ground.shareAbove(sunPos, a);
     const dCamAu = norm(cam) / AU_KM;
     this.renderer.getDrawingBufferSize(this.buffer);
     this.glare.update(this.camera, sunPos, SUN_RADIUS_KM / UNIT_KM, 1 / (dCamAu * dCamAu), visible, this.buffer, now / 1000);
@@ -1354,7 +1792,9 @@ export class OrreryScene {
     const h = this.viewH, w = this.viewW;
     for (const b of BODIES) {
       if (b.key === 'sun') continue;
-      const p = this.meshes.get(b.key)!.position;
+      const m = this.meshes.get(b.key)!;
+      if (!m.visible || this.ground?.belowHorizon(m.position)) continue;
+      const p = m.position;
       const d = p.length();
       const ndc = this.tmp2.copy(p).project(this.camera);
       if (ndc.z > 1 || ndc.z < -1 || Math.abs(ndc.x) > 1.5 || Math.abs(ndc.y) > 1.5) continue;
@@ -1368,8 +1808,9 @@ export class OrreryScene {
     const target = 1 / (1 + 4 * light);
     const tau = target < this.adapt ? 0.3 : 2.0;
     this.adapt += (target - this.adapt) * (1 - Math.exp(-dt / tau));
-    if (this.starPoints) (this.starPoints.material as THREE.ShaderMaterial).uniforms.visibility.value = this.adapt;
-    if (this.stars) (this.stars.material as THREE.ShaderMaterial).uniforms.visibility.value = this.adapt;
+    // On the ground the sky's own light dims them too (skyLeft).
+    if (this.starPoints) (this.starPoints.material as THREE.ShaderMaterial).uniforms.visibility.value = this.adapt * this.skyLeft;
+    if (this.stars) (this.stars.material as THREE.ShaderMaterial).uniforms.visibility.value = this.adapt * this.skyLeft;
   }
 
   // Per-body sunlight and shadow casters (lighting.ts), and the camera's exposure.
@@ -1429,6 +1870,9 @@ export class OrreryScene {
     this.container.removeEventListener('wheel', this.onWheel);
     this.overlay.removeEventListener('click', this.onOverlayClick);
     this.resizeObserver.disconnect();
+    this.groundView?.dispose();
+    this.fadeEl.remove();
+    this.orbitOverlay.remove();
     this.craftLayer.dispose();
     this.surfacePatch.dispose();
     this.journeyLayer.dispose();

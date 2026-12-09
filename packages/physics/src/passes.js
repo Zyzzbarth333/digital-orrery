@@ -5,11 +5,11 @@
 // its GP element set by SGP4 (satellites.js; docs/frontend/satellites.md,
 // "Passes over a place").
 //
-//   siteOf(latDeg, lonDeg, heightKm)   -> site: ITRF position and local axes
 //   temeToItrf(utcMs)                  -> 3x3, r_ITRF = M r_TEME
-//   lookAngles(site, rItrf)            -> { azDeg, elDeg, rangeKm }
 //   findPasses(sat, site, fromMs, opt) -> passes, in time order
-//   subPoint(rItrf)                    -> { latDeg, lonDeg, heightKm } geodetic
+//
+// The site (siteOf) and where a point is in its sky (lookAngles) are
+// site.js's, shared with the observer on the ground (observer.js).
 //
 // The frames. SGP4 works in TEME, whose equator is the true equator of
 // date and whose x axis is the mean equinox (satellites.js). The Earth's
@@ -27,8 +27,10 @@
 // The observer is a point on the WGS-84 ellipsoid (geodetic latitude,
 // longitude east, height above the ellipsoid). Elevation is the angle
 // above the plane normal to the ellipsoid there, azimuth clockwise from
-// north: the geometric direction, without refraction (it lifts a satellite
-// on the horizon by 0.6 deg, which brings its rise a few seconds early).
+// north. The elevation reported (elDeg) is the apparent one, refracted for
+// 1010 hPa and 10 C (observer.js apparentAltDeg, which lifts a satellite on
+// the horizon by 0.6 deg), so a pass rises when it is seen to; trueElDeg is
+// the geometric elevation.
 //
 // Visible: the satellite in sunlight (satellites.js inShadow, the Earth's
 // shadow as a cylinder) while the Sun is more than 6 deg below the
@@ -41,41 +43,14 @@ import { gmst1982, R1, R2, R3 } from './earthRotation.js';
 import { eopAt } from './eop.js';
 import { helioStateEqj } from './ephemeris.js';
 import { J2000_UTC_MS } from './timescale.js';
-import { dot, clampUnit, matMul, matVec, transpose } from './vec.js';
+import { lookAngles } from './site.js';
+import { apparentAltDeg } from './observer.js';
+import { dot, matMul, matVec, transpose } from './vec.js';
 
 const DEG = Math.PI / 180;
 const AS2R = DEG / 3600;
-const WGS84_A = 6378.137, WGS84_F = 1 / 298.257223563;
-const E2 = WGS84_F * (2 - WGS84_F);
 
-/**
- * A place on the Earth: its ITRF position (km) and the local east, north
- * and up axes, the up axis normal to the WGS-84 ellipsoid.
- * @typedef {{ latDeg: number, lonDeg: number, heightKm: number, r: number[], E: number[], N: number[], U: number[] }} Site
- */
-/** @returns {Site} */
-export function siteOf(latDeg, lonDeg, heightKm = 0) {
-  const p = latDeg * DEG, l = lonDeg * DEG;
-  const sp = Math.sin(p), cp = Math.cos(p), sl = Math.sin(l), cl = Math.cos(l);
-  const Nr = WGS84_A / Math.sqrt(1 - E2 * sp * sp);      // prime vertical radius of curvature
-  const r = [(Nr + heightKm) * cp * cl, (Nr + heightKm) * cp * sl, (Nr * (1 - E2) + heightKm) * sp];
-  return { latDeg, lonDeg, heightKm, r, E: [-sl, cl, 0], N: [-sp * cl, -sp * sl, cp], U: [cp * cl, cp * sl, sp] };
-}
-
-// Geodetic latitude, longitude and height of an ITRF point (Bowring's
-// iteration, to 1e-12 rad in three steps for any height a satellite has).
-export function subPoint(r) {
-  const p = Math.hypot(r[0], r[1]), lonDeg = Math.atan2(r[1], r[0]) / DEG;
-  let lat = Math.atan2(r[2], p * (1 - E2)), Nr = WGS84_A;
-  for (let k = 0; k < 4; k++) {
-    const s = Math.sin(lat);
-    Nr = WGS84_A / Math.sqrt(1 - E2 * s * s);
-    lat = Math.atan2(r[2] + E2 * Nr * s, p);
-  }
-  const s = Math.sin(lat), c = Math.cos(lat);
-  const heightKm = Math.abs(c) > 1e-9 ? p / c - Nr : Math.abs(r[2]) / Math.abs(s) - Nr * (1 - E2);
-  return { latDeg: lat / DEG, lonDeg, heightKm };
-}
+/** @typedef {import('./site.js').Site} Site */
 
 // The Earth orientation parameters, looked up once an hour of the clock:
 // UT1 - UTC moves by 2 ms a day at most and polar motion by a few
@@ -95,16 +70,6 @@ export function temeToItrf(utcMs) {
   return eop && (eop.xp || eop.yp) ? matMul(matMul(R1(-eop.yp * AS2R), R2(-eop.xp * AS2R)), M) : M;
 }
 
-/** Azimuth (clockwise from north) and elevation, degrees, and range (km) of an ITRF point from a site. */
-function lookAngles(site, rItrf) {
-  const d = [rItrf[0] - site.r[0], rItrf[1] - site.r[1], rItrf[2] - site.r[2]];
-  const rangeKm = Math.hypot(d[0], d[1], d[2]);
-  const e = dot(d, site.E), n = dot(d, site.N), u = dot(d, site.U);
-  let azDeg = Math.atan2(e, n) / DEG;
-  if (azDeg < 0) azDeg += 360;
-  return { azDeg, elDeg: Math.asin(clampUnit(u / rangeKm)) / DEG, rangeKm };
-}
-
 // The Sun's direction from the Earth's centre, J2000 (DE442 once its table
 // is in, astronomy-engine before). Its 8.8" of parallax and 20" of
 // aberration are left out: under 0.01 deg of the Sun's altitude.
@@ -122,13 +87,15 @@ export function sunElevation(site, utcMs) {
 
 /**
  * Where a satellite is in a site's sky at an instant, and its ITRF position:
- * { t, azDeg, elDeg, rangeKm, r } | null where SGP4 stops.
+ * { t, azDeg, elDeg (apparent), trueElDeg, rangeKm, r, rTeme } | null where
+ * SGP4 stops.
  */
 export function lookAt(sat, site, utcMs) {
   const s = stateTeme(sat, utcMs);
   if (!s) return null;
   const r = matVec(temeToItrf(utcMs), s.r);
-  return { t: utcMs, ...lookAngles(site, r), r, rTeme: s.r };
+  const { azDeg, elDeg: trueElDeg, rangeKm } = lookAngles(site, r);
+  return { t: utcMs, azDeg, elDeg: apparentAltDeg(trueElDeg), trueElDeg, rangeKm, r, rTeme: s.r };
 }
 
 /**
@@ -146,7 +113,7 @@ const pick = (p) => p && { t: p.t, azDeg: p.azDeg, elDeg: p.elDeg, rangeKm: p.ra
 
 /**
  * The passes of a satellite over a site from fromMs for `days`: each whose
- * highest point is at least minPeakDeg up, with its rise and set (0 deg,
+ * highest point is at least minPeakDeg up (apparent), with its rise and set (0 deg,
  * null where they fall outside the search), its culmination, the times it
  * crosses aboveDeg (10, where Heavens-Above's tables start and end), and
  * when between the times it crosses minVisibleDeg it can be seen.

@@ -35,6 +35,12 @@
 // out in double precision on the CPU and the shader adds each satellite's
 // geocentric position to it.
 //
+// From the ground (setAir) the points and the named ones' markers are
+// drawn where the air lifts them, by refraction at their true altitude
+// (air.ts, docs/frontend/ground-view.md#the-air), so a pass rises in the
+// picture when the passes' numbers say. Their orbit lines are not drawn
+// there, as the ground view draws none; they come back on leaving it.
+//
 // The sets, the catalogue's types, search, CelesTrak's live refresh and a
 // debris cloud's figures are in satelliteData.ts.
 
@@ -50,6 +56,7 @@ import { getJson, getText } from '../browser/fetchData.js';
 import { eqjToRenderMatrix, toRender, UNIT_KM } from './units';
 import { makeMarker, type ViewSize } from './view';
 import { gaussianPoint } from './pointSprite';
+import { AIR_GLSL, airLift, airUniforms } from './air';
 import { COLOUR_OF, LAYER_OF, SAT_LAYER_KEYS, cloudStats, fetchLive, searchRows, type NamedSat, type Omm, type SatCloud, type SatCloudView, type SatGroup, type SatHit, type SatLayerKey, type SatMeta, type SatSource } from './satelliteData';
 
 // The data's names the app takes from here (satelliteData.ts).
@@ -104,6 +111,7 @@ const VERTEX = /* glsl */ `
   uniform float uGain, uPick;  // its brightness; the picked cloud's tag, or 0
   varying vec3 vColour;
   varying float vSize;
+  ${AIR_GLSL}
   void main() {
     float a = aK.x, e = aK.y;
     if (a <= 0.0 || uFade <= 0.0) { gl_Position = vec4(2.0, 2.0, 2.0, 1.0); gl_PointSize = 0.0; vColour = vec3(0.0); return; }
@@ -118,7 +126,10 @@ const VERTEX = /* glsl */ `
     vec3 rel = uEarth + uToRender * (r / ${UNIT_KM.toFixed(1)});
     float d = length(rel);
     if (d < uHide) { gl_Position = vec4(2.0, 2.0, 2.0, 1.0); gl_PointSize = 0.0; vColour = vec3(0.0); return; }
-    gl_Position = projectionMatrix * viewMatrix * vec4(rel, 1.0);
+    // From the ground, drawn where the air lifts it.
+    vec3 drawn = rel;
+    if (refractOn > 0.5) { float appAlt; drawn = airLift(rel, appAlt); }
+    gl_Position = projectionMatrix * viewMatrix * vec4(drawn, 1.0);
     #include <logdepthbuf_vertex>
     // The Sun's disc left by the Earth and the Moon (the Sun 1 AU along uSun).
     vec3 sunRel = uSun * ${AU_KM.toFixed(1)} - r;
@@ -216,6 +227,9 @@ export class SatelliteLayer {
   craftLit = false;
   private tmp = new THREE.Vector3();
   private disposed = false;
+  // On the ground: the place's zenith (render axes) and whether a drawn
+  // direction is under the mask's edge (setAir); null elsewhere.
+  private air: { up: THREE.Vector3; below: (p: THREE.Vector3) => boolean } | null = null;
   source: SatSource | null = null;
   count = 0;
   // A marker clicked: the scene flies there.
@@ -232,6 +246,7 @@ export class SatelliteLayer {
     this.uniforms = {
       uEarth: { value: new THREE.Vector3() }, uToRender: { value: new THREE.Matrix3() }, uSun: { value: new THREE.Vector3(1, 0, 0) }, uMoon: { value: new THREE.Vector3(384400, 0, 0) },
       uLevel: { value: 1 }, uVis: { value: 1 }, uSigma: { value: 1 }, uSize: { value: 7 }, uPeakScale: { value: 1 }, uHide: { value: 0 },
+      ...airUniforms(),
     };
     (this.uniforms.uToRender.value as THREE.Matrix3).copy(this.toRenderM);
   }
@@ -554,14 +569,14 @@ export class SatelliteLayer {
     for (const [id, o] of this.orbits) {
       o.line.position.copy(er);
       const n = this.named.find((x) => x.id === id);
-      o.line.visible = !!n && this.namedOn(n) && this.fade > 0 && Number.isFinite(o.tc);
+      o.line.visible = !!n && this.namedOn(n) && this.fade > 0 && Number.isFinite(o.tc) && !this.air;
       const m = o.line.material as THREE.ShaderMaterial;
       m.uniforms.now.value = (timeMs - o.tc) / o.period;
       m.uniforms.level.value = level * (id === this.focusId ? 1.6 : 1);
     }
     if (this.crowdLines) {
       this.crowdLines.position.copy(er);
-      this.crowdLines.visible = this.layerOn.active && this.fade > 0;
+      this.crowdLines.visible = this.layerOn.active && this.fade > 0 && !this.air;
       const m = this.crowdLines.material as THREE.LineBasicMaterial;
       m.color.setScalar(CROWD_OPACITY * level);
     }
@@ -578,6 +593,15 @@ export class SatelliteLayer {
 
   // The view's scale, for sizing the model: pixels per radian at the centre.
   setView(pxPerRad: number): void { this.pxPerRad = pxPerRad; }
+
+  // Each frame on the ground: the place's zenith (render axes, unit) and
+  // its horizon test, which then hides a marker instead of the Earth (the
+  // mask's edge hides all the Earth would); null off the ground.
+  setAir(up: THREE.Vector3 | null, below: ((p: THREE.Vector3) => boolean) | null = null): void {
+    this.uniforms.refractOn.value = up ? 1 : 0;
+    if (up) (this.uniforms.zenithRender.value as THREE.Vector3).copy(up);
+    this.air = up && below ? { up: (this.air?.up ?? new THREE.Vector3()).copy(up), below } : null;
+  }
 
   // Close to the focused satellite: its orbit's stretch about it, from SGP4
   // this frame, placed at its render position (rel, km from the camera);
@@ -760,9 +784,11 @@ export class SatelliteLayer {
   }
 
   // ----- Labels -----
-  // The named ones' markers, placed where SGP4 puts them: hidden behind the
-  // Earth, beyond the camera's reach (a station within 60,000 km, the rest
-  // while the camera is within 200,000 km of the Earth) or on another label.
+  // The named ones' markers, placed where SGP4 puts them (from the ground,
+  // lifted by the air): hidden behind the Earth (from the ground, under
+  // the mask's edge), beyond the camera's reach (a station within
+  // 60,000 km, the rest while the camera is within 200,000 km of the
+  // Earth) or on another label.
   private label(camera: THREE.Camera): void {
     const w = this.view.w, h = this.view.h, px = window.devicePixelRatio || 1;
     const placed: [number, number][] = [];
@@ -784,8 +810,12 @@ export class SatelliteLayer {
       // show them, and the rail's list flies to them.
       const near = isCrowd(n.group) ? d < 2e4 : d < 6e4;
       if (!focused && (!near || this.fade <= 0)) { el.style.display = 'none'; continue; }
-      if (behindEarth(rel, [e[0] - cam[0], e[1] - cam[1], e[2] - cam[2]], d)) { el.style.display = 'none'; continue; }
-      const ndc = toRender(rel, this.tmp).project(camera);
+      const p = toRender(rel, this.tmp);
+      if (this.air) {
+        airLift(p, this.air.up, p);
+        if (this.air.below(p)) { el.style.display = 'none'; continue; }
+      } else if (behindEarth(rel, [e[0] - cam[0], e[1] - cam[1], e[2] - cam[2]], d)) { el.style.display = 'none'; continue; }
+      const ndc = p.project(camera);
       if (ndc.z > 1 || ndc.z < -1) { el.style.display = 'none'; continue; }
       const x = Math.round(((ndc.x + 1) / 2) * w * px) / px, y = Math.round(((1 - ndc.y) / 2) * h * px) / px;
       // A constellation's members show their names on hover only: dozens

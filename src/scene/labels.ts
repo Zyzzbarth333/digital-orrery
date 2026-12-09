@@ -70,7 +70,10 @@ export class BodyLabels {
 
   // Markers and labels at each body's projected position. The dot hides once
   // the body itself is bigger than a few pixels.
-  place(f: { meshes: Map<BodyKey, THREE.Mesh>; baryPos: Map<BaryKey, THREE.Vector3>; camera: THREE.Camera; w: number; h: number; pxPerRad: number; focus: FocusKey; onBody: boolean }): void {
+  // hide: a body or barycentre, at its place (render axes, from the
+  // camera), out of sight besides behind a disc: under the ground view's
+  // horizon, or too faint to see by day.
+  place(f: { meshes: Map<BodyKey, THREE.Mesh>; baryPos: Map<BaryKey, THREE.Vector3>; camera: THREE.Camera; w: number; h: number; pxPerRad: number; focus: FocusKey; onBody: boolean; hide?: (p: THREE.Vector3, key: FocusKey) => boolean }): void {
     const { meshes, camera, w, h, pxPerRad } = f;
     this.seen.clear();
     const dpr = window.devicePixelRatio || 1;     // the screen's pixels, not the render scale
@@ -79,7 +82,9 @@ export class BodyLabels {
     // distance from the camera.
     const discs: [number, number, number, number][] = [];
     for (const b of BODIES) {
-      const p = meshes.get(b.key)!.position;
+      const m = meshes.get(b.key)!;
+      if (!m.visible) continue;                 // the Earth, from the ground
+      const p = m.position;
       const ndc = this.tmp.copy(p).project(camera);
       if (ndc.z > 1 || ndc.z < -1) continue;
       const rPx = (b.radiusKm / UNIT_KM / p.length()) * pxPerRad;
@@ -100,7 +105,7 @@ export class BodyLabels {
       const p = meshes.get(b.key)!.position;
       const ndc = this.tmp.copy(p).project(camera);
       const behind = ndc.z > 1 || ndc.z < -1;
-      if (behind) { el.style.display = 'none'; continue; }
+      if (behind || f.hide?.(p, b.key)) { el.style.display = 'none'; continue; }
       const distRender = p.length();
       const radiusPx = (b.radiusKm / UNIT_KM / distRender) * pxPerRad;
       // Whole device pixels: a fractional offset resamples the label's text.
@@ -130,8 +135,9 @@ export class BodyLabels {
     // they lie inside: the SSB is often within the Sun.
     for (const b of BARYS) {
       const el = this.barys.get(b.key)!;
-      const ndc = this.tmp.copy(f.baryPos.get(b.key)!).project(camera);
-      if (ndc.z > 1 || ndc.z < -1) { el.style.display = 'none'; continue; }
+      const bp = f.baryPos.get(b.key)!;
+      const ndc = this.tmp.copy(bp).project(camera);
+      if (ndc.z > 1 || ndc.z < -1 || f.hide?.(bp, b.key)) { el.style.display = 'none'; continue; }
       const x = Math.round(((ndc.x + 1) / 2) * w * dpr) / dpr, y = Math.round(((1 - ndc.y) / 2) * h * dpr) / dpr;
       const r = rank(b.key);
       const ps = screen.get(b.of);

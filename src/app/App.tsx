@@ -8,6 +8,9 @@ import { CraftPeek } from './mission-panel';
 import { SimClock } from './clock';
 import { SceneView, type ViewStep } from '../scene/SceneView';
 import { BodyRail, Plate, RATES, TimeBand, TimeControls, craftById } from './panels';
+import type { PlateTab } from './body-plate';
+import { GroundBand } from './ground-band';
+import { WhatsUp, type TonightPick } from './whats-up';
 import type { FindApi, FindHit } from './find';
 import { best, PER_GROUP } from './find-rank';
 import { KeySheet } from './key-sheet';
@@ -40,13 +43,14 @@ import { PROBE_GROUPS, type Probe } from '../scene/spacecraftLayer';
 const ChartView = lazy(() => import('./chart-view'));
 import { DEFAULT_LAYERS, LAYERS_KEY, VIEW_KEY, clearStore, parseLayers, parseView, readStore, resumeTime, writeStore } from './remember.js';
 import { useLayer, useSwitch } from './use-layer';
+import { keptPlace, parseGroundParam, placeLabel, savePlace, type Place } from './place';
 
 // What a refresh comes back to (remember.js, docs/frontend/camera.md#across-a-refresh):
 // the view from this tab's sessionStorage, the rail's switches from localStorage.
 const session = (() => { try { return window.sessionStorage; } catch { return undefined; } })();
 const local = (() => { try { return window.localStorage; } catch { return undefined; } })();
 // URL parameters that set the start: any of them, and the kept view is not used.
-const VIEW_PARAMS = ['focus', 't', 'view', 'phase', 'craft', 'mission', 'plan'];
+const VIEW_PARAMS = ['focus', 't', 'view', 'phase', 'craft', 'mission', 'plan', 'ground'];
 
 // Optional start state from the URL: ?focus=mars&t=2030-01-01T00:00Z&view=sun
 // (focus may be a barycentre: ssb, emb, jupiter-bary; &frame=ssb gives
@@ -59,16 +63,22 @@ const VIEW_PARAMS = ['focus', 't', 'view', 'phase', 'craft', 'mission', 'plan'];
 // Real missions: &mission=artemis2 (or artemis2,first to fly only the first
 // burn), &fix=12 for a tracking fix every 12 h; with &t= inside the mission
 // the craft starts where the real one was then.
+// &ground=-27.4698,153.0251 (or lat,lon,height m) stands on the Earth there
+// (docs/frontend/ground-view.md), for this visit only: the place kept on
+// this device is left as it was.
 // Without them, a view kept from before a refresh in this tab, if any.
 const isFocus = (f: string | null): f is FocusKey => !!f && (f in BODY_BY_KEY || f in BARY_BY_KEY);
-function initialState(): { focus: FocusKey; frame: Frame | null; timeMs: number; tGiven: boolean; sunView: boolean; phaseDeg: number; craft: string | null; plan: string | null; real: string | null; fix: number | null; kept: ReturnType<typeof parseView> } {
+function initialState(): { focus: FocusKey; frame: Frame | null; timeMs: number; tGiven: boolean; sunView: boolean; phaseDeg: number; craft: string | null; plan: string | null; real: string | null; fix: number | null; ground: Place | null; kept: ReturnType<typeof parseView> } {
   const q = new URLSearchParams(window.location.search);
   const f = q.get('focus');
   const t = Date.parse(q.get('t') ?? '');
   const v = VIEW_PARAMS.some((k) => q.has(k)) ? null : parseView(readStore(session, VIEW_KEY));
   const kept = v && isFocus(v.focus) ? v : null;
+  const ground = parseGroundParam(q.get('ground'));
   return {
-    focus: isFocus(f) ? f : kept ? (kept.focus as FocusKey) : 'sun',
+    // On the ground the focus is the Earth from the start, so the scene's
+    // first focus change does not take the camera elsewhere.
+    focus: ground ? 'earth' : isFocus(f) ? f : kept ? (kept.focus as FocusKey) : 'sun',
     frame: q.get('frame') === 'ssb' ? 'ssb' : q.get('frame') === 'sun' ? 'sun' : null,
     timeMs: Number.isFinite(t) ? t : kept?.clock ? resumeTime(kept.clock, kept.savedAt, Date.now()) : Date.now(),
     kept,
@@ -79,6 +89,7 @@ function initialState(): { focus: FocusKey; frame: Frame | null; timeMs: number;
     phaseDeg: Number(q.get('phase') ?? 20),
     craft: q.get('craft'),
     plan: q.get('plan'),
+    ground,
   };
 }
 
@@ -272,8 +283,17 @@ export function App() {
   });
   const [flowOpts, setFlowOpts] = useState<{ frame: FlowFrame; plane: FlowPlane }>(saved.flow);
   const [skyOn, setSkyLayer, replaySky] = useLayer(saved.sky, DEFAULT_LAYERS.sky, (k, on) => {
-    if (k === 'lines') scene.current?.sky.setLines(on); else scene.current?.sky.setNames(on);
+    if (k === 'lines') scene.current?.sky.setLines(on);
+    else if (k === 'names') scene.current?.sky.setNames(on);
+    else scene.current?.setGroundGrid(on);
   });
+  // Where the camera stands on the Earth, or null off the ground (OrreryScene.standAt).
+  const [groundAt, setGroundAt] = useState<Place | null>(null);
+  const grounded = groundAt !== null;
+  // On the ground the plate has two tabs: "What's up tonight", shown on
+  // arriving at a place, and the data, shown once something is chosen.
+  const [groundTab, setGroundTab] = useState<PlateTab>('tonight');
+  const tonightOn = grounded && groundTab === 'tonight';
   // Every switch, kept for this browser as it changes.
   useEffect(() => {
     writeStore(local, LAYERS_KEY, JSON.stringify({ small: smallOn, irregular: irregularOn, sites: sitesOn, sats: satLayers, probes: probeOn, guides: guidesOn, flow: flowOpts, frame, sky: skyOn }));
@@ -475,6 +495,7 @@ export function App() {
     sc.smallBodies.onNamed = setNamed;
     if (sc.smallBodies.namedBodies.length) setNamed(sc.smallBodies.namedBodies);
     sc.onPan = setPanned;
+    sc.onGround = (on) => { setGroundAt(on && sc.ground ? { ...sc.ground.place } : null); if (on) setGroundTab('tonight'); };
     // The switches as they were kept: the scene starts with its defaults
     // (remember.js's DEFAULT_LAYERS), so each replays only what differs.
     replaySmall();
@@ -488,6 +509,7 @@ export function App() {
     // The view kept from before a refresh (none when the URL sets one).
     if (init.kept) sc.restoreView({ focus: init.kept.focus as FocusKey, on: init.kept.on, cam: init.kept.cam });
     if (init.sunView) sc.viewFromSun((init.phaseDeg * Math.PI) / 180);
+    if (init.ground) sc.standAt(init.ground);
     const [kind, a, b, flown] = (init.craft ?? '').split(',');
     // React's development double-mount builds the scene twice: a craft
     // launched for the first one is followed by the second too.
@@ -534,8 +556,8 @@ export function App() {
       if (e.altKey || e.ctrlKey || e.metaKey || tag === 'INPUT' || tag === 'SELECT' || tag === 'TEXTAREA') return;
       if (e.key === ' ' && (e.target as Element | null)?.closest?.(OWN_KEYS)) return;
       // Escape stops a flight first (the scene handles that), then closes
-      // the console.
-      if (e.key === 'Escape') { if (consoleOpen) closeConsole(); return; }
+      // the console, then leaves the ground.
+      if (e.key === 'Escape') { if (consoleOpen) closeConsole(); else if (grounded) scene.current?.leaveGround(); return; }
       if (!shortcuts.get()) return;
       if (e.key === 'm' || e.key === 'M') { setConsoleOpen(!consoleOpen); e.preventDefault(); return; }
       // L and R pin or stow the rail (L1) and the plate (R1) beside the sky (stow.tsx).
@@ -551,6 +573,15 @@ export function App() {
       if (e.key === '-' || e.key === '_') { typeStep.set(typeStep.get() - 1); e.preventDefault(); return; }
       // Shift and the arrows turn the view; [ and ] zoom it out and in.
       if (e.shiftKey && e.key.startsWith('Arrow')) { viewStep(e.key.slice(5).toLowerCase() as ViewStep); e.preventDefault(); return; }
+      // On the ground the arrows alone turn the view, 2 degrees a press,
+      // but for a focused control or a key in a panel that scrolls (the
+      // plate, the rail, the sheet), whose arrows are its own.
+      if (grounded && e.key.startsWith('Arrow')) {
+        if ((e.target as Element | null)?.closest?.(`${OWN_KEYS}, .plate, .rail, .sheet-body`)) return;
+        const k = e.key.slice(5), step = (2 * Math.PI) / 180;
+        scene.current?.turn(k === 'Left' ? step : k === 'Right' ? -step : 0, k === 'Up' ? -step : k === 'Down' ? step : 0);
+        e.preventDefault(); return;
+      }
       if (e.key === '[' || e.key === ']') { viewStep(e.key === ']' ? 'in' : 'out'); e.preventDefault(); return; }
       // H goes home; C puts the camera back on what it is on after a pan.
       // T types a date and time into the clock (time-band.tsx ClockWindow).
@@ -580,7 +611,7 @@ export function App() {
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
     // oxlint-disable-next-line react-hooks/exhaustive-deps -- viewStep and openFind read only the scene's ref, state setters and phone, which is listed
-  }, [clock, focus, consoleOpen, pick, journey, phone, stop, chartOn, chartable]);
+  }, [clock, focus, consoleOpen, pick, journey, phone, stop, chartOn, chartable, grounded]);
 
   const view = [focus, small, sat, satCloud, probe, following].join('|');
   const viewKey = useRef(view);
@@ -589,6 +620,9 @@ export function App() {
   // The ring round the star whose plate is open.
   const starShown = infoView?.star ?? null;
   useEffect(() => { scene.current?.sky.select(starShown); }, [starShown]);
+  // On the ground, a choice (in the sky, the rail, FIND) shows its data.
+  // oxlint-disable-next-line react-hooks/exhaustive-deps -- grounded is read, not watched: arriving shows the list
+  useEffect(() => { if (grounded) setGroundTab('data'); }, [view, starShown]);
   // The star whose plate is open names the phone's sheet (its peek shows
   // the star's values); the view plate still names what the camera is on.
   const skyCat = starShown !== null ? scene.current?.sky.ready : null;
@@ -653,14 +687,31 @@ export function App() {
     wasOpen.current = consoleOpen;
   }, [consoleOpen, phone]);
 
+  // "What's up tonight": a row turns the view to it, as the rail does on
+  // the ground, and shows its data; the ISS's sets the clock to its rise.
+  const ISS = 25544;
+  const tonightPick: TonightPick = {
+    body: (k) => { setGroundTab('data'); chooseBody(k); },
+    star: (i) => { setGroundTab('data'); scene.current?.turnToStar(i); chooseStar(i); },
+    iss: (riseMs) => { setGroundTab('data'); clock.setTime(riseMs - 60e3); scene.current?.focusOnSatellite(ISS); },
+  };
+  const eye = grounded ? scene.current?.ground ?? null : null;
   const plate = (
     <Plate clock={clock} focus={focus} frame={frame} covered={consoleOpen && !wide && !phone && pins.plate} small={smallBody} irregular={infoView ? null : irregularMoonOn}
+      onStand={() => scene.current?.standAt(keptPlace())}
+      ground={eye ? { site: eye.eyeSite, sky: () => scene.current?.groundTargetSky() ?? null, onFly: scene.current?.groundCanFly ? () => scene.current?.flyThere() : null } : undefined}
+      tab={groundTab} onTab={setGroundTab}
+      tonight={eye && groundAt && scene.current ? (
+        <WhatsUp clock={clock} place={groundAt} site={eye.eyeSite} sky={scene.current.sky}
+          iss={satNamed.named.some((n) => n.id === ISS) ? scene.current.satellites.sat(ISS)?.rec ?? null : null}
+          onSats={() => setSatLayer('active', true)} onStand={(p) => scene.current?.standAt(p)} pick={tonightPick} />
+      ) : undefined}
       sat={infoView?.star !== undefined && scene.current ? <StarPlate index={infoView.star} sky={scene.current.sky} />
         : infoView?.guide ? <GuidePlate clock={clock} pick={infoView.guide} />
         : infoView?.orbit ? <OrbitPlate clock={clock} body={infoView.orbit} />
         : siteView ? <LandingSitePlate clock={clock} site={siteView} />
         : probeView && scene.current ? <SpacecraftPlate clock={clock} probe={probeView} layer={scene.current.spacecraft} />
-        : satView ? <SatellitePlate clock={clock} sat={satView} source={scene.current?.satellites.sourceOf(satView.named.id) ?? satNamed.source} track={scene.current?.groundTrack ?? null} />
+        : satView ? <SatellitePlate clock={clock} sat={satView} source={scene.current?.satellites.sourceOf(satView.named.id) ?? satNamed.source} track={scene.current?.groundTrack ?? null} standing={groundAt} />
         : cloudView ? <SatCloudPlate cloud={cloudView} /> : null} />
   );
   const flight = { mission, consoleOpen, onToggleConsole: () => setConsoleOpen(!consoleOpen), following, onFollow: followCraft };
@@ -675,7 +726,7 @@ export function App() {
       flow={flowOpts} onFlow={(o) => { setFlowOpts(o); scene.current?.guides.setFlow(o.frame, o.plane); }}
       irregular={{ on: irregularOn, onToggle: setIrregularLayer }}
       sites={{ on: sitesOn, onToggle: setSitesLayer, current: siteView?.key ?? null, onFly: (key) => scene.current?.focusOnSite(key) }}
-      sky={{ lines: skyOn.lines, names: skyOn.names, onToggle: setSkyLayer }}
+      sky={{ lines: skyOn.lines, names: skyOn.names, grid: grounded ? skyOn.grid : undefined, onToggle: setSkyLayer }}
       time={phone ? <TimeControls clock={clock} {...flight} /> : undefined} />
   );
   const flightConsole = consoleOpen && (
@@ -694,21 +745,23 @@ export function App() {
       <SceneView clock={clock} focus={focus} onFocusChange={(k) => { setPick(null); setFocus(k); }} onReady={onReady}
         onFrame={(t, jumps) => mission.frame(t, jumps)} insetRight={phone ? cover.right : inset} insetBottom={phone ? cover.bottom : 0}
         view={following !== null ? { kind: 'follow', name: followName } : { kind: 'focus', name: viewName }}
-        flying={flying} frame={frame} panned={panned} onCentre={() => scene.current?.recentre()} onHome={goHome} onView={viewStep}
+        flying={flying} grounded={grounded} frame={frame} panned={panned} onCentre={() => scene.current?.recentre()} onHome={goHome} onView={viewStep}
+        band={eye && groundAt && !chartOn ? <GroundBand clock={clock} place={groundAt} site={eye.eyeSite} /> : null}
         plateHost={phone && !side ? plateHost : null} hintHost={phone ? hintHost : null}
         chartOn={chartOn} chartName={chartBody ? BODY_BY_KEY[chartBody].name : null} onChart={chartable ? () => setChartOn(true) : undefined}
         chart={chartOn && chartBody && scene.current ? (
           <Suspense fallback={null}>
             <ChartView scene={scene.current} body={chartBody} clock={clock} phone={phone} insetRight={phone ? cover.right : inset} insetBottom={phone ? cover.bottom : 0}
               onClose={() => { setChartOn(false); requestAnimationFrame(() => document.querySelector<HTMLButtonElement>('.chart-key')?.focus()); }}
-              craft={() => mission.craftOrbit(following)} onSite={(key) => scene.current?.focusOnSite(key)} />
+              craft={() => mission.craftOrbit(following)} onSite={(key) => scene.current?.focusOnSite(key)}
+              onStand={chartBody === 'earth' ? (p) => { savePlace(p); setChartOn(false); scene.current?.standAt(p); } : undefined} />
           </Suspense>
         ) : null} />
       <TimeBand clock={clock} {...flight} onFind={openFind} />
       {phone ? (
         <Sheet stop={stop} onStop={setStop} side={side} label="Readouts and controls" aboveRef={setPlateHost}
           onRest={(c) => setCover((o) => (o.bottom === c.bottom && o.right === c.right ? o : c))}
-          peek={<Peek name={starName ?? viewName} hintRef={setHintHost} />}>
+          peek={<Peek name={tonightOn ? 'What\'s up tonight' : starName ?? viewName} hintRef={setHintHost} />}>
           {/* The plate stays mounted under the console: the peek reads its values. */}
           <div className="sheet-main" hidden={consoleOpen || undefined}>
             {plate}
@@ -720,7 +773,7 @@ export function App() {
       ) : (
         <>
           <Stow id="rail" side="left" code="L1" name="bodies rail" keyName="L" wordmark legend="Bodies · Layers">{rail}</Stow>
-          <Stow id="plate" side="right" code="R1" name="data plate" keyName="R" legend={<>Data · <span className="spine-view">{viewName}</span></>}>{plate}</Stow>
+          <Stow id="plate" side="right" code="R1" name="data plate" keyName="R" legend={tonightOn ? <>Tonight · <span className="spine-view">{placeLabel(groundAt)}</span></> : <>Data · <span className="spine-view">{viewName}</span></>}>{plate}</Stow>
           {flightConsole}
         </>
       )}

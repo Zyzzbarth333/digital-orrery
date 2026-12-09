@@ -180,6 +180,9 @@ html, body, #root { margin: 0; height: 100%; background: var(--bezel); color: va
   box-shadow: inset 0 0 0 1px var(--seam-strong), inset 0 12px 24px rgba(0, 0, 0, 0.9);
 }
 .scene-overlay { position: absolute; inset: 0; pointer-events: none; overflow: hidden; z-index: 1; }
+/* Black over the sky and its labels for a moment, between the flight down
+   and the ground view, and back (OrreryScene.standAt, leaveGround). */
+.scene-fade { position: absolute; inset: 0; background: #000; pointer-events: none; z-index: 10; }
 .scene-error {
   position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); max-width: 46ch;
   background: var(--window); color: var(--phosphor-dim); text-align: center; display: grid; gap: var(--u);
@@ -742,6 +745,30 @@ details.section > summary > span:first-child { flex: none; white-space: nowrap; 
 @keyframes load-in { from { opacity: 0; } }
 @media (prefers-reduced-motion: reduce) { .load-readout { animation-duration: 0s; } }
 
+/* ---------------- the ground band, across the top of the sky ---------------- */
+/* On the ground (ground-band.tsx): the place, the time here and in UTC,
+   and the Sun, in a readout window like the view plate's, with the load
+   readout under it. It takes no presses: the sky under it still turns. */
+.sky-top {
+  position: absolute; top: 16px; left: 16px; right: 16px; z-index: 3; pointer-events: none;
+  display: flex; flex-direction: column; align-items: flex-start; gap: 8px;
+}
+.sky-top .load-readout { position: static; }
+.ground-band {
+  max-width: 100%; padding: 5px 10px;
+  background: rgba(18, 17, 16, 0.82); border-radius: 2px; box-shadow: 0 0 0 var(--hair) var(--seam-strong);
+  color: var(--phosphor); font: var(--t-text) var(--sans); font-variant-numeric: tabular-nums;
+}
+.ground-band dl { display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 18px; margin: 0; }
+.ground-band dl > div { display: flex; align-items: baseline; gap: 8px; white-space: nowrap; }
+.ground-band dt { font-size: var(--t-label); color: var(--label-dim); }
+.ground-band dd { margin: 0; text-shadow: var(--glow); }
+.ground-band .unit, .ground-band .stage { color: var(--phosphor-dim); text-shadow: none; }
+.ground-band .stage { margin-left: 4px; font-size: var(--t-small); letter-spacing: 0.06em; text-transform: uppercase; }
+.phone .sky-top { top: 8px; left: 8px; right: 8px; }
+.phone .ground-band { padding: 4px 8px; font-size: var(--t-small); }
+.phone .ground-band dl { gap: 0 12px; }
+
 /* ---------------- the view plate, in the sky ---------------- */
 .view-plate {
   position: absolute; bottom: 16px; left: 16px; z-index: 3; pointer-events: none;
@@ -840,6 +867,10 @@ details.section > summary > span:first-child { flex: none; white-space: nowrap; 
   /* The lowest-ranked body labels' halo (DESIGN.md, Labels in the sky): read over the Milky Way too. */
   text-shadow: 0 0 2px var(--window), 0 0 2px var(--window), 0 0 4px var(--window);
 }
+/* The cardinal points on the ground view's horizon (groundView.ts): the
+   rest of the sky's labels' colour and size, on the same halo, hung just
+   under the horizon's line so they never cover it. */
+.sky-name.cardinal { font-size: var(--t-sky); color: var(--label-dim); translate: -50% 30%; }
 /* The star chosen: a thin ring, open at four points so the star itself is not covered. */
 .sky-ring {
   position: absolute; left: 0; top: 0; width: 22px; height: 22px; translate: -50% -50%; pointer-events: none;
@@ -1207,6 +1238,32 @@ circle.dvm-hit { fill: transparent; stroke: none; pointer-events: all; }
 .pass-now { margin-left: auto; padding: 3px 8px; border-radius: 2px; background: var(--window); color: var(--phosphor); font: var(--t-legend-sm) var(--sans); letter-spacing: 0.06em; text-transform: uppercase; box-shadow: inset 0 2px 4px #000; }
 .pass .readout th, .pass .readout td { padding-top: 5px; padding-bottom: 5px; }
 .passes-note { margin: var(--u) 0 0; }
+.passes-elsewhere { margin: 0 0 var(--u); }
+/* ---------------- on the ground, in the plate ---------------- */
+/* Where the chosen one is in the place's sky (body-plate.tsx SkyHere). */
+.tab-body > .strip.sky-here { margin-top: var(--u); }
+.ground-strip { display: flex; flex-direction: column; margin-bottom: calc(2 * var(--u)); }
+.ground-strip > .strip { margin: 0 calc(-2.5 * var(--u)) var(--u); }
+/* "Below the horizon", kept in the page while empty (a live region). */
+.sky-below { margin: 0 0 var(--u); }
+.sky-below:empty { margin: 0; }
+/* "What's up tonight" (whats-up.tsx): the place, the night, and a row for
+   each that rises above 10 degrees, a key that turns the view to it. */
+.place-grid.two { grid-template-columns: 1fr 1fr; }
+.ground-place .place-said { margin: 0 0 var(--u); }
+.ground-place .hint.bad { color: var(--warn); }
+.tonight-list { list-style: none; margin: 0; padding: 0; }
+.tonight-row {
+  width: 100%; display: grid; grid-template-columns: 1fr auto; align-items: baseline; gap: 2px var(--u);
+  padding: 8px 4px; background: transparent; border: 0; border-bottom: var(--hair) solid var(--seam); border-radius: 0;
+  color: var(--ink); text-align: left; cursor: pointer; font: var(--t-text) var(--sans); font-variant-numeric: tabular-nums;
+}
+.tonight-row .name { font: var(--t-label)/1.4 var(--display); letter-spacing: 0.06em; text-transform: uppercase; color: var(--engrave); }
+.tonight-row .mag { font-size: var(--t-small); color: var(--ink-muted); }
+.tonight-row .when, .tonight-row .utc { grid-column: 1 / -1; }
+.tonight-row .utc { font-size: var(--t-small); color: var(--ink-muted); }
+@media (hover: hover) and (pointer: fine) { .tonight-row:hover { background: var(--panel-sunk); } }
+.chart-stand .key.small { margin-left: 4px; }
 /* On a phone the plate's sides are 2u, not 2.5u: its strips run to its
    edges there and no further, so the plate never scrolls sideways. */
 @media (max-width: 720px) {

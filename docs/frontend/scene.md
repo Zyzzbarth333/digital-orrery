@@ -118,6 +118,15 @@ plane is a tenth of the camera's distance from its pivot, between 1 m and
 1 km: 1 km for anything followed from beyond 10 km, as before, and 5 m for a
 craft followed from 50 m ([Camera](camera.md#close-to-a-craft)).
 
+The depth counts in metres. Three's $w$ is in render units of 1000 km, so
+its first resolvable step near the eye is metres wide. `depth.ts` scales $w$
+by $K = 10^6$ (metres per render unit) and divides by
+$\log_2(\text{far} + 1) + \log_2 K$, so the depth is
+$\log_2(1 + wK) / (\log_2(\text{far} + 1) + \log_2 K)$: the same far reach,
+with 24 bits that resolve under a millimetre at 2 m and under a metre at
+100 km. A ground view needs millimetres near the eye; the far views keep
+their reach.
+
 ## Camera
 
 The camera orbits the focused body or craft: distance $d$ in km, azimuth and

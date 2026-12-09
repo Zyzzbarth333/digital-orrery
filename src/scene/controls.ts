@@ -9,6 +9,9 @@
 // turning from where the other is, so the view does not jump. A press
 // that does not move is a click; a double-click recentres.
 
+// A drag's turn, rad per CSS pixel.
+export const TURN_PER_PX = 0.005;
+
 export interface Gestures {
   turn(dAz: number, dEl: number): void;      // rad
   pan(dx: number, dy: number): void;         // CSS px
@@ -66,7 +69,7 @@ export function attachPointer(el: HTMLElement, g: Gestures): void {
     const [x, y] = mid();
     if (down.size === 1) travel = Math.max(travel, Math.hypot(x - sx, y - sy));
     if (mode === 'pan') g.pan(x - lx, y - ly);
-    else g.turn(-(x - lx) * 0.005, (y - ly) * 0.005);
+    else g.turn(-(x - lx) * TURN_PER_PX, (y - ly) * TURN_PER_PX);
     if (down.size === 2) {
       const d = gap();
       if (spread > 0 && d > 0) g.zoom(spread / d);
