@@ -23,11 +23,11 @@
 // - On the ground (setAir) the air is in the picture (air.ts,
 //   docs/frontend/ground-view.md#the-air): the point layer's shader lifts
 //   each star toward the zenith by refraction at its altitude and dims it
-//   by k times the airmass (the uniforms refractOn and zenithRender), the
-//   lines' shader lifts their ends the same way, and what is placed here
-//   (the names, the ring, the tag, a pick) is lifted by the same numbers.
-//   dir() stays the catalogue's direction, which the observer's numbers
-//   take.
+//   by k times the airmass (the define GROUND_AIR and the uniform
+//   zenithRender), the lines' shader lifts their ends the same way, and
+//   what is placed here (the names, the ring, the tag, a pick) is lifted
+//   by the same numbers. dir() stays the catalogue's direction, which the
+//   observer's numbers take.
 
 import * as THREE from 'three';
 import { ScreenLines } from './screenLines';
@@ -84,16 +84,23 @@ export class SkyLayer {
     m.transparent = false;                 // the opaque pass, after the stars (renderOrder)
     m.depthTest = false;
     this.lines.mesh.renderOrder = -998;
-    // The lines' ends lifted as the stars are (air.ts).
+    // The lines' ends lifted as the stars are (air.ts), compiled only on
+    // the ground (GROUND_AIR, setAir): off it the shader is ScreenLines' own.
     Object.assign(m.uniforms, airUniforms());
-    const lifted = m.vertexShader.replace('void main() {', `${AIR_GLSL}
-void main() {
-  vec3 airA = segA, airB = segB;
+    const ends = `  vec4 a = modelViewMatrix * vec4(segA, 1.0);
+  vec4 b = modelViewMatrix * vec4(segB, 1.0);
+`;
+    if (m.vertexShader.split(ends).length !== 2) throw new Error('skyLayer: the lines\' shader has changed');
+    m.vertexShader = m.vertexShader.replace('void main() {', `#ifdef GROUND_AIR
+${AIR_GLSL}
+#endif
+void main() {`).replace(ends, `#ifdef GROUND_AIR
   float airAltA, airAltB;
-  if (refractOn > 0.5) { airA = airLift(segA, airAltA); airB = airLift(segB, airAltB); }`)
-      .replace('vec4(segA, 1.0)', 'vec4(airA, 1.0)').replace('vec4(segB, 1.0)', 'vec4(airB, 1.0)');
-    if (lifted.split('airA, 1.0').length !== 2 || lifted.split('airB, 1.0').length !== 2) throw new Error('skyLayer: the lines\' shader has changed');
-    m.vertexShader = lifted;
+  vec4 a = modelViewMatrix * vec4(airLift(segA, airAltA), 1.0);
+  vec4 b = modelViewMatrix * vec4(airLift(segB, airAltB), 1.0);
+#else
+${ends}#endif
+`);
     this.lines.mesh.visible = false;
     scene.add(this.lines.mesh);
     this.ring = document.createElement('div');

@@ -35,19 +35,19 @@ uniform float level;         // 1 / exposure: a display level through the HDR ou
 uniform float visibility;    // the eye's adaptation and the sky's brightness (OrreryScene.updateAdaptation)
 varying vec3 vDir;
 ${SKY_DETAIL_GLSL}
+#ifdef GROUND_AIR
 ${AIR_GLSL}
+#endif
 void main() {
   #include <logdepthbuf_fragment>
+#ifdef GROUND_AIR
   // On the ground the light seen in a direction left the sky lower down
   // (air.ts), and the air dims it by k times the airmass there.
-  vec3 view = normalize(vDir);
-  float air = 1.0;
-  if (refractOn > 0.5) {
-    float a;
-    view = airLower(view, a);
-    air = pow(10.0, -0.4 * AIR_K * airmassAt(a));
-  }
-  vec3 d = normalize(toEqj * view);
+  float appAlt;
+  vec3 d = normalize(toEqj * airLower(normalize(vDir), appAlt));
+#else
+  vec3 d = normalize(toEqj * vDir);
+#endif
   float ra = atan(d.y, d.x);
   float dec = asin(clamp(d.z, -1.0, 1.0));
   float u = fract(raDirection * (ra - raAtLeft) / (2.0 * PI));
@@ -57,7 +57,10 @@ void main() {
   bool useB = abs(dxB.x) + abs(dyB.x) < abs(dxA.x) + abs(dyA.x);
   vec2 gx = useB ? dxB : dxA, gy = useB ? dyB : dyA;
   vec3 c = skyDetail(textureGrad(starMap, uv, gx, gy).rgb, uv, gx, gy);
-  gl_FragColor = vec4(c * gain * level * visibility * air, 1.0);
+  gl_FragColor = vec4(c * gain * level * visibility, 1.0);
+#ifdef GROUND_AIR
+  gl_FragColor.rgb *= pow(10.0, -0.4 * AIR_K * airmassAt(appAlt));
+#endif
   #include <colorspace_fragment>
 }
 `;
@@ -111,7 +114,9 @@ export function resetStars(mesh: THREE.Mesh): void {
 // tens of thousands of faint stars cost few fragments.
 // On the ground (docs/frontend/ground-view.md#the-air) each star is lifted
 // toward the zenith by refraction and dimmed by k times the airmass at its
-// apparent altitude (air.ts), the numbers observer.js gives.
+// apparent altitude (air.ts), the numbers observer.js gives. That code is
+// compiled only on the ground (GROUND_AIR, air.ts setAir), as the Milky
+// Way's is: off it both shaders are the orbit view's own text.
 // Twinkling (docs/frontend/lighting.md#twinkling, packages/physics/src/scintillation.js):
 // only while the camera looks up through the Earth's lower atmosphere.
 // Each star's light is multiplied by a log-normal factor with mean 1,
@@ -130,7 +135,12 @@ uniform float twR0;         // Rytov variance at the zenith, at the camera's hei
 uniform float twTau;        // the eye's share of the variance at the zenith
 uniform float twDisp;       // colour paths' separation over a Fresnel zone, at the zenith
 uniform float twTime;       // s
+#ifdef GROUND_AIR
 ${AIR_GLSL}
+#define STAR_AT lifted
+#else
+#define STAR_AT position
+#endif
 float twHash(float n) { return fract(sin(n) * 43758.5453123); }
 // About unit variance: three uniforms summed (variance 1/4), interpolated
 // in time with a smoothstep (which keeps about 0.7 of it).
@@ -149,17 +159,16 @@ uniform float size;         // largest sprite, device px
 varying vec3 vColour;
 varying float vSize;
 void main() {
-  vec3 dir = position;
-  float m = mag;
-  if (refractOn > 0.5) {
-    float a;
-    dir = airLift(position, a);
-    m += AIR_K * airmassAt(a);
-  }
-  float peak = peak0 * peakScale * pow(10.0, -0.4 * m) * visibility;
+#ifdef GROUND_AIR
+  float appAlt;
+  vec3 lifted = airLift(position, appAlt);
+  float peak = peak0 * peakScale * pow(10.0, -0.4 * (mag + AIR_K * airmassAt(appAlt))) * visibility;
+#else
+  float peak = peak0 * peakScale * pow(10.0, -0.4 * mag) * visibility;
+#endif
   vec3 tw = vec3(1.0);
   if (twOn > 0.5) {
-    float cz = dot(normalize(dir), twUp);
+    float cz = dot(normalize(STAR_AT), twUp);
     if (cz > 0.0) {
       // Airmass: the plane-parallel sec z, capped near the horizon's 38.
       float sec = min(1.0 / max(cz, 1e-3), 38.0), tz = sqrt(max(sec * sec - 1.0, 0.0));
@@ -176,7 +185,7 @@ void main() {
   }
   float brightest = peak * max(tw.r, max(tw.g, tw.b));
   if (brightest * 512.0 < 1.0) { gl_Position = vec4(2.0, 2.0, 2.0, 1.0); return; }   // too faint to show
-  gl_Position = projectionMatrix * viewMatrix * vec4(dir, 1.0);
+  gl_Position = projectionMatrix * viewMatrix * vec4(STAR_AT, 1.0);
   vColour = tint * tw * (peak * level);
   float r = sigma * sqrt(2.0 * log(brightest * 512.0));
   vSize = min(size, 2.0 * ceil(r) + 1.0);

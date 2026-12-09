@@ -6,6 +6,8 @@
 //   airLower undoes it;
 // - the shaders' refraction and airmass (air.ts AIR_GLSL) are observer.js's
 //   expressions: their GLSL, read as JavaScript, gives the same numbers;
+// - setAir compiles the air into the sky's shaders on the ground only (the
+//   define GROUND_AIR), rebuilding them when that changes, not every frame;
 // - the stars' dimming by the Sun's altitude, and the dome's colours, each
 //   a DESIGN.md token.
 //
@@ -21,7 +23,7 @@ import { refractionDeg, apparentAltDeg, airmass } from '@digital-orrery/physics/
 
 const root = fileURLToPath(new URL('../..', import.meta.url));
 const load = async (id) => (await runnerImport(id, { root, configFile: false, logLevel: 'error' })).module;
-const { AIR_GLSL, airLift, airLower } = await load('/src/scene/air.ts');
+const { AIR_GLSL, airLift, airLower, airUniforms, setAir } = await load('/src/scene/air.ts');
 const { GroundView } = await load('/src/scene/groundView.ts');
 
 let failed = 0;
@@ -85,6 +87,19 @@ console.log('The shaders\' refraction and airmass are observer.js\'s');
   check(worstR < 1e-15 && R(-91) === 0 && R(91) === 0, `airRefractionDeg is refractionDeg from -91° to 91°, the taper below -1° included (worst ${worstR.toExponential(1)}°)`);
   check(worstX < 1e-14 && X(-1.01) >= 1e9, `airmassAt is airmass from -1° to 90° (worst ${worstX.toExponential(1)} of it), and huge below -1°`);
   check(/AIR_K = 0\.200;/.test(AIR_GLSL), 'the shaders\' k is 0.2 mag per airmass, observer.js extinctionMag\'s default');
+}
+
+console.log('The air in the sky\'s shaders on the ground only (air.ts setAir)');
+{
+  const m = new THREE.ShaderMaterial({ uniforms: airUniforms() });
+  const v = [m.version];
+  setAir(m, up); v.push(m.version);
+  setAir(m, up); v.push(m.version);
+  const on = 'GROUND_AIR' in m.defines && m.uniforms.refractOn.value === 1 && m.uniforms.zenithRender.value.equals(up);
+  setAir(m, null); v.push(m.version);
+  setAir(m, null); v.push(m.version);
+  const off = !('GROUND_AIR' in m.defines) && m.uniforms.refractOn.value === 0;
+  check(on && off && v.map((x) => x - v[0]).join() === '0,1,1,2,2', `GROUND_AIR and the zenith on the ground, neither off it; the shader rebuilt when that changes, not every frame (versions ${v.map((x) => x - v[0]).join(', ')})`);
 }
 
 console.log('The sky by the Sun\'s altitude (groundView.ts setSun, its twilight dome)');

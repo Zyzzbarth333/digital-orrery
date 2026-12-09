@@ -10,9 +10,13 @@
 // points and their background in stars.ts, the constellations' lines in
 // skyLayer.ts), and here for what is placed on the CPU (the bodies, the
 // star picked, its ring and tag, the constellations' names). Each shader
-// takes two uniforms: refractOn (1 on the ground) and zenithRender (the
-// place's up, render axes, unit). The camera sits at the render origin, so
-// a position is its direction from the eye.
+// takes the uniform zenithRender (the place's up, render axes, unit). The
+// camera sits at the render origin, so a position is its direction from
+// the eye. The sky's shaders (the stars', the Milky Way's, the lines')
+// include the air under #ifdef GROUND_AIR, a define setAir adds only on
+// the ground, so in orbit they are the same text as before the ground view
+// (docs/frontend/ground-view.md#the-air says why); the satellites' points
+// branch on the uniform refractOn (1 on the ground) instead.
 
 import * as THREE from 'three';
 import { refractionDeg, trueAltDeg } from '@digital-orrery/physics/observer.js';
@@ -76,10 +80,16 @@ export function airUniforms(): { refractOn: THREE.IUniform<number>; zenithRender
   return { refractOn: { value: 0 }, zenithRender: { value: new THREE.Vector3(0, 0, 1) } };
 }
 
-// A material's air on (up: the zenith, render axes, unit) or off (null).
+// A material's air on (up: the zenith, render axes, unit) or off (null);
+// the shader is rebuilt when GROUND_AIR comes or goes.
 export function setAir(m: THREE.ShaderMaterial, up: THREE.Vector3 | null): void {
   m.uniforms.refractOn.value = up ? 1 : 0;
   if (up) (m.uniforms.zenithRender.value as THREE.Vector3).copy(up);
+  if (('GROUND_AIR' in m.defines) !== (up !== null)) {
+    if (up) m.defines.GROUND_AIR = '';
+    else delete m.defines.GROUND_AIR;
+    m.needsUpdate = true;
+  }
 }
 
 const hz = new THREE.Vector3();
