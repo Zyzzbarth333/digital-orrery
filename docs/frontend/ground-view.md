@@ -103,7 +103,7 @@ A builder's read of the first draft asked eight questions.
   The horizon mask is the ground. Everything drawn takes refraction, so nothing drawn contradicts the numbers.
 - **"Apparent" means the geometric direction plus refraction,** which matches what the orbit view draws. Light-time and aberration are left out: under 30″ for the planets and 20.5″ for the stars, about a pixel at a 10° field. The readouts say "geometric + refraction", and the astronomy-engine check is run with aberration off.
 - **Satellite passes take refraction everywhere,** so the drawn ISS rises at the listed time. The satellite plate's rise and set times move by a few seconds, and golden's pass lines are re-recorded in a reviewed diff.
-- **Choosing in ground mode** (a body, star, satellite, spacecraft, craft, small body or landing site) turns the view to it and opens its plate, from the rail, FIND or a sky marker alike, and says so if it is below the horizon. The ground is left only by Esc or a "Fly there" button.
+- **Choosing in ground mode** (a body, star, satellite, spacecraft, craft, small body or landing site) turns the view to it and opens its plate, from the rail, FIND or a sky marker alike, and says so if it is below the horizon. The ground is left by Esc, a "Fly there" button, HOME, or choosing the Earth (under the feet), as [camera.md](camera.md#on-the-ground) has it.
 - **Getting there is a flight,** as every move in the app is: down to about 1 km over the place, then a fade into the ground view. Leaving is the reverse. This keeps clear of the shell's fog near the ground.
 - **The depth in metres comes first** (ADR-0002's decision 7, measured in its spike), as slice 0. It doesn't wait for ADR-0001's hosting decision.
 
@@ -147,7 +147,7 @@ Slice 3, as built: `src/scene/air.ts`, the dome and the sky's dimming in `ground
   - The stars, the Milky Way and the constellation lines are lifted in their shaders. `air.ts` `AIR_GLSL` holds the same expressions as `observer.js`, and `air.test.mjs` checks that they agree. The points and lines are lifted, and the Milky Way shows the true direction under each drawn one. That code is compiled in only on the ground: `setAir` adds the define `GROUND_AIR`, so in orbit these shaders are the same text as before the ground view. Behind a uniform switch alone, the Intel GPU here drew the orbit view's faint stars differently (7 % of a Jupiter view's pixels), and one way of writing the lines' switch drew no lines.
   - The Sun, the Moon, the planets and the barycentres are lifted on the CPU (`airLift`) before they are drawn and labelled. So are the picked star's ring and tag and the constellations' names. A pick lowers the pointer's ray to the true sky first.
   - The light stays where it truly is. The bodies are lit by the Sun's true place, and the Moon takes the Earth's shadow where its lift puts it.
-  - The satellites' points are lifted in their shader, and the satellites' and spacecraft's markers on the CPU. The markers, which are what is clicked, are hidden under the mask's edge, not behind the Earth. Their orbit lines and paths are not lifted.
+  - The satellites' points are lifted in their shader, and the satellites' and spacecraft's markers on the CPU. The markers, which are what is clicked, are hidden under the mask's edge, not behind the Earth. The satellites' orbit lines and the spacecraft's paths are not drawn on the ground, as no orbit line is; they come back on leaving it.
 - **Extinction:** `observer.js` `extinctionMag` is k times the Kasten–Young airmass [2] at the apparent altitude, with k = 0.2 mag per airmass in V [4]. That is 0.2 mag at the zenith, 1.1 mag at 10° up and 7.6 mag at the horizon.
   - Each star's magnitude takes it in the point shader, and the Milky Way is dimmed by the same factor, so faint stars thin out toward the horizon.
   - The bodies' discs are not dimmed; extinction only decides which planets show by day.
@@ -188,16 +188,19 @@ Slice 4, as built:
   - Typed latitude and longitude, checked by `validPlace`.
   - A click on the Earth in the chart view, then its "Stand here".
 
-  A `?ground=` link stands at its own place for that visit and leaves the kept one alone.
+  A `?ground=` link stands at its own place for that visit and leaves the kept one alone. Standing there, the satellite plate's passes are still over the kept place, and the plate says so.
 - **The band** (`ground-band.tsx`), across the top of the sky: the place, the date and time in the device's zone, UTC, and the Sun's true altitude with its twilight stage, to the minute. The zone is the browser's (`ground-time.ts` `fmtBoth`, by `Intl.DateTimeFormat`). It is hidden while the chart view is open.
 - **The plate's two tabs:** on the ground the plate has "What's up" and the chosen object's data. Standing opens What's up; choosing anything opens its data.
 - **What's up tonight** (`whats-up.tsx`):
   - The night is astronomical dusk to dawn (the Sun 18° down), or, where the Sun never sinks that far, the deepest of nautical, civil, or sunset to sunrise, and the plate says which. Where the Sun doesn't set, it says that instead.
-  - The list holds the Moon, the planets, and stars brighter than magnitude 1.5 that stand above 10° at some time in the night (`observer.js` `tonight`), in the order they are highest. Each row gives the magnitude (astronomy-engine's `Illumination` for the Moon and planets), when it rises or "up at dusk", its highest altitude and when, and when it sets or "up at dawn", in the device's zone with UTC under it. Choosing a row turns the view to it and opens its readouts.
-  - The ISS's visible passes in the night (`passes.js` `findPasses`), each with a Go that sets the clock a minute before it rises and follows it. With the satellites off, a key switches them on. With no visible pass, it says how many it makes by day or in the Earth's shadow.
+  - The list holds the Moon, the planets, and stars brighter than magnitude 1.5 that stand above 10° at some time in the night (`observer.js` `tonight`), in the order of when each is highest. Each row gives the magnitude (astronomy-engine's `Illumination` for the Moon and planets), when it rises or "up at dusk", its highest altitude and when, and when it sets or "up at dawn", in the device's zone with UTC under it. Choosing a row turns the view to it and opens its readouts.
+  - The ISS's visible passes from six hours before dusk to six after dawn, so the evening's and the morning's twilight passes too (`passes.js` `findPasses`), each with a Go that sets the clock a minute before it rises and turns the view, once, to where it comes up; the view does not follow it across. With the satellites off, a key switches them on. With no visible pass, it says how many it makes by day or in the Earth's shadow.
+  - While the clock runs at 1 d/s or faster, the tab holds the night it shows and says so: the night moves on every second there, and working out its edges, the list and the passes again takes the main thread about a tenth of a second. A new place still gets its own night. `tonight` works out the Earth's turn once for each time it samples, for all the items together, and gives the same numbers as before, bit for bit.
 - **The readouts:** a body chosen on the ground shows, under "From here" and "geometric + refraction":
   - the apparent and true altitude, the azimuth with its compass point, and the airmass (Kasten–Young; a dash below the horizon);
-  - rise, transit and set in the place's local mean day, each in the device's zone with the date and UTC under it. A day without one shows a dash; a body that never sets or never rises says "Always up" or "Never rises".
+  - rise, transit and set in the place's local mean day, each in the device's zone with the date and UTC under it, and the UTC date too where it is another day ("Tue 10 Nov · Mon 9 Nov 14:50 UTC" in Brisbane). A day without one shows a dash; a body that never sets or never rises says "Always up" or "Never rises", and its transit's altitude says when it is below the horizon.
+
+  A status line under FLY THERE says "Below the horizon" while the chosen one is under it, for a screen reader as well.
 
   The body's usual data follows. A star, satellite, spacecraft or craft shows its altitude, azimuth and airmass. Every readout and row is text, with its source.
 - **Phones:** the sky full screen under the band, and the tabs and readouts in the sheet, whose peek gives the night's edges.
@@ -222,9 +225,9 @@ Slice 4, as built:
   - `src/app/place.test.mjs` checks that a refusal, a browser that can't find you, or one without location leaves the kept place as it was, and that a fix is kept to 4 decimals.
   - The night's edge against astronomy-engine was checked once, by hand: Kennedy's astronomical dusk on 10 Nov 2026 (below).
 - **What's up, in the browser:** at Brisbane on 10 Nov 2026 the list names Jupiter and leaves out the Moon, which sets at 09:13 UTC, before dusk at 09:38. The ISS passes there only by day or in shadow that night (four passes), and the plate says so.
-- **Screenshots:** two gate views, recorded on 9 Dec 2026 at 1440 × 900 with the clock held. The PNGs and their URLs are kept in `~/.cache/digital-orrery/ground/gate-views/` (`URLS.txt`), not in the repo:
-  - `ground-brisbane.png`: `?ground=-27.4698,153.0251&t=2026-11-10T11:00Z`, 21:00 in Brisbane.
-  - `ground-kennedy-dusk.png`: `?ground=28.6084,-80.6043&t=2026-11-10T23:52:08Z`, astronomical dusk at Kennedy by `observer.js`. astronomy-engine gives 23:52:07, and the band reads the Sun at −18.0°.
+- **Screenshots:** two gate views, recorded on 9 Dec 2026 at 1440 × 900 with the clock held, not kept in the repo:
+  - Brisbane at 21:00 there on 10 Nov 2026: `?ground=-27.4698,153.0251&t=2026-11-10T11:00Z`.
+  - Kennedy at astronomical dusk on 10 Nov 2026 by `observer.js`: `?ground=28.6084,-80.6043&t=2026-11-10T23:52:08Z`. astronomy-engine gives 23:52:07, and the band reads the Sun at −18.0°.
 - **Phones:** `npm run bench:frames` at 390 × 844 and DPR 2 for a ground view, within ADR-0002's 2 ms of today's Earth close-up. Its scenario is `ground`: Brisbane at 11:00 UTC on 10 Nov 2026 (21:00 there), the instant of the Brisbane gate view, with What's up open.
 - **Access:** the view can be turned from the keyboard, and every readout is text.
 
@@ -258,6 +261,6 @@ Later:
 
 [2] F. Kasten and A. T. Young, "Revised optical air mass tables and approximation formula," *Applied Optics*, vol. 28, no. 22, p. 4735, 1989, doi: 10.1364/AO.28.004735. Title, authors, volume, issue and first page checked on Crossref, 3 Dec 2026.
 
-[3] D. Cross, "astronomy-engine," the `Horizon` and `SearchRiseSet` functions. [Online]. Available: https://github.com/cosinekitty/astronomy
+[3] D. Cross, "astronomy-engine," the `Horizon` and `SearchRiseSet` functions, version 2.1.19. [Online]. Available: https://github.com/cosinekitty/astronomy. Opened 9 Dec 2026.
 
 [4] D. W. E. Green, "Magnitude corrections for atmospheric extinction," *International Comet Quarterly*, vol. 14, pp. 55–59, Jul. 1992. [Online]. Available: http://www.icq.eps.harvard.edu/ICQExtinct.html. Opened 9 Dec 2026, over HTTP (the HTTPS address fails). It gives roughly 0.2 mag per airmass at visual wavelengths, after B. E. Schaefer (1985, not opened), and 0.25 to 0.4 for a humid site.

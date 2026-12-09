@@ -409,8 +409,12 @@ export class OrreryScene {
   private groundView: GroundView | null = null;
   // The body last chosen on the ground, labelled as the focus until it is left.
   private groundFocus: FocusKey | null = null;
-  // What was last chosen on the ground (aimGroundAt).
+  // What was last chosen on the ground (aimGroundAt), and apart from it a
+  // star chosen there (aimStar), whose plate lies over the last choice's
+  // without replacing it: a click on empty sky lets the star go, and the
+  // readouts and FLY THERE are the last choice's again.
   private groundGoal: { geo: () => Vec3 | null; fly: (() => void) | null } | null = null;
+  private groundStar: Vec3 | null = null;
   private groundPhase: 'off' | 'descend' | 'in' | 'on' | 'out' = 'off';
   private groundGrid = false;
   private fade = 0;
@@ -563,6 +567,7 @@ export class OrreryScene {
       this.setFocusTarget(null);
       this.groundFocus = null;
       this.groundGoal = { geo: () => null, fly: () => this.focusOnSatCloud(key) };
+      this.letStarGo();
       this.satellites.setCloud(key);
       this.onSatCloudPick(key);
       return;
@@ -809,7 +814,7 @@ export class OrreryScene {
     const eqjToRender = renderToEqj().transpose();
     this.sky = new SkyLayer(this.scene, this.overlay, import.meta.env.BASE_URL, (d) => this.behindDisc(d));
     this.sky.eqjToRender = (v) => v.applyMatrix3(eqjToRender).normalize();
-    this.sky.onPick = (i) => { if (i !== null && this.groundPhase === 'on') this.aimStar(i, false); this.onStarPick(i); };
+    this.sky.onPick = (i) => this.pickStar(i);
     this.irregulars.onPick = (key) => this.focusOnSmall(`irr:${key}`);
     this.sites = new LandingSiteLayer(this.overlay);
     this.sites.onPick = (key) => this.focusOnSite(key);
@@ -887,12 +892,13 @@ export class OrreryScene {
   // Leave the ground, if on it, and fly to what was last chosen on it, by
   // that kind's own flight. Without a flight (a star), only leave.
   flyThere(): void {
-    const fly = this.groundGoal?.fly;
+    const fly = this.groundStar ? null : this.groundGoal?.fly;
     this.leaveGround();
     fly?.();
   }
-  // Whether what was last chosen on the ground can be flown to.
-  get groundCanFly(): boolean { return !!this.groundGoal?.fly; }
+  // Whether what was last chosen on the ground can be flown to: not while
+  // a star's plate lies over it.
+  get groundCanFly(): boolean { return !this.groundStar && !!this.groundGoal?.fly; }
 
   private flyToBody(key: FocusKey): void {
     if (this.rig.flying && this.rig.destination.id === `body:${key}`) return;
@@ -936,6 +942,7 @@ export class OrreryScene {
     g.setPlace(p);
     this.groundFocus = null;
     this.groundGoal = null;
+    this.groundStar = null;
     if (this.groundOn) {
       this.groundPhase = 'on';
       this.fadeGoal = 0;
@@ -948,8 +955,13 @@ export class OrreryScene {
     this.focus = 'earth';
     this.loadSurfaces('earth');
     this.onFocusChange('earth');
-    if (!this.states.earth) this.fade = this.fadeGoal = 1;
-    else this.fadeGoal = 0;
+    // Before the first frame the view starts black, the black shown now:
+    // stepGround shows it only as the fade moves, so one frame would flash.
+    if (!this.states.earth) {
+      this.fade = this.fadeGoal = 1;
+      this.fadeEl.style.opacity = '1';
+      this.fadeEl.hidden = false;
+    } else this.fadeGoal = 0;
     const up = this.earthFixedDir(g.eyeSite.U, this.clock.snapshot.timeMs);
     this.rig.flyTo(this.groundAnchor, GROUND_ARRIVE_KM, { az: Math.atan2(up[1], up[0]), el: Math.asin(clampUnit(up[2])) });
     this.onFlight(this.rig.flying);
@@ -963,33 +975,55 @@ export class OrreryScene {
     return r && e ? sub(r as Vec3, e) : null;
   }
 
-  // Where what was last chosen on the ground is in its sky now: azimuth,
-  // true altitude and apparent altitude (geometric + refraction), deg.
-  // Null off the ground.
+  // Where what was last chosen on the ground is in its sky now (the star
+  // chosen over it while there is one): azimuth, true altitude and
+  // apparent altitude (geometric + refraction), deg. Null off the ground.
   groundTargetSky(): { azDeg: number; trueAltDeg: number; apparentAltDeg: number } | null {
-    const g = this.ground, geo = this.groundGoal?.geo();
+    const g = this.ground, geo = this.groundStar ?? this.groundGoal?.geo();
     return g && geo ? skyOf(g.eyeSite, this.clock.snapshot.timeMs, geo) : null;
   }
 
-  // The one way a choice on the ground is taken, whatever its kind: the
-  // view turns to the target's apparent azimuth and altitude (or stays
-  // where it is: turn false), the plate opens (pick) and says when it is
-  // below the horizon, and fly is how "Fly there" gets to it (none for a
-  // star). geo: its place as the Earth's centre sees it, now.
-  private aimGroundAt(geo: () => Vec3 | null, fly: (() => void) | null, pick: () => void, turn = true): void {
+  // The one way a choice on the ground is taken, whatever its kind but a
+  // star's (aimStar): the view turns to the target's apparent azimuth and
+  // altitude, the plate opens (pick) and says when it is below the
+  // horizon, and fly is how "Fly there" gets to it. A star's plate open
+  // over the last choice is closed. geo: its place as the Earth's centre
+  // sees it, now.
+  private aimGroundAt(geo: () => Vec3 | null, fly: (() => void) | null, pick: () => void): void {
     const g = this.groundView!, p = geo();
     if (!p) return;
     this.setFocusTarget(null);
     this.groundFocus = null;
     this.groundGoal = { geo, fly };
-    if (turn) { const sky = skyOf(g.eyeSite, this.clock.snapshot.timeMs, p); g.aimAt(sky.azDeg, sky.apparentAltDeg); }
+    this.letStarGo();
+    const sky = skyOf(g.eyeSite, this.clock.snapshot.timeMs, p);
+    g.aimAt(sky.azDeg, sky.apparentAltDeg);
     pick();
   }
 
-  // A star chosen on the ground, by its direction.
+  // A click on the sky: a star (its index in the point layer), or null for
+  // empty sky, which on the ground lets a chosen star go.
+  private pickStar(index: number | null): void {
+    if (this.groundPhase === 'on') {
+      if (index !== null) this.aimStar(index, false);
+      else this.groundStar = null;
+    }
+    this.onStarPick(index);
+  }
+
+  // A star chosen on the ground, by its direction: its plate lies over the
+  // last choice's, which is kept. The view turns to it (turn), or stays
+  // where it is (a click on it). A star has no flight.
   private aimStar(index: number, turn: boolean): void {
-    const d = this.sky.dir(index, new THREE.Vector3());
-    this.aimGroundAt(() => starGeo([d.x, -d.z, d.y]), null, () => {}, turn);
+    const d = this.sky.dir(index, new THREE.Vector3()), geo = starGeo([d.x, -d.z, d.y]);
+    this.groundStar = geo;
+    if (turn) { const g = this.groundView!, sky = skyOf(g.eyeSite, this.clock.snapshot.timeMs, geo); g.aimAt(sky.azDeg, sky.apparentAltDeg); }
+  }
+  // A choice on the ground while a star is chosen: the star's plate closes.
+  private letStarGo(): void {
+    if (!this.groundStar) return;
+    this.groundStar = null;
+    this.onStarPick(null);
   }
 
   // Leave the ground (Escape): a fade, then a flight from a kilometre over
@@ -1056,6 +1090,7 @@ export class OrreryScene {
       this.setFov(ORBIT_FOV);
       this.groundFocus = null;
       this.groundGoal = null;
+      this.groundStar = null;
       if (this.rig.destination.id === GROUND_ID) { this.flyOut(); this.onFocusChange('earth'); }   // framing the Earth, whatever was chosen on the ground
     }
     this.onGround(on);
@@ -1614,7 +1649,7 @@ export class OrreryScene {
     // view, and the orbit-only layers, hidden, are not worked out.
     const ground = this.ground;
     if (ground) {
-      this.camera.quaternion.copy(ground.pose(tMs, this.meshes.get('earth')!).quaternion);
+      this.camera.quaternion.copy(ground.pose(this.meshes.get('earth')!).quaternion);
       this.setFov(ground.look.fovDeg);
     }
     this.pxScale = pxPerRad(this.camera.fov, this.viewH);

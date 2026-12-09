@@ -38,7 +38,8 @@
 // From the ground (setAir) the points and the named ones' markers are
 // drawn where the air lifts them, by refraction at their true altitude
 // (air.ts, docs/frontend/ground-view.md#the-air), so a pass rises in the
-// picture when the passes' numbers say. Their orbit lines are not.
+// picture when the passes' numbers say. Their orbit lines are not drawn
+// there, as the ground view draws none; they come back on leaving it.
 //
 // The sets, the catalogue's types, search, CelesTrak's live refresh and a
 // debris cloud's figures are in satelliteData.ts.
@@ -568,14 +569,14 @@ export class SatelliteLayer {
     for (const [id, o] of this.orbits) {
       o.line.position.copy(er);
       const n = this.named.find((x) => x.id === id);
-      o.line.visible = !!n && this.namedOn(n) && this.fade > 0 && Number.isFinite(o.tc);
+      o.line.visible = !!n && this.namedOn(n) && this.fade > 0 && Number.isFinite(o.tc) && !this.air;
       const m = o.line.material as THREE.ShaderMaterial;
       m.uniforms.now.value = (timeMs - o.tc) / o.period;
       m.uniforms.level.value = level * (id === this.focusId ? 1.6 : 1);
     }
     if (this.crowdLines) {
       this.crowdLines.position.copy(er);
-      this.crowdLines.visible = this.layerOn.active && this.fade > 0;
+      this.crowdLines.visible = this.layerOn.active && this.fade > 0 && !this.air;
       const m = this.crowdLines.material as THREE.LineBasicMaterial;
       m.color.setScalar(CROWD_OPACITY * level);
     }

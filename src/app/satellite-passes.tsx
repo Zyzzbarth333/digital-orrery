@@ -5,6 +5,8 @@
 // one copy shared with the ground view's plates), then the
 // satellite's next passes over it in the coming three days, each with its
 // rise, culmination and set, where in the sky, and whether it can be seen.
+// Standing on the ground at another place (a ?ground= link, which leaves
+// the kept place alone), it says the passes are over the kept one.
 // The search runs in a worker (passes.worker.ts, packages/physics/src/passes.js);
 // the ground track on the Earth is src/scene/groundTrack.ts.
 
@@ -16,7 +18,7 @@ import { siteOf } from '@digital-orrery/physics/site.js';
 import type { PassRequest } from './passes.worker';
 import type { GroundTrack } from '../scene/groundTrack';
 import type { PlateSat } from './satellite-plate';
-import { keptPlace, onPlace, placeLabel, requestPlace, savePlace, validPlace } from './place';
+import { keptPlace, onPlace, placeLabel, requestPlace, savePlace, validPlace, type Place } from './place';
 
 interface SkyPoint { t: number; azDeg: number; elDeg: number; rangeKm: number }
 interface Pass {
@@ -39,7 +41,7 @@ const dir = (p: SkyPoint) => `${p.azDeg.toFixed(0)}° ${compass(p.azDeg)}`;
 let worker: Worker | null = null;
 let nextId = 1;
 
-export function SatellitePasses({ clock, sat, track }: { clock: SimClock; sat: PlateSat; track: GroundTrack | null }) {
+export function SatellitePasses({ clock, sat, track, standing = null }: { clock: SimClock; sat: PlateSat; track: GroundTrack | null; standing?: Place | null }) {
   // The kept place: set here, by the ground view's plate or the chart (place.ts).
   const place = useSyncExternalStore(onPlace, keptPlace);
   const [draft, setDraft] = useState(() => ({ lat: String(place.lat), lon: String(place.lon), h: String(place.heightM) }));
@@ -113,6 +115,9 @@ export function SatellitePasses({ clock, sat, track }: { clock: SimClock; sat: P
   return (
     <section className="passes" aria-label="Passes over a place">
       <p className="strip split" aria-hidden="true"><span>Passes over</span><span>UTC</span></p>
+      {standing && (standing.lat !== place.lat || standing.lon !== place.lon) && (
+        <p className="hint passes-elsewhere">Over your kept place below, not where you stand ({placeLabel(standing)})</p>
+      )}
       <div className="place-grid">
         <label className="num"><span className="engraved" title="Geodetic latitude, north positive">Latitude</span>
           <input className="input" type="number" step="any" min={-90} max={90} aria-invalid={bad('lat')} value={draft.lat} onChange={(e) => edit('lat', e.target.value)} /><span className="unit">°N</span>

@@ -23,7 +23,7 @@ import { ROTATION } from '@digital-orrery/physics/pck.data.js';
 import { helioStateEcl, fromDe442 } from '@digital-orrery/physics/ephemeris.js';
 import { PlateBody, Readout, fmtGroup, sig10, type Row } from './readout';
 import { keptPlace, onPlace, placeLabel } from './place';
-import { fmtBoth, localDay } from './ground-time';
+import { dayAndUtc, fmtBoth, localDay } from './ground-time';
 import { geoEqjAt } from './whats-up';
 import { airmass, riseTransitSet, topocentric } from '@digital-orrery/physics/observer.js';
 import type { siteOf } from '@digital-orrery/physics/site.js';
@@ -105,8 +105,8 @@ function period(days: number): { value: string; unit: string } {
 // altitude (geometric + refraction, Saemundsson) and true altitude, its
 // azimuth and airmass (Kasten and Young), and, for a body, its rise,
 // transit and set in the place's day (observer.js), each in this device's
-// zone with UTC beside it. Light time and aberration are left out (under
-// 30 arcsec for the planets).
+// zone with UTC beside it, and the UTC date too where it is another day.
+// Light time and aberration are left out (under 30 arcsec for the planets).
 const COMPASS = ['N', 'NNE', 'NE', 'ENE', 'E', 'ESE', 'SE', 'SSE', 'S', 'SSW', 'SW', 'WSW', 'W', 'WNW', 'NW', 'NNW'];
 const deg = (d: number, dp = 2) => (d < 0 ? `−${(-d).toFixed(dp)}` : d.toFixed(dp));
 type RiseSet = ReturnType<typeof riseTransitSet> & { day: number };
@@ -124,9 +124,11 @@ function skyRows(sky: SkyNow, src: string, rs: RiseSet | null): Row[] {
   const when = (label: string, t: number | null, more = ''): Row => {
     if (t === null) return { label, value: '—', alt: `none in the day ${on}`, src, derived: true, info: 'ground-rise-set' };
     const f = fmtBoth(t);
-    return { label, value: f.local, unit: f.zone, alt: `${localDay(t)} · ${f.utc} UTC${more}`, src, derived: true, info: 'ground-rise-set' };
+    return { label, value: f.local, unit: f.zone, alt: `${dayAndUtc(t)}${more}`, src, derived: true, info: 'ground-rise-set' };
   };
-  const transit = when('Transit', rs.transit, rs.transit === null ? '' : `, ${deg(rs.maxAltDeg, 1)}° up`);
+  // The true altitude at transit: under the horizon for a body that never rises.
+  const high = rs.maxAltDeg < 0 ? `, ${deg(rs.maxAltDeg, 1)}° (below the horizon)` : `, ${deg(rs.maxAltDeg, 1)}° up`;
+  const transit = when('Transit', rs.transit, rs.transit === null ? '' : high);
   if (rs.always) return [...rows, { label: 'Rise and set', value: rs.always === 'up' ? 'Always up' : 'Never rises', alt: on, src, derived: true, info: 'ground-rise-set' }, transit];
   return [...rows, when('Rise', rs.rise), transit, when('Set', rs.set)];
 }
@@ -156,11 +158,14 @@ function useSkyHere(ground: GroundSky | undefined, key: FocusKey, now: number, s
 }
 
 // The sky block and FLY THERE, which leaves the ground for the normal
-// flight; then the rows below it (a body's data), if any.
-function SkyHere({ rows, ground, data }: { rows: Row[]; ground: GroundSky; data?: Row[] }) {
+// flight; then the rows below it (a body's data), if any. A status line,
+// always there so a screen reader hears it change, says "Below the
+// horizon" while the target is under it (below: its apparent altitude < 0).
+function SkyHere({ rows, ground, below, data }: { rows: Row[]; ground: GroundSky; below: boolean; data?: Row[] }) {
   return (
     <>
       {ground.onFly && <div className="keys-row wrap"><button type="button" className="key small" onClick={ground.onFly} title="Leave the ground and fly to it">Fly there</button></div>}
+      <p className="hint sky-below" role="status">{below ? 'Below the horizon' : ''}</p>
       <h3 className="strip split sky-here"><span>From here</span><span>geometric + refraction</span></h3>
       <Readout rows={rows} />
       {data && <><h3 className="strip">Data</h3><Readout rows={data} /></>}
@@ -175,7 +180,7 @@ function GroundStrip({ clock, ground }: { clock: SimClock; ground?: GroundSky })
   useClock(clock);
   const sky = ground?.sky() ?? null;
   if (!ground || !sky) return null;
-  return <div className="ground-strip"><SkyHere rows={skyRows(sky, 'topo', null)} ground={ground} /></div>;
+  return <div className="ground-strip"><SkyHere rows={skyRows(sky, 'topo', null)} ground={ground} below={sky.apparentAltDeg < 0} /></div>;
 }
 
 // The plate's kind line on the ground: it says when the body is under the horizon.
@@ -371,7 +376,7 @@ function DataPlate({ clock, focus, frame = 'sun', onStand, ground }: { clock: Si
         <span className="hint">{placeLabel(kept)}</span>
       </div>
     </>
-  ) : ground && here ? <SkyHere rows={here.rows} ground={ground} data={rows} /> : undefined;
+  ) : ground && here ? <SkyHere rows={here.rows} ground={ground} below={here.sky.apparentAltDeg < 0} data={rows} /> : undefined;
   return <PlateBody title={b.name} kind={belowHorizon(here?.sky.apparentAltDeg ?? null, kind)} rows={rows} peek={peek} readout={stand} />;
 }
 
@@ -408,5 +413,5 @@ function BaryPlate({ clock, bary, frame = 'sun', ground }: { clock: SimClock; ba
   // The phone's peek: how far from Earth, and from the frame's centre.
   return <PlateBody title={b.name} kind={belowHorizon(here?.sky.apparentAltDeg ?? null, kind)} rows={rows}
     peek={here ? byLabel(here.rows, 'Altitude', 'Azimuth') : byLabel(rows, 'From Earth', ssb ? 'From the SSB' : 'From the Sun')}
-    readout={ground && here ? <SkyHere rows={here.rows} ground={ground} data={rows} /> : undefined} />;
+    readout={ground && here ? <SkyHere rows={here.rows} ground={ground} below={here.sky.apparentAltDeg < 0} data={rows} /> : undefined} />;
 }

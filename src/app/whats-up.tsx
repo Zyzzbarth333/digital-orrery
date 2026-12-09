@@ -9,12 +9,13 @@
 // the ISS's visible passes (passes.js findPasses). Every time is in this
 // device's zone with UTC beside it (ground-time.ts). Choosing a row turns
 // the view to it, as the rail does on the ground (OrreryScene.aimGroundAt).
+// While the clock runs at a day a second or faster, the tab holds its night.
 // Also the positions the ground's readouts share: a body's place as the
 // Earth's centre sees it (geoEqjAt) and the Sun's altitude (sunAltAt).
 
-import { useEffect, useMemo, useState, type FormEvent } from 'react';
+import { useEffect, useMemo, useRef, useState, type FormEvent } from 'react';
 import { Body as AeBody, Illumination } from 'astronomy-engine';
-import { useClockValue, type SimClock } from './clock';
+import { useClockValue, type ClockState, type SimClock } from './clock';
 import { fmtBoth, nightKeeper } from './ground-time';
 import { placeLabel, requestPlace, savePlace, validPlace, type Place } from './place';
 import { Readout, type Row } from './readout';
@@ -61,6 +62,13 @@ function nightAbout(site: Site, t: number) {
   return keeper.at(t);
 }
 
+// At a day a second or faster the night moves on every second, and working
+// it out again (its edges, the list and the ISS's passes: about a tenth of
+// a second on the main thread) would stall the frame each time: the tab
+// holds the night it has, and says so.
+const HOLD_RATE = 86400;
+const holding = (s: ClockState) => s.playing && Math.abs(s.rate) >= HOLD_RATE;
+
 // The night's edges by the level the Sun sinks to (ground-time.ts nightOf).
 const EDGES: Record<number, [string, string]> = {
   [-18]: ['Astronomical dusk', 'Dawn'], [-12]: ['Nautical dusk', 'Nautical dawn'],
@@ -106,18 +114,20 @@ export function WhatsUp({ clock, place, site, sky, iss, onSats, onStand, pick }:
   clock: SimClock; place: Place; site: Site; sky: SkyLayer; iss: IssSat | null; onSats: () => void;
   onStand: (p: Place) => void; pick: TonightPick;
 }) {
-  const now = useClockValue(clock, (s) => Math.floor(s.timeMs / 60e3)) * 60e3;
-  const night = nightAbout(site, now);
+  // The clock's minute, or null while it runs at a day a second or faster:
+  // then the night shown is held (a new place still gets its own).
+  const minute = useClockValue(clock, (s) => (holding(s) ? null : Math.floor(s.timeMs / 60e3)));
+  const held = minute === null;
+  const kept = useRef<{ site: Site; night: ReturnType<typeof nightAbout> } | null>(null);
+  const night = held && kept.current?.site === site ? kept.current.night : nightAbout(site, held ? clock.snapshot.timeMs : minute * 60e3);
+  kept.current = { site, night };
   // The sky catalogue (2.95 MB), fetched for the stars' names and places,
   // once the point layer's magnitudes are in too (each loads on its own).
-  const magsIn = () => !Number.isNaN(sky.magOf(0));
-  const [cat, setCat] = useState<SkyCatalogue | null>(() => (magsIn() ? sky.ready : null));
+  const [cat, setCat] = useState<SkyCatalogue | null>(() => (Number.isNaN(sky.magOf(0)) ? null : sky.ready));
   useEffect(() => {
-    let on = true, timer: ReturnType<typeof setTimeout> | undefined;
-    const wait = (c: SkyCatalogue) => { if (!on) return; if (magsIn()) setCat(c); else timer = setTimeout(() => wait(c), 500); };
-    void sky.load().then(wait, () => {});
-    return () => { on = false; clearTimeout(timer); };
-    // oxlint-disable-next-line react-hooks/exhaustive-deps -- magsIn reads only sky
+    let on = true;
+    void Promise.all([sky.load(), sky.starsReady]).then(([c]) => { if (on) setCat(c); }, () => {});
+    return () => { on = false; };
   }, [sky]);
 
   const list = useMemo(() => {
@@ -156,6 +166,7 @@ export function WhatsUp({ clock, place, site, sky, iss, onSats, onStand, pick }:
       <PlaceForm place={place} onStand={onStand} />
       <h3 className="strip split"><span>The night</span><span>{night && night.level !== -18 ? 'no astronomical night' : 'Sun 18° down'}</span></h3>
       {night ? <Readout rows={nightRows} /> : <p className="status">The Sun does not set here tonight</p>}
+      {held && <p className="status">Held while the clock runs at 1 d/s or faster</p>}
       <h3 className="strip split"><span>What&apos;s up</span><span>above {MIN_ALT_DEG}°</span></h3>
       {night && (list.length ? (
         <ul className="tonight-list">

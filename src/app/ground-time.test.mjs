@@ -91,5 +91,24 @@ console.log('The night about a time, from the Sun\'s altitude');
   check('dawns coming earlier each day: 5 minutes after this dawn\'s time a day back is still the night before', () => rising(t5) < -18 && same(keepR(t5), nightOf(rising, t5)) && keepR(t5).to > t5);
 }
 
+// A readout's date line: the date in this device's zone, then the UTC
+// time, with the UTC date beside it where that is another day. The same
+// instants in three zones, the module loaded afresh in each (its
+// formatters take the zone when they are made), then the zone put back.
+console.log('A time\'s date in this device\'s zone, and in UTC where that is another day');
+{
+  const was = process.env.TZ;
+  const inZone = async (tz) => { process.env.TZ = tz; return load('/src/app/ground-time.ts'); };
+  const bne = await inZone('Australia/Brisbane'), ny = await inZone('America/New_York'), utc = await inZone('UTC');
+  if (was === undefined) delete process.env.TZ; else process.env.TZ = was;
+  const late = Date.UTC(2026, 10, 9, 14, 50), early = Date.UTC(2026, 10, 10, 2);
+  check('the UTC date of 14:50 UTC on 9 Nov is Mon 9 Nov, and of 00:00 UTC on 10 Nov Tue 10 Nov, in Brisbane, New York and UTC alike', () =>
+    [bne, ny, utc].every((m) => /^Mon,? 9 Nov$/.test(m.utcDay(late)) && /^Tue,? 10 Nov$/.test(m.utcDay(Date.UTC(2026, 10, 10)))));
+  check('in Brisbane, 14:50 UTC on 9 Nov is 00:50 on 10 Nov: "Tue 10 Nov · Mon 9 Nov 14:50 UTC"', () => /^Tue,? 10 Nov · Mon,? 9 Nov 14:50 UTC$/.test(bne.dayAndUtc(late)));
+  check('in Brisbane, 02:00 UTC on 10 Nov is noon the same day: "Tue 10 Nov · 02:00 UTC", one date', () => /^Tue,? 10 Nov · 02:00 UTC$/.test(bne.dayAndUtc(early)));
+  check('in New York, 02:00 UTC on 10 Nov is 21:00 on 9 Nov: "Mon 9 Nov · Tue 10 Nov 02:00 UTC"', () => /^Mon,? 9 Nov · Tue,? 10 Nov 02:00 UTC$/.test(ny.dayAndUtc(early)));
+  check('in UTC the dates are the same: one date', () => /^Mon,? 9 Nov · 14:50 UTC$/.test(utc.dayAndUtc(late)) && /^Tue,? 10 Nov · 02:00 UTC$/.test(utc.dayAndUtc(early)));
+}
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

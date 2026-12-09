@@ -1036,7 +1036,7 @@ export const TAG_INFO = {
     what: 'How high it is from the place on the ground: the true (geometric) altitude above the plane square to the WGS-84 ellipsoid at the eye, 1.7 m up, and the apparent one, lifted by the air\'s refraction, which is where it is seen and drawn. Light time and aberration are left out: under 30″ for the planets and 20.5″ for the stars.',
     tex: ['\\sin h = \\hat{\\mathbf u}\\cdot\\frac{\\mathbf r - \\mathbf r_\\text{eye}}{|\\mathbf r - \\mathbf r_\\text{eye}|}', 'h_\\text{app} = h + R(h),\\quad R = \\frac{1.02}{\\tan\\left(h + \\frac{10.3}{h + 5.11}\\right)}\\ \\text{arcmin}'],
     where: 'û: the ellipsoid\'s normal at the place; r: the body\'s place (DE442 inside 2000 to 2050, else astronomy-engine) or a star\'s direction, turned into the Earth\'s frame; R: Saemundsson\'s refraction for 1010 hPa and 10 °C, 0.48° at the horizon',
-    source: 'G. Saemundsson, Sky & Telescope 72, 70 (1986); astronomy-engine Refraction (check) · docs/frontend/ground-view.md',
+    source: 'T. Saemundsson, Sky & Telescope 72, 70 (1986); astronomy-engine Refraction (check) · docs/frontend/ground-view.md',
   },
   'ground-az': {
     what: 'Which way to face: the direction of it along the horizon, clockwise from true north, in the place\'s east-north-up frame. Refraction lifts it but leaves its azimuth as it is.',

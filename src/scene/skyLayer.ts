@@ -55,6 +55,9 @@ export class SkyLayer {
   readonly lines: ScreenLines;
   private pos: Float32Array | null = null;
   private mag: Float32Array | null = null;
+  // Resolved once the point layer, and with it the stars' magnitudes, is in (setStars).
+  private starsIn: () => void = () => {};
+  readonly starsReady = new Promise<void>((done) => { this.starsIn = done; });
   private points: THREE.Points | null = null;
   private raw: Int16Array | null = null;
   private cons: Constellation[] = [];
@@ -126,6 +129,7 @@ ${ends}#endif
     this.raw = data;
     this.pos = (points.geometry.getAttribute('position') as THREE.BufferAttribute).array as Float32Array;
     this.mag = (points.geometry.getAttribute('mag') as THREE.BufferAttribute).array as Float32Array;
+    this.starsIn();
     if (this.cons.length) this.buildLines();
   }
 

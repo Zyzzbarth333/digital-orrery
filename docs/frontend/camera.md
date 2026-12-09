@@ -73,7 +73,10 @@ the camera on the Earth at a place, as a planetarium app would
   star is put 1e12 km out along its direction, `groundAim.ts`). The plate
   says "Below the horizon" while the target is under it (the view then
   rests at the −5° floor), and its FLY THERE key leaves the ground and
-  flies to it as that kind would from orbit; a star has none. Only Esc,
+  flies to it as that kind would from orbit; a star has none. A star's
+  plate lies over the last choice's: a click on empty sky closes it and
+  gives back the last choice's readouts and FLY THERE, and the next
+  choice of anything else closes it too. Only Esc,
   HOME, FLY THERE, or choosing the Earth (under the feet) leave. A debris
   cloud has no place of its own: the view stays, its plate opens with FLY
   THERE and no altitude.
@@ -84,7 +87,9 @@ the camera on the Earth at a place, as a planetarium app would
   near plane is 5 cm, which the depth in metres resolves.
 - **Controls:** a drag turns the view so the sky follows the pointer; the
   wheel and a pinch widen or narrow the field; the arrows alone turn it 2°
-  a press (the rate and the bodies wait), Shift and the arrows 15°.
+  a press (the rate and the bodies wait), Shift and the arrows 15°. With
+  the focus on a control, or in the plate, the rail or the sheet, the
+  arrows alone are theirs.
 - **The ground:** a dark disc on the tangent plane, its edge at the
   horizon's dip (2.5′ for a 1.7 m eye, from the meridian's radius of
   curvature), outlined, with N, E, S and W hung under the line. It's

@@ -120,8 +120,26 @@ function eqjToItrf(utcMs) {
  * @returns {{ azDeg: number, trueAltDeg: number, apparentAltDeg: number, rangeKm: number }}
  */
 export function topocentric(site, utcMs, rIcrfGeoKm) {
-  const l = lookAngles(site, matVec(eqjToItrf(utcMs), rIcrfGeoKm));
+  return seenFrom(site, eqjToItrf(utcMs), rIcrfGeoKm);
+}
+
+// topocentric's answer, with the Earth's turn (eqjToItrf) at the time given.
+function seenFrom(site, M, rIcrfGeoKm) {
+  const l = lookAngles(site, matVec(M, rIcrfGeoKm));
   return { azDeg: l.azDeg, trueAltDeg: l.elDeg, apparentAltDeg: apparentAltDeg(l.elDeg), rangeKm: l.rangeKm };
+}
+
+// eqjToItrf, each time's matrix worked out once and kept: tonight()'s items
+// are all sampled at the same times, so they share the Earth's turn there
+// (about two thirds of its sums). It is the same matrix, so every answer is
+// the same bit for bit.
+function sharedTurn() {
+  const kept = new Map();
+  return (utcMs) => {
+    let M = kept.get(utcMs);
+    if (!M) { M = eqjToItrf(utcMs); kept.set(utcMs, M); }
+    return M;
+  };
 }
 
 // Bisect f, which changes sign between a and b (fa = f(a)), to TOL_MS.
@@ -139,9 +157,10 @@ function bisect(f, a, b, fa) {
 // direction crossing the meridian from east to west), each or null, the
 // true altitude at transit (else at the higher end of the span) and when,
 // and whether it is up at t0. Sampled every STEP_MS, so a body up or down
-// for under 10 minutes at a time is missed.
-function events(site, t0, t1, posAt, h0) {
-  const at = (t) => topocentric(site, t, posAt(t));
+// for under 10 minutes at a time is missed. turn: eqjToItrf, or a
+// sharedTurn() that several bodies' events share.
+function events(site, t0, t1, posAt, h0, turn = eqjToItrf) {
+  const at = (t) => seenFrom(site, turn(t), posAt(t));
   const alt = (t) => at(t).trueAltDeg - h0;
   // The east component of the direction, sin(az) cos(alt): east of the
   // meridian before transit, west after.
@@ -199,9 +218,9 @@ export function riseTransitSet(site, dayStartUtcMs, posAt, semiDiameterDeg = 0) 
  * @returns {{ key: string, name: string, riseMs: number | null, setMs: number | null, maxAltDeg: number, maxAtMs: number, mag?: number }[]}
  */
 export function tonight(site, nightUtcMs, items, minAltDeg = 10) {
-  const [t0, t1] = nightUtcMs, out = [];
+  const [t0, t1] = nightUtcMs, out = [], turn = sharedTurn();
   for (const it of items) {
-    const e = events(site, t0, t1, it.posAt, HORIZON_DEG - (it.semiDiameterDeg ?? 0));
+    const e = events(site, t0, t1, it.posAt, HORIZON_DEG - (it.semiDiameterDeg ?? 0), turn);
     if (e.maxAltDeg < minAltDeg) continue;
     out.push({ key: it.key, name: it.name, riseMs: e.rise, setMs: e.set, maxAltDeg: e.maxAltDeg, maxAtMs: e.maxAtMs, ...(it.mag === undefined ? {} : { mag: it.mag }) });
   }

@@ -23,7 +23,8 @@
 //   moves.
 // - From the ground (setAir) a marker is placed where the air lifts its
 //   craft, by refraction at its true altitude (air.ts,
-//   docs/frontend/ground-view.md#the-air); the paths are not.
+//   docs/frontend/ground-view.md#the-air); the paths are not drawn there,
+//   as the ground view draws no orbit lines, and come back on leaving it.
 
 import * as THREE from 'three';
 import { eqjToEcl } from '@digital-orrery/physics/ephemeris.js';
@@ -288,7 +289,7 @@ export class SpacecraftLayer {
       if (!q) continue;
       const o = this.centreAt(q.line.userData.centre as string);
       if (!o || !Number.isFinite(q.tc)) { q.line.visible = false; continue; }
-      q.line.visible = true;
+      q.line.visible = this.up === null;
       q.line.position.set((o[0] - cam[0]) / UNIT_KM, (o[2] - cam[2]) / UNIT_KM, -(o[1] - cam[1]) / UNIT_KM);
       const m = q.line.material as THREE.ShaderMaterial;
       m.uniforms.now.value = (timeMs - q.tc) / q.span;

@@ -258,8 +258,8 @@ export class GroundView {
   // The camera this frame, in the scene's render axes: the eye, and the
   // turn that aims the camera's -z along the look with its +y up the
   // vertical. earthMesh: the Earth's mesh, placed and turned for the
-  // frame's time (utcMs) already. The objects returned are reused.
-  pose(_utcMs: number, earthMesh: THREE.Object3D): { position: THREE.Vector3; quaternion: THREE.Quaternion } {
+  // frame's time already. The objects returned are reused.
+  pose(earthMesh: THREE.Object3D): { position: THREE.Vector3; quaternion: THREE.Quaternion } {
     const q = earthMesh.quaternion;
     this.eye.fromArray(this.site.r).multiplyScalar(1 / UNIT_KM).applyQuaternion(q).add(earthMesh.position);
     this.frame.copy(q).multiply(this.enu);

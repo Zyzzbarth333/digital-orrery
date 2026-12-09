@@ -108,7 +108,7 @@ console.log('The sky by the Sun\'s altitude (groundView.ts setSun, its twilight 
   // is +x, east +y, north +z.
   const g = new GroundView(new THREE.Scene());
   g.setPlace({ lat: 0, lon: 0, heightM: 0 });
-  g.pose(0, new THREE.Object3D());
+  g.pose(new THREE.Object3D());
   const sunAt = (alt) => new THREE.Vector3(Math.sin(alt * DEG), Math.cos(alt * DEG), 0).multiplyScalar(1.5e5);
   const SEEN = [[-40, 0], [-18, 0], [-15, 1], [-12, 2], [-9, 3.5], [-6, 5], [-3, 8.5], [0, 12], [30, 12]];
   const off = SEEN.filter(([a, m]) => { const left = g.setSun(sunAt(a)); return Math.abs(left / 10 ** (-0.4 * m) - 1) > 1e-9 || Math.abs(g.sunAltDeg - a) > 1e-9; });

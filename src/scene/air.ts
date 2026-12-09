@@ -60,8 +60,9 @@ vec3 airLift(vec3 p, out float appAlt) {
   return len * (cos(a) * (hz / hl) + sin(a) * zenithRender);
 }
 // A drawn (apparent) direction, unit, lowered to the true one it shows
-// (refraction undone, four fixed-point steps: about 1e-4 deg at the
-// horizon); appAlt: its apparent altitude, deg.
+// (refraction undone, four fixed-point steps: within 5.3e-4 deg, 1.9
+// arcsec, the worst at an apparent -0.29 deg); appAlt: its apparent
+// altitude, deg.
 vec3 airLower(vec3 d, out float appAlt) {
   float s = dot(d, zenithRender);
   vec3 hz = d - s * zenithRender;

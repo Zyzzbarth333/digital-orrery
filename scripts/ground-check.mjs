@@ -143,4 +143,4 @@ await withBrowser({ url, dist, gpu, ...VIEW }, async ({ base, browser }) => {
     (hide) => `orrery.satellites.markers.get(${SAT.id}).style.visibility = ${hide ? '"hidden"' : '""'}`);
 });
 console.log(`\nworst ${worst.toFixed(3)} px (within ${LIMIT_PX} px: ${worst <= LIMIT_PX ? 'yes' : 'no'})`);
-if (worst > LIMIT_PX) process.exitCode = 1;
+if (!(worst <= LIMIT_PX)) process.exitCode = 1;   // a NaN fails too

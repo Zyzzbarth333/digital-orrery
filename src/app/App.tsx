@@ -573,8 +573,11 @@ export function App() {
       if (e.key === '-' || e.key === '_') { typeStep.set(typeStep.get() - 1); e.preventDefault(); return; }
       // Shift and the arrows turn the view; [ and ] zoom it out and in.
       if (e.shiftKey && e.key.startsWith('Arrow')) { viewStep(e.key.slice(5).toLowerCase() as ViewStep); e.preventDefault(); return; }
-      // On the ground the arrows alone turn the view, 2 degrees a press.
+      // On the ground the arrows alone turn the view, 2 degrees a press,
+      // but for a focused control or a key in a panel that scrolls (the
+      // plate, the rail, the sheet), whose arrows are its own.
       if (grounded && e.key.startsWith('Arrow')) {
+        if ((e.target as Element | null)?.closest?.(`${OWN_KEYS}, .plate, .rail, .sheet-body`)) return;
         const k = e.key.slice(5), step = (2 * Math.PI) / 180;
         scene.current?.turn(k === 'Left' ? step : k === 'Right' ? -step : 0, k === 'Up' ? -step : k === 'Down' ? step : 0);
         e.preventDefault(); return;
@@ -708,7 +711,7 @@ export function App() {
         : infoView?.orbit ? <OrbitPlate clock={clock} body={infoView.orbit} />
         : siteView ? <LandingSitePlate clock={clock} site={siteView} />
         : probeView && scene.current ? <SpacecraftPlate clock={clock} probe={probeView} layer={scene.current.spacecraft} />
-        : satView ? <SatellitePlate clock={clock} sat={satView} source={scene.current?.satellites.sourceOf(satView.named.id) ?? satNamed.source} track={scene.current?.groundTrack ?? null} />
+        : satView ? <SatellitePlate clock={clock} sat={satView} source={scene.current?.satellites.sourceOf(satView.named.id) ?? satNamed.source} track={scene.current?.groundTrack ?? null} standing={groundAt} />
         : cloudView ? <SatCloudPlate cloud={cloudView} /> : null} />
   );
   const flight = { mission, consoleOpen, onToggleConsole: () => setConsoleOpen(!consoleOpen), following, onFollow: followCraft };

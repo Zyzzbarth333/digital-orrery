@@ -7,7 +7,7 @@
 // + log2 K): the same far reach, but the 24 bits now start at a metre, so
 // a ground view resolves millimetres. Three's logDepthBufFC is
 // 2 / log2(far + 1), so the divisor is 2 / logDepthBufFC + log2 K.
-// docs/frontend/scene.md#precision.
+// docs/frontend/scene.md#floating-origin.
 
 import * as THREE from 'three';
 import { UNIT_KM } from './units';

@@ -12,6 +12,7 @@
 const LOCAL = new Intl.DateTimeFormat('en-AU', { hour: '2-digit', minute: '2-digit', hourCycle: 'h23', timeZoneName: 'short' });
 const UTC = new Intl.DateTimeFormat('en-AU', { hour: '2-digit', minute: '2-digit', hourCycle: 'h23', timeZone: 'UTC' });
 const DAY = new Intl.DateTimeFormat('en-AU', { weekday: 'short', day: 'numeric', month: 'short' });
+const UTC_DAY = new Intl.DateTimeFormat('en-AU', { weekday: 'short', day: 'numeric', month: 'short', timeZone: 'UTC' });
 
 const part = (parts: Intl.DateTimeFormatPart[], type: Intl.DateTimeFormatPartTypes) => parts.find((p) => p.type === type)?.value ?? '';
 
@@ -26,6 +27,22 @@ export function fmtBoth(utcMs: number): { local: string; utc: string; zone: stri
 
 /** The date in this device's zone: "Tue 10 Nov". */
 export const localDay = (utcMs: number): string => DAY.format(new Date(utcMs));
+
+/**
+ * The date in UTC: "Mon 9 Nov".
+ * @public: ground-time.test.mjs loads it through Vite's module runner.
+ */
+export const utcDay = (utcMs: number): string => UTC_DAY.format(new Date(utcMs));
+
+/**
+ * A readout's date line: the date in this device's zone, then the time in
+ * UTC, with the UTC date beside it where that is another day: "Tue 10 Nov ·
+ * 02:00 UTC", or in Brisbane "Tue 10 Nov · Mon 9 Nov 14:50 UTC".
+ */
+export function dayAndUtc(utcMs: number): string {
+  const local = localDay(utcMs), utc = utcDay(utcMs);
+  return `${local} · ${utc === local ? '' : `${utc} `}${fmtBoth(utcMs).utc} UTC`;
+}
 
 // The stages of twilight by the Sun's true altitude, each from its lower
 // edge (deg): the dome's stages (groundView.ts).

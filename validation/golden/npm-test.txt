@@ -256,8 +256,14 @@ The night held as the clock moves, forward and back (nightKeeper)
   PASS  from the night of 10/11 back to 04:00 on 10 Nov, before that dawn: the night of 9/10
   PASS  on to noon on 10 Nov: the coming night, and on to 22:00 the same one, held
   PASS  dawns coming earlier each day: 5 minutes after this dawn's time a day back is still the night before
+A time's date in this device's zone, and in UTC where that is another day
+  PASS  the UTC date of 14:50 UTC on 9 Nov is Mon 9 Nov, and of 00:00 UTC on 10 Nov Tue 10 Nov, in Brisbane, New York and UTC alike
+  PASS  in Brisbane, 14:50 UTC on 9 Nov is 00:50 on 10 Nov: "Tue 10 Nov · Mon 9 Nov 14:50 UTC"
+  PASS  in Brisbane, 02:00 UTC on 10 Nov is noon the same day: "Tue 10 Nov · 02:00 UTC", one date
+  PASS  in New York, 02:00 UTC on 10 Nov is 21:00 on 9 Nov: "Mon 9 Nov · Tue 10 Nov 02:00 UTC"
+  PASS  in UTC the dates are the same: one date
 
-15 passed, 0 failed
+20 passed, 0 failed
 
 >>> node src/scene/sky.test.mjs
   PASS  a good parallax gives one distance, with its error
@@ -340,6 +346,26 @@ The night held as the clock moves, forward and back (nightKeeper)
   PASS  refraction only lifts: the apparent altitude is at or over the true one
 
 5 passed, 0 failed
+
+>>> node src/scene/groundPick.test.mjs
+Each kind chosen on the ground: the view turns to it, its plate opens, FLY THERE flies to it
+  PASS  a body (Jupiter): no flight, the view turned to its apparent altitude, its plate open, its place in the readouts; FLY THERE leaves and flies to it
+  PASS  a satellite (the ISS): no flight, the view turned to its apparent altitude, its plate open, its place in the readouts; FLY THERE leaves and flies to it
+  PASS  a spacecraft (Juno): no flight, the view turned to its apparent altitude, its plate open, its place in the readouts; FLY THERE leaves and flies to it
+  PASS  a small body (Eros): no flight, the view turned to its apparent altitude, its plate open, its place in the readouts; FLY THERE leaves and flies to it
+  PASS  an irregular moon (Himalia): no flight, the view turned to its apparent altitude, its plate open, its place in the readouts; FLY THERE leaves and flies to it
+  PASS  a landing site (Luna 9): no flight, the view turned to its apparent altitude, its plate open, its place in the readouts; FLY THERE leaves and flies to it
+  PASS  a craft: no flight, the view turned to its apparent altitude, its plate open, its place in the readouts; FLY THERE leaves and flies to it
+  PASS  a debris cloud: the view stays, no place in the sky, its plate open, FLY THERE flies to the cloud
+A star clicked over a choice, then empty sky
+  PASS  the ISS, then a star clicked: the readouts are the star's, there is no FLY THERE, and the view stays where it was
+  PASS  then empty sky: the ISS's place in the sky, not the star's, and its FLY THERE, which flies to the ISS
+  PASS  the same over Jupiter: after a star and empty sky, Jupiter's place and FLY THERE are back
+  PASS  a star with nothing chosen before it, then empty sky: no place and no FLY THERE
+  PASS  a star from FIND or the list over the ISS: the view turns to the star, and the readouts are the star's
+  PASS  the ISS chosen again: the star's plate is closed, and the readouts and FLY THERE are the ISS's
+
+14 passed, 0 failed
 
 >>> node src/scene/air.test.mjs
 Refraction in the picture (air.ts airLift, airLower)

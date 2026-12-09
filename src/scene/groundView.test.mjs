@@ -40,7 +40,7 @@ const g = new GroundView(new THREE.Scene());
 g.setPlace({ lat: 0, lon: 0, heightM: 46 });
 g.look.azDeg = 0; g.look.altDeg = 0;
 const earth = new THREE.Object3D();
-const pose = g.pose(Date.UTC(2026, 10, 10, 11), earth);
+const pose = g.pose(earth);
 
 check('at lat 0, lon 0 the eye is 1.7 m above the WGS-84 surface along +x', () =>
   Math.abs(pose.position.x * UNIT_KM - (A_KM + EYE_KM)) < 1e-9 && Math.abs(pose.position.y) < 1e-12 && Math.abs(pose.position.z) < 1e-12);
@@ -49,7 +49,7 @@ check('at az 0, alt 0 it looks north (+z) with the local up (+x) up', () => near
 
 g.look.azDeg = 90; g.look.altDeg = 30;
 check('at az 90, alt 30 it looks east (+y) and 30 deg up', () => {
-  const f = forward(g.pose(0, earth).quaternion), s = Math.sin(Math.PI / 6), c = Math.cos(Math.PI / 6);
+  const f = forward(g.pose(earth).quaternion), s = Math.sin(Math.PI / 6), c = Math.cos(Math.PI / 6);
   return near(f, s, c, 0, 1e-12);
 });
 
@@ -59,7 +59,7 @@ const turned = new THREE.Object3D();
 turned.quaternion.setFromAxisAngle(new THREE.Vector3(0, 0, 1), Math.PI / 2);
 turned.position.set(1000, 0, 0);
 g.look.azDeg = 0; g.look.altDeg = 0;
-const moved = g.pose(0, turned);
+const moved = g.pose(turned);
 check('the eye and its view turn and move with the Earth\'s frame', () =>
   Math.abs(moved.position.x - 1000) < 1e-9 && Math.abs(moved.position.y * UNIT_KM - (A_KM + EYE_KM)) < 1e-9
   && near(forward(moved.quaternion), 0, 0, 1, 1e-12) && near(upOf(moved.quaternion), 0, 1, 0, 1e-12));
@@ -81,7 +81,7 @@ g.zoom(1e-3);
 check('zoom holds the field of view between 10 and 100 deg', () => wide === 100 && g.look.fovDeg === 10);
 
 check('the horizon\'s dip for a 1.7 m eye is 0.0419 deg', () => Math.abs(g.horizonDipDeg(1.7) - 0.0419) < 0.001);
-g.pose(0, earth);
+g.pose(earth);
 const at = (altDeg) => { const a = (altDeg * Math.PI) / 180; return new THREE.Vector3(Math.sin(a), 0, Math.cos(a)); };
 const dip = g.horizonDipDeg(1.7);
 check('the mask\'s edge is at the dip: hidden just under it, clear just over it', () =>
