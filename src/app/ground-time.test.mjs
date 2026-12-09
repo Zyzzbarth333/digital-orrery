@@ -1,6 +1,7 @@
 // src/app/ground-time.test.mjs: the ground view's times (ground-time.ts):
 // a time in this device's zone and in UTC, the twilight stage of the Sun's
-// altitude, and the night about a time, found from the Sun's altitude.
+// altitude, and the night about a time, found from the Sun's altitude and
+// held as the clock moves, forward or back.
 //
 // It is TypeScript, so Vite's module runner loads it.
 //
@@ -11,7 +12,7 @@ import { runnerImport } from 'vite';
 
 const root = fileURLToPath(new URL('../..', import.meta.url));
 const load = async (id) => (await runnerImport(id, { root, configFile: false, logLevel: 'error' })).module;
-const { fmtBoth, twilightStage, nightOf } = await load('/src/app/ground-time.ts');
+const { fmtBoth, twilightStage, nightOf, nightKeeper } = await load('/src/app/ground-time.ts');
 
 let passed = 0, failed = 0;
 function check(name, fn) {
@@ -67,6 +68,27 @@ console.log('The night about a time, from the Sun\'s altitude');
   // Highest -20 deg: dark all day, the next 24 hours.
   const n5 = nightOf(sun(10, -30), mid + 12 * HOUR);
   check('a Sun that never rises above -18°: dark for the next 24 hours', () => !!n5 && n5.level === -18 && n5.from === mid + 12 * HOUR && n5.to === mid + 36 * HOUR);
+
+  // The night held while the clock moves (nightKeeper): each answer is the
+  // one nightOf gives afresh, forward or back, and the held one is reused.
+  console.log('The night held as the clock moves, forward and back (nightKeeper)');
+  const same = (a, b) => (a === null && b === null) || (!!a && !!b && a.level === b.level && near(a.from, b.from) && near(a.to, b.to));
+  const s = sun(40, -10), keep = nightKeeper(s);
+  const k22 = keep(mid + 22 * HOUR);
+  check(`22:00 on 10 Nov: the night of 10/11, ${iso(k22?.from)} to ${iso(k22?.to)}`, () => same(k22, nightOf(s, mid + 22 * HOUR)) && near(k22.from, dusk));
+  const back = keep(mid - 2 * HOUR);
+  check(`a day back, 22:00 on 9 Nov: the night of 9/10 (dawn ${iso(dawn)} on 10 Nov), not the one held`, () => same(back, nightOf(s, mid - 2 * HOUR)) && near(back.to, dawn));
+  keep(mid + 22 * HOUR);
+  const early = keep(mid + 4 * HOUR);
+  check('from the night of 10/11 back to 04:00 on 10 Nov, before that dawn: the night of 9/10', () => same(early, nightOf(s, mid + 4 * HOUR)) && near(early.to, dawn));
+  const noon = keep(mid + 12 * HOUR);
+  check('on to noon on 10 Nov: the coming night, and on to 22:00 the same one, held', () => same(noon, nightOf(s, mid + 12 * HOUR)) && keep(mid + 22 * HOUR) === noon);
+  // Dawns 12 minutes earlier each day (the Sun 2 deg higher a day): the
+  // night's dawn a day back is later than this one's, so 5 minutes after
+  // this dawn's time a day earlier is still in the night before.
+  const rising = (t) => s(t) + (2 * (t - mid)) / day, keepR = nightKeeper(rising);
+  const kr = keepR(mid + 22 * HOUR), t5 = kr.to - day + 5 * 60e3;
+  check('dawns coming earlier each day: 5 minutes after this dawn\'s time a day back is still the night before', () => rising(t5) < -18 && same(keepR(t5), nightOf(rising, t5)) && keepR(t5).to > t5);
 }
 
 console.log(`\n${passed} passed, ${failed} failed`);

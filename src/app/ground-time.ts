@@ -52,7 +52,8 @@ const TOL_MS = 1e3;
  * -12, -6 and -0.8333 it reaches. A Sun under -18 deg a whole day either
  * side gives the next 24 hours; one that never sets, null. Sampled every
  * 10 minutes and bisected to a second, so a dip under a level of less than
- * 10 minutes is missed.
+ * 10 minutes is missed. The ground view reads it through nightKeeper.
+ * @public: ground-time.test.mjs loads it through Vite's module runner.
  */
 export function nightOf(sunAltAt: (utcMs: number) => number, t: number): { from: number; to: number; level: number } | null {
   const ts: number[] = [], hs: number[] = [];
@@ -84,4 +85,27 @@ export function nightOf(sunAltAt: (utcMs: number) => number, t: number): { from:
     return { from: from < 0 ? ts[0] : edge(from, level), to: to < 0 ? ts[last] : edge(to, level), level };
   }
   return null;
+}
+
+type Night = { from: number; to: number; level: number };
+const DAY_MS = 24 * 3600e3, NO_NIGHT_MS = 6 * 3600e3;
+
+/**
+ * nightOf, held: the night about t, worked out again only when t leaves
+ * the span that gives it (a few hundred positions of the Sun each time).
+ * That span is the night itself and the day before its dusk back to the
+ * dawn before: within a day of this dawn, with the Sun above the night's
+ * level. A time earlier in the night before, as when the clock goes back,
+ * is worked out afresh. A Sun that never sets is held for 6 hours either way.
+ */
+export function nightKeeper(sunAltAt: (utcMs: number) => number): (t: number) => Night | null {
+  let held: { t: number; night: Night | null } | null = null;
+  const gives = (n: Night, t: number) => t <= n.to && (t >= n.from || (t > n.to - DAY_MS && sunAltAt(t) >= n.level));
+  return (t) => {
+    const h = held;
+    if (h && (h.night ? gives(h.night, t) : Math.abs(t - h.t) < NO_NIGHT_MS)) return h.night;
+    const night = nightOf(sunAltAt, t);
+    held = { t, night };
+    return night;
+  };
 }

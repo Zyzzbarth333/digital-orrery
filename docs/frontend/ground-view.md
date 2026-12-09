@@ -218,14 +218,14 @@ Slice 4, as built:
 - **The air in the shaders:** `src/scene/air.test.mjs` checks that the shaders' refraction and airmass are `observer.js`'s, that the CPU lift gives `apparentAltDeg`, that `setAir` adds `GROUND_AIR` only on the ground, and that the dome's colours and the stars' fade are as [the air](#the-air) gives them.
 - **Golden:** every API number is unchanged, apart from the satellite passes' refraction, re-recorded in a reviewed diff; the new tests' lines are added.
 - **The times and the place:**
-  - `src/app/ground-time.test.mjs` checks the device's zone against UTC and the twilight stages. It also checks the night's edges, to a second, against a Sun whose altitude is a sine with known crossings: an astronomical night, one that only reaches nautical twilight, a Sun that never sets and one that never rises above −18°.
+  - `src/app/ground-time.test.mjs` checks the device's zone against UTC and the twilight stages. It also checks the night's edges, to a second, against a Sun whose altitude is a sine with known crossings: an astronomical night, one that only reaches nautical twilight, a Sun that never sets and one that never rises above −18°. The night the plate holds while the clock moves (`nightKeeper`) is checked against `nightOf` worked out afresh, with the clock stepped back a day, back to before a dawn, and with dawns coming earlier each day.
   - `src/app/place.test.mjs` checks that a refusal, a browser that can't find you, or one without location leaves the kept place as it was, and that a fix is kept to 4 decimals.
   - The night's edge against astronomy-engine was checked once, by hand: Kennedy's astronomical dusk on 10 Nov 2026 (below).
 - **What's up, in the browser:** at Brisbane on 10 Nov 2026 the list names Jupiter and leaves out the Moon, which sets at 09:13 UTC, before dusk at 09:38. The ISS passes there only by day or in shadow that night (four passes), and the plate says so.
 - **Screenshots:** two gate views, recorded on 9 Dec 2026 at 1440 × 900 with the clock held. The PNGs and their URLs are kept in `~/.cache/digital-orrery/ground/gate-views/` (`URLS.txt`), not in the repo:
   - `ground-brisbane.png`: `?ground=-27.4698,153.0251&t=2026-11-10T11:00Z`, 21:00 in Brisbane.
   - `ground-kennedy-dusk.png`: `?ground=28.6084,-80.6043&t=2026-11-10T23:52:08Z`, astronomical dusk at Kennedy by `observer.js`. astronomy-engine gives 23:52:07, and the band reads the Sun at −18.0°.
-- **Phones:** `npm run bench:frames` at 390 × 844 and DPR 2 for a ground view, within ADR-0002's 2 ms of today's Earth close-up. Its scenario is `ground`: Brisbane at 01:00 local on the bench's date, What's up open.
+- **Phones:** `npm run bench:frames` at 390 × 844 and DPR 2 for a ground view, within ADR-0002's 2 ms of today's Earth close-up. Its scenario is `ground`: Brisbane at 11:00 UTC on 10 Nov 2026 (21:00 there), the instant of the Brisbane gate view, with What's up open.
 - **Access:** the view can be turned from the keyboard, and every readout is text.
 
 ## Slices

@@ -250,8 +250,14 @@ The night about a time, from the Sun's altitude
   PASS  a Sun lowest at -15° has no astronomical night: nautical dusk to dawn (-12°)
   PASS  a Sun that never sets has no night
   PASS  a Sun that never rises above -18°: dark for the next 24 hours
+The night held as the clock moves, forward and back (nightKeeper)
+  PASS  22:00 on 10 Nov: the night of 10/11, 18:46:08 to 05:13:51
+  PASS  a day back, 22:00 on 9 Nov: the night of 9/10 (dawn 05:13:51 on 10 Nov), not the one held
+  PASS  from the night of 10/11 back to 04:00 on 10 Nov, before that dawn: the night of 9/10
+  PASS  on to noon on 10 Nov: the coming night, and on to 22:00 the same one, held
+  PASS  dawns coming earlier each day: 5 minutes after this dawn's time a day back is still the night before
 
-10 passed, 0 failed
+15 passed, 0 failed
 
 >>> node src/scene/sky.test.mjs
   PASS  a good parallax gives one distance, with its error

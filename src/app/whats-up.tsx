@@ -15,7 +15,7 @@
 import { useEffect, useMemo, useState, type FormEvent } from 'react';
 import { Body as AeBody, Illumination } from 'astronomy-engine';
 import { useClockValue, type SimClock } from './clock';
-import { fmtBoth, nightOf } from './ground-time';
+import { fmtBoth, nightKeeper } from './ground-time';
 import { placeLabel, requestPlace, savePlace, validPlace, type Place } from './place';
 import { Readout, type Row } from './readout';
 import { usePeek } from './peek';
@@ -52,16 +52,13 @@ export function sunAltAt(site: Site): (utcMs: number) => number {
   return (t) => topocentric(site, t, sun(t)).trueAltDeg;
 }
 
-type Night = { from: number; to: number; level: number };
-// The night about the clock at a site, held while the clock stays in it
-// (or within the day before it): it is a few hundred positions of the Sun.
-let held: { key: string; t: number; night: Night | null } | null = null;
-function nightAbout(site: Site, t: number): Night | null {
-  const key = `${site.latDeg},${site.lonDeg}`, h = held;
-  if (h && h.key === key && (h.night ? t >= h.night.from - DAY && t <= h.night.to : Math.abs(t - h.t) < 6 * HOUR)) return h.night;
-  const night = nightOf(sunAltAt(site), t);
-  held = { key, t, night };
-  return night;
+// The night about the clock at a site, held while the clock stays in the
+// span that gives it (ground-time.ts nightKeeper), one site at a time.
+let keeper: { key: string; at: ReturnType<typeof nightKeeper> } | null = null;
+function nightAbout(site: Site, t: number) {
+  const key = `${site.latDeg},${site.lonDeg}`;
+  if (keeper?.key !== key) keeper = { key, at: nightKeeper(sunAltAt(site)) };
+  return keeper.at(t);
 }
 
 // The night's edges by the level the Sun sinks to (ground-time.ts nightOf).
