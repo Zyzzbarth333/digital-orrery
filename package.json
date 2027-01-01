@@ -58,14 +58,14 @@
     "fetch:spacecraft": "node pipelines/spacecraft.fetch.mjs"
   },
   "devDependencies": {
-    "@types/react": "^19.3.3",
+    "@types/react": "^19.3.4",
     "@types/react-dom": "^19.3.0",
-    "@types/three": "^0.187.0",
-    "@vitejs/plugin-react": "^6.3.0",
-    "knip": "6.45.1",
-    "oxlint": "1.94.0",
-    "typescript": "^7.0.2",
-    "vite": "^8.4.0"
+    "@types/three": "^0.188.0",
+    "@vitejs/plugin-react": "^6.4.0",
+    "knip": "6.59.0",
+    "oxlint": "1.100.0",
+    "typescript": "^7.1.2",
+    "vite": "^8.4.6"
   },
   "dependencies": {
     "@digital-orrery/physics": "*",
@@ -75,6 +75,6 @@
     "astronomy-engine": "^2.1.19",
     "react": "^19.3.1",
     "react-dom": "^19.3.1",
-    "three": "^0.187.0"
+    "three": "^0.188.0"
   }
 }
